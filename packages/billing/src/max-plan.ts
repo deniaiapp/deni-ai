@@ -54,10 +54,10 @@ export function maxPlanPoolUsd(quantity: number): number {
 /**
  * What a change of the amount on Max does:
  *
- * - `raise`: applies at once within the current billing period. The difference for the
- *   whole period is charged and the pool grows by the difference; usage so far and the
- *   renewal date stay. (Starting a new billing cycle, as plan upgrades do, would credit
- *   the unused days of a pool that may already be spent, on every ¥100 step.)
+ * - `raise`: applies at once within the current billing period, like a monthly plan
+ *   upgrade (`getUpgradeBilling`: `period_difference`). The difference for the whole
+ *   period is charged and the pool grows by the difference; usage so far and the
+ *   renewal date stay.
  * - `lower`: applies when the paid period ends, like a plan downgrade.
  * - `none`: the same amount.
  */

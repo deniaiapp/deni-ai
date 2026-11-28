@@ -73,6 +73,9 @@ const caller = () =>
 const monthly = { interval: "month", interval_count: 1 };
 const maxPrice = { id: "max-price", lookup_key: "max_flex_monthly", recurring: monthly };
 const proPrice = { id: "pro-price", lookup_key: "pro_monthly", recurring: monthly };
+const yearly = { interval: "year", interval_count: 1 };
+const plusYearlyPrice = { id: "plus-yearly-price", lookup_key: "plus_yearly", recurring: yearly };
+const proYearlyPrice = { id: "pro-yearly-price", lookup_key: "pro_yearly", recurring: yearly };
 
 /** Put the account on a plan: the billing row and the Stripe subscription behind it. */
 function subscribe(price: typeof maxPrice, planId: string, quantity: number) {
@@ -118,6 +121,8 @@ beforeEach(() => {
   state.prices = [
     { ...maxPrice, currency: "jpy", unit_amount: 100 },
     { ...proPrice, currency: "jpy", unit_amount: 800 },
+    { ...plusYearlyPrice, currency: "jpy", unit_amount: 4000 },
+    { ...proYearlyPrice, currency: "jpy", unit_amount: 7500 },
   ];
   state.record = {
     id: "row",
@@ -247,20 +252,57 @@ test("leaving Max for Pro at the end of the period does not carry the amount ove
   expect(result.pendingPlanChange).toMatchObject({ planId: "pro_monthly" });
 });
 
-test("moving up to Max starts a new billing cycle at the chosen amount", async () => {
+test("moving up to Max from a monthly plan keeps the billing cycle and the usage", async () => {
   subscribe(proPrice, "pro_monthly", 1);
   const result = await caller().changePlan({ planId: "max_flex_monthly", quantity: 14 });
 
-  expect(state.update).toHaveBeenCalledWith(
+  expect(state.update).toHaveBeenCalledWith("sub", {
+    items: [{ id: "item", price: "max-price", quantity: 14 }],
+    metadata: { userId: "user", planId: "max_flex_monthly" },
+    proration_behavior: "always_invoice",
+    // The whole difference between the two plans for the period.
+    proration_date: PERIOD_START,
+    payment_behavior: "error_if_incomplete",
+  });
+  expect(result).toMatchObject({ planId: "max_flex_monthly", planQuantity: 14 });
+  // The renewal date, and so the usage period, did not move.
+  expect(state.record.currentPeriodEnd).toEqual(new Date(PERIOD_END * 1000));
+});
+
+test("a yearly plan moved up to a yearly plan pays the difference for the time left", async () => {
+  subscribe(plusYearlyPrice, "plus_yearly", 1);
+  await caller().changePlan({ planId: "pro_yearly" });
+
+  expect(state.update).toHaveBeenCalledWith("sub", {
+    items: [{ id: "item", price: "pro-yearly-price", quantity: 1 }],
+    metadata: { userId: "user", planId: "pro_yearly" },
+    proration_behavior: "always_invoice",
+    payment_behavior: "error_if_incomplete",
+  });
+});
+
+test("an upgrade that changes the billing interval starts a new billing cycle", async () => {
+  subscribe(proPrice, "pro_monthly", 1);
+  await caller().changePlan({ planId: "pro_yearly" });
+  expect(state.update).toHaveBeenLastCalledWith(
     "sub",
     expect.objectContaining({
-      items: [{ id: "item", price: "max-price", quantity: 14 }],
       billing_cycle_anchor: { type: "now" },
       proration_behavior: "always_invoice",
     }),
   );
   expect(state.update.mock.calls[0][1]).not.toHaveProperty("proration_date");
-  expect(result).toMatchObject({ planId: "max_flex_monthly", planQuantity: 14 });
+
+  // A yearly plan to Max (monthly) changes the interval too.
+  subscribe(plusYearlyPrice, "plus_yearly", 1);
+  await caller().changePlan({ planId: "max_flex_monthly", quantity: 12 });
+  expect(state.update).toHaveBeenLastCalledWith(
+    "sub",
+    expect.objectContaining({
+      items: [{ id: "item", price: "max-price", quantity: 12 }],
+      billing_cycle_anchor: { type: "now" },
+    }),
+  );
 });
 
 test("the estimate of a higher amount previews the charge changePlan makes", async () => {
@@ -277,7 +319,11 @@ test("the estimate of a higher amount previews the charge changePlan makes", asy
       },
     }),
   );
-  expect(estimate).toMatchObject({ kind: "upgrade", keepsBillingCycle: true, amountDue: 800 });
+  expect(estimate).toMatchObject({
+    kind: "upgrade",
+    billing: "period_difference",
+    amountDue: 800,
+  });
 });
 
 test("the estimate of a lower or equal amount charges nothing", async () => {
@@ -293,7 +339,7 @@ test("the estimate of a lower or equal amount charges nothing", async () => {
 
 test("Max is listed with its unit price and range, and left out until its price exists", async () => {
   state.prices.push(
-    ...["go_monthly", "plus_monthly", "plus_yearly", "pro_yearly"].map((key) => ({
+    ...["go_monthly", "plus_monthly"].map((key) => ({
       id: key,
       lookup_key: key,
       currency: "jpy",

@@ -53,11 +53,10 @@ import { escapeStripeSearchValue } from "@/lib/stripe-search";
 import { stripe } from "@/lib/stripe";
 import {
   getPendingPlanChange,
-  maxAmountRaiseParams,
-  NEW_BILLING_CYCLE,
   type PendingPlanChange,
   releasePlanChangeSchedule,
   schedulePlanChangeAtPeriodEnd,
+  upgradeBillingParams,
 } from "@/lib/stripe-plan-change";
 import { createBillingPortalSession } from "@/lib/stripe-portal";
 import {
@@ -79,10 +78,12 @@ import { getUsageSummary, hasEducationGo } from "@/lib/usage";
 import {
   getMaxPlanChangeKind,
   getPlanChangeKind,
+  getUpgradeBilling,
   isMaxPlanQuantity,
   MAX_PLAN_ID,
   MAX_PLAN_MAX_QUANTITY,
   MAX_PLAN_MIN_QUANTITY,
+  type UpgradeBilling,
 } from "@deniai/billing";
 import {
   type ProtectedContext,
@@ -252,23 +253,24 @@ function currentPlanIdOf(subscription: Stripe.Subscription, item: Stripe.Subscri
 
 /**
  * What moving a subscription from its current plan item to `planId` at `quantity`
- * does (@deniai/billing `getPlanChangeKind`). A change of the amount on Max counts as
- * an upgrade or a downgrade too, but a higher amount keeps the billing cycle
- * (`getMaxPlanChangeKind`) where a plan upgrade starts a new one.
+ * does (@deniai/billing `getPlanChangeKind`), and how an upgrade is billed
+ * (`getUpgradeBilling`). A change of the amount on Max counts as an upgrade or a
+ * downgrade too (`getMaxPlanChangeKind`).
  */
 function planChangeOf(
   currentPlanId: string | null | undefined,
   item: Stripe.SubscriptionItem,
   planId: string,
   quantity: number,
-): { kind: "upgrade" | "downgrade" | "none"; keepsBillingCycle: boolean } {
+): { kind: "upgrade" | "downgrade" | "none"; billing: UpgradeBilling } {
+  const billing = getUpgradeBilling(currentPlanId, planId);
   if (isMaxPlan(currentPlanId) && isMaxPlan(planId)) {
     const amountChange = getMaxPlanChangeKind(item.quantity ?? 0, quantity);
-    return amountChange === "raise"
-      ? { kind: "upgrade", keepsBillingCycle: true }
-      : { kind: amountChange === "lower" ? "downgrade" : "none", keepsBillingCycle: false };
+    const kind =
+      amountChange === "raise" ? "upgrade" : amountChange === "lower" ? "downgrade" : "none";
+    return { kind, billing };
   }
-  return { kind: getPlanChangeKind(currentPlanId, planId), keepsBillingCycle: false };
+  return { kind: getPlanChangeKind(currentPlanId, planId), billing };
 }
 
 /** Schedule `pending` again on a subscription whose schedule was released for a failed upgrade. */
@@ -1035,16 +1037,16 @@ export const billingRouter = router({
         return { ...unchanged, pendingPlanChange: null };
       }
 
-      // An upgrade starts a new billing cycle: the new plan in full, less the unused
-      // time on the old one, with a new usage pool (the usage period follows the cycle).
-      // A higher amount on Max keeps the cycle: the difference for the period is charged
-      // and the pool grows by it (`getMaxPlanChangeKind`).
+      // An upgrade within the same billing interval keeps the billing cycle: the price
+      // difference is charged and the pool grows, while the period's usage and the
+      // renewal date stay. When the interval changes, a new cycle starts and the usage
+      // with it (`getUpgradeBilling`).
       let updated: Stripe.Subscription;
       try {
         updated = await stripe.subscriptions.update(subscription.id, {
           items: [{ id: item.id, price: price.id, quantity }],
           metadata,
-          ...(change.keepsBillingCycle ? maxAmountRaiseParams(item) : NEW_BILLING_CYCLE),
+          ...upgradeBillingParams(change.billing, item),
           payment_behavior: "error_if_incomplete",
         });
       } catch (error) {
@@ -1296,7 +1298,7 @@ export const billingRouter = router({
         // period (`effectiveAt`) and charges nothing today.
         return {
           kind,
-          keepsBillingCycle: false,
+          billing: null,
           amountDue: 0,
           currency: item.price?.currency ?? subscription.currency ?? null,
           effectiveAt: kind === "downgrade" ? getSubscriptionPeriodEndDate(subscription) : null,
@@ -1315,14 +1317,14 @@ export const billingRouter = router({
               quantity,
             },
           ],
-          ...(change.keepsBillingCycle ? maxAmountRaiseParams(item) : NEW_BILLING_CYCLE),
+          ...upgradeBillingParams(change.billing, item),
         },
       });
 
       return {
         kind,
-        /** A higher amount on Max: the renewal date and the period's usage stay. */
-        keepsBillingCycle: change.keepsBillingCycle,
+        /** How the upgrade is charged, and whether the usage carries on or starts over. */
+        billing: change.billing as UpgradeBilling | null,
         amountDue: upcoming.amount_due ?? 0,
         currency: upcoming.currency ?? item.price?.currency ?? null,
         effectiveAt: null,

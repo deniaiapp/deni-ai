@@ -214,8 +214,11 @@ export function PlanCard({
           }
         }}
       >
-        {(processing || isLoadingThisPlan) && <Spinner className="size-4" />}
-        <span>{primaryActionLabel}</span>
+        {/* The button stacks its label and a note; the spinner sits left of the label. */}
+        <span className="flex items-center gap-2">
+          {(processing || isLoadingThisPlan) && <Spinner className="size-4" />}
+          {primaryActionLabel}
+        </span>
         {showTrustCopy && (
           <span className="text-[11px] font-normal text-current/80">{t("Cancel anytime")}</span>
         )}

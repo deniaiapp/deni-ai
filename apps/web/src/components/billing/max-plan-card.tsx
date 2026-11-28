@@ -163,8 +163,11 @@ export function MaxPlanCard({
             }
           }}
         >
-          {busy && <Spinner className="size-4" />}
-          <span>{actionLabel}</span>
+          {/* The button stacks its label and a note; the spinner sits left of the label. */}
+          <span className="flex items-center gap-2">
+            {busy && <Spinner className="size-4" />}
+            {actionLabel}
+          </span>
           {status.isCurrent && !isCurrentAmount && currentQuantity != null && (
             <span className="text-[11px] font-normal text-current/80">
               {quantity > currentQuantity ? t("Applies today") : t("Applies at your next renewal")}

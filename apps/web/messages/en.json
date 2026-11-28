@@ -261,6 +261,7 @@
   "Wx9f8F": "Change plan?",
   "np4pq5": "You will switch to {plan} on {date}, when your current billing period ends. Until then you keep your current plan and its usage. Nothing is charged today.",
   "ReQR2U": "You will switch to {plan} today. You pay the difference for the current billing period now, and your monthly usage grows right away. Your usage so far and your renewal date stay the same.",
+  "V5FhZP": "You will switch to {plan} today. You pay the difference for the time left in your current billing period now, and your monthly usage grows right away. Your usage so far and your renewal date stay the same.",
   "F2pN7F": "You will switch to {plan} today. A new billing period starts now: you pay the full price of {plan}, less a credit for the unused time on your current plan, and your usage starts over.",
   "X6NYM7": "Unable to fetch estimate.",
   "IbvV5B": "Estimated charge: {amount}",

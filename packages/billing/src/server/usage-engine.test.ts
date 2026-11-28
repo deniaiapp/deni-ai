@@ -401,7 +401,7 @@ describe("usage period", () => {
     });
   });
 
-  test("an upgrade restarts the billing cycle and with it the pool", async () => {
+  test("an upgrade that changes the billing interval restarts the cycle and with it the pool", async () => {
     await seedBilling(testDb.pglite, {
       id: "personal",
       userId: "user",

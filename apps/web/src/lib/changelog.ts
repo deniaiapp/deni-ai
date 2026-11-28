@@ -37,6 +37,10 @@ export const changelogEntries: ChangelogEntry[] = [
         body: "The monthly pool becomes 7× Free's on Plus (it was 10×) and 15× on Pro and Pro for Teams (it was 20×). A billing period that started before December 1, 2026 (00:00 in Japan) keeps the earlier pool until it ends: a monthly plan changes at its next renewal, and a yearly plan when its year ends. Free and Go are unchanged.",
       },
       {
+        title: "Upgrades keep your usage",
+        body: "Moving up to a higher plan with the same billing interval (monthly to monthly, or yearly to yearly) no longer starts a new billing period. Your usage so far and your renewal date stay, and the pool grows to the new plan's size. A monthly upgrade charges the difference between the two plans for the current period; a yearly one charges it for the time left in the year. Switching between monthly and yearly still starts a new billing period with a full pool.",
+      },
+      {
         title: "Max Mode credits are no longer sold",
         body: "Credits can no longer be bought and auto top-up no longer charges your card. Credits you already have keep working until they expire. If you need more usage every month, choose the Max plan.",
       },
@@ -52,6 +56,10 @@ export const changelogEntries: ChangelogEntry[] = [
         {
           title: "12 月 1 日からの Plus と Pro の利用枠",
           body: "月間の利用枠は、Plus が Free の 7 倍（これまでは 10 倍）、Pro と Pro for Teams が 15 倍（これまでは 20 倍）になります。2026 年 12 月 1 日（日本時間 0:00）より前に始まった請求期間は、その期間が終わるまでこれまでの利用枠のままです。月額プランは次回の更新から、年額プランは 1 年の期間が終わってから変わります。Free と Go は変わりません。",
+        },
+        {
+          title: "アップグレードしても使用量はそのまま",
+          body: "請求の間隔が同じ上位プラン（月額から月額、年額から年額）へのアップグレードでは、新しい請求期間が始まらなくなりました。これまでの使用量と更新日は変わらず、利用枠が新しいプランの量に増えます。月額のアップグレードでは現在の期間についての 2 つのプランの差額が、年額では 1 年の残りの期間分の差額が請求されます。月額と年額の切り替えでは、これまでどおり新しい請求期間が始まり、利用枠を最初から使えます。",
         },
         {
           title: "Max Mode のクレジットの販売を終了",

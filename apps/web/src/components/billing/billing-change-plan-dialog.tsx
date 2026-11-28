@@ -42,8 +42,8 @@ export function BillingChangePlanDialog({
     data?: {
       /** An upgrade applies today; a downgrade waits for the end of the paid period. */
       kind?: "upgrade" | "downgrade" | "none";
-      /** A higher amount on Max: applied within the current billing period. */
-      keepsBillingCycle?: boolean;
+      /** How an upgrade is charged (@deniai/billing `getUpgradeBilling`). */
+      billing?: "period_difference" | "prorated_difference" | "new_cycle" | null;
       amountDue?: number;
       currency?: string | null;
       effectiveAt?: Date | string | null;
@@ -69,7 +69,7 @@ export function BillingChangePlanDialog({
           name: getPlanIntervalLabel(changeTarget.id),
         });
   const isDowngrade = estimate.data?.kind === "downgrade";
-  const keepsBillingCycle = estimate.data?.keepsBillingCycle === true;
+  const upgradeBilling = estimate.data?.billing ?? "new_cycle";
   const effectiveDate = estimate.data?.effectiveAt
     ? formatAppDate(estimate.data.effectiveAt, locale, { month: "short", day: "numeric" })
     : "";
@@ -86,15 +86,20 @@ export function BillingChangePlanDialog({
                     "You will switch to {plan} on {date}, when your current billing period ends. Until then you keep your current plan and its usage. Nothing is charged today.",
                     { plan, date: effectiveDate },
                   )
-                : keepsBillingCycle
+                : upgradeBilling === "period_difference"
                   ? t(
                       "You will switch to {plan} today. You pay the difference for the current billing period now, and your monthly usage grows right away. Your usage so far and your renewal date stay the same.",
                       { plan },
                     )
-                  : t(
-                      "You will switch to {plan} today. A new billing period starts now: you pay the full price of {plan}, less a credit for the unused time on your current plan, and your usage starts over.",
-                      { plan },
-                    )}
+                  : upgradeBilling === "prorated_difference"
+                    ? t(
+                        "You will switch to {plan} today. You pay the difference for the time left in your current billing period now, and your monthly usage grows right away. Your usage so far and your renewal date stay the same.",
+                        { plan },
+                      )
+                    : t(
+                        "You will switch to {plan} today. A new billing period starts now: you pay the full price of {plan}, less a credit for the unused time on your current plan, and your usage starts over.",
+                        { plan },
+                      )}
             </p>
             {estimate.error ? (
               <span className="block mt-2">{t("Unable to fetch estimate.")}</span>
