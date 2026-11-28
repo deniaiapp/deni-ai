@@ -269,7 +269,7 @@ export async function getSharedDeniUsageInfo(
       periodStart,
       periodEnd,
     })),
-    pool: { limit: pool.limit, used, remaining, periodEnd },
+    pool: { limit: pool.limit, used, remaining, periodEnd, products: { ...pool.used } },
   };
 }
 

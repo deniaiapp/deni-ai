@@ -303,12 +303,18 @@ describe("usage", () => {
       used: 1_250_000,
       remaining: 58_750_000,
       periodEnd: "2026-12-01T00:00:00.000Z",
+      products: { chat: 400_000, flixa: 750_000, run: 100_000 },
     },
   };
 
   test("GET /v1/deni/usage", () => {
     expect(deniUsageInfoSchema.parse(info)).toEqual(info);
     expect(deniUsageResponseSchema.parse(info)).toEqual(info);
+  });
+
+  test("servers before 0.3.0 do not split the pool by product", () => {
+    const { products: _products, ...pool } = info.pool;
+    expect(deniUsageInfoSchema.safeParse({ ...info, pool }).success).toBe(true);
   });
 
   test("auth-disabled servers omit the pool", () => {

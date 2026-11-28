@@ -24,6 +24,14 @@ export const deniUsageEntrySchema = z.object({
 });
 export type DeniUsageEntry = z.infer<typeof deniUsageEntrySchema>;
 
+/** The pool's use by product, in usage units. */
+export const deniUsageProductsSchema = z.object({
+  chat: z.number(),
+  flixa: z.number(),
+  run: z.number(),
+});
+export type DeniUsageProducts = z.infer<typeof deniUsageProductsSchema>;
+
 /**
  * The one monthly pool shared by Deni AI chat, Flixa, and Deni Run, in usage
  * units. It resets at `periodEnd`: with the plan's billing cycle on a paid plan,
@@ -34,6 +42,12 @@ export const deniUsagePoolSchema = z.object({
   used: z.number(),
   remaining: z.number(),
   periodEnd: z.iso.datetime(),
+  /**
+   * `used` by product, in usage units: Deni AI chat, Flixa, and Deni Run (its model
+   * calls and its browser and computer time). The three add up to `used`. Servers before
+   * contract 0.3.0 do not send it.
+   */
+  products: deniUsageProductsSchema.optional(),
 });
 export type DeniUsagePool = z.infer<typeof deniUsagePoolSchema>;
 

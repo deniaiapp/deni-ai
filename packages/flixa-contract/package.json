@@ -1,6 +1,6 @@
 {
   "name": "@deniai/flixa-contract",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zod schemas and TypeScript types for the public Flixa API (device auth, API keys, errors, models, usage, agent requests)",
   "license": "MIT",
   "files": [
