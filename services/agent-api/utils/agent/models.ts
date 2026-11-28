@@ -18,7 +18,7 @@ export interface ModelDefinition {
   maxOutputTokens?: number;
   /**
    * Usage tier (see USAGE_TIER_MULTIPLIERS): each token counts as the tier's
-   * multiplier toward the quota. Tier 5 and above are premium models.
+   * multiplier toward the quota. Tier 4 and above are premium models.
    */
   usageTier: UsageTier;
   /** Overrides usageTier for free-plan users only. */
@@ -139,23 +139,28 @@ export interface AnthropicModelDefinition {
   capabilities: AnthropicCapabilities;
 }
 
-// Usage tiers follow the mean standard input/output price per 1M tokens:
-// < $5 = Tier 1 (1x), < $10 = Tier 2 (1.5x), < $20 = Tier 3 (2x), < $40 = Tier 4 (3x),
-// < $60 = Tier 5 (4x), < $80 = Tier 6 (5x), otherwise Tier 7 (6x); Tiers 8-10 (8x, 10x,
-// 12x) continue the ladder. Models that used the premium quota before usage was merged
-// into one pool (premium flag, or Claude Sonnet/Opus) are rated at twice their previous
-// multiplier, since premium usage was worth about twice as much.
-// Exception: Claude Sonnet 5.5 is Tier 2 (1.5x) on every plan.
-// Rates checked 2026-09-23 against:
+// Usage tiers follow API cost (see USAGE_TIER_MULTIPLIERS): a model breaks even at a
+// multiplier of twice its standard input price per 1M tokens, and takes the tier at or
+// just under that value: up to $0.50 = Tier 1 (1x), $1 = Tier 2 (2x), $2 = Tier 3 (4x),
+// $4 = Tier 4 (8x), $8 = Tier 5 (16x). Chat and Flixa use the same tier for a model.
+// Slightly under cost: Claude Opus 5 ($5 at 8x), Claude Fable 5 / 5.1 ($10 at 16x).
+// Gemini 3.8 Flash is $0.75 through 2026-12-31 and $1.50 after: move it to Tier 3 then.
+// Rates checked 2026-11-25 against:
 // https://developers.openai.com/api/docs/pricing
 // https://platform.claude.com/docs/en/about-claude/pricing
 // https://ai.google.dev/gemini-api/docs/pricing
 // https://openrouter.ai/api/v1/models
 export const MODEL_DEFINITIONS: ModelDefinition[] = [
+  // GPT-6.2 Astra / Sol and GPT-6.1 Terra standard rates verified 2026-11-25:
+  // Astra $8 / $40, Sol $2 / $10, Terra $1 / $5 per 1M input / output tokens, with the
+  // 272K long-context band. Astra and Sol reject `reasoning.effort: "none"`; Terra
+  // accepts it. Astra is Tier 5, Sol Tier 3, Terra Tier 2.
+  // https://developers.openai.com/api/docs/pricing
+  // https://developers.openai.com/api/docs/models
   {
-    id: "openai/gpt-6-astra",
-    usageTier: 10,
-    label: "GPT-6 Astra",
+    id: "openai/gpt-6.2-astra",
+    usageTier: 5,
+    label: "GPT-6.2 Astra",
     description: "OpenAI flagship for advanced analysis, software engineering, and deep research.",
     tags: ["general", "reasoning", "agentic", "long-context"],
     efforts: OPENAI_GPT_6_EFFORTS,
@@ -164,30 +169,30 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     tier: "plus",
   },
   {
-    id: "openai/gpt-6-sol",
-    usageTier: 4,
-    label: "GPT-6 Sol",
-    description: "High-end GPT-6 model below Astra: strong reasoning, coding, and agentic work at lower cost.",
+    id: "openai/gpt-6.2-sol",
+    usageTier: 3,
+    label: "GPT-6.2 Sol",
+    description: "High-end GPT-6.2 model below Astra: strong reasoning, coding, and agentic work at lower cost.",
     tags: ["general", "reasoning", "coding", "agentic", "codex", "long-context"],
-    efforts: OPENAI_GPT_5_6_EFFORTS,
-    ...OPENAI_1M_CONTEXT,
-    ...OPENAI_1M_LONG_CONTEXT,
-    tier: "plus",
-  },
-  {
-    id: "openai/gpt-6.1-sol",
-    usageTier: 4,
-    label: "GPT-6.1 Sol",
-    description: "Upgrade to GPT-6 Sol for agentic coding, computer use, and document-heavy work.",
-    tags: ["general", "reasoning", "coding", "agentic", "long-context"],
     efforts: OPENAI_GPT_6_EFFORTS,
     ...OPENAI_1M_CONTEXT,
     ...OPENAI_1M_LONG_CONTEXT,
     tier: "plus",
   },
   {
+    id: "openai/gpt-6.1-terra",
+    usageTier: 2,
+    label: "GPT-6.1 Terra",
+    description: "Balanced GPT-6.1 model for everyday coding, agents, and knowledge work.",
+    tags: ["general", "reasoning", "coding", "agentic", "long-context"],
+    efforts: OPENAI_GPT_5_6_EFFORTS,
+    ...OPENAI_1M_CONTEXT,
+    ...OPENAI_1M_LONG_CONTEXT,
+    tier: "free",
+  },
+  {
     id: "openai/gpt-6-luna",
-    usageTier: 3,
+    usageTier: 1,
     label: "GPT-6 Luna",
     description: "Fast, low-cost GPT-6 model for high-volume, latency-sensitive tasks.",
     tags: ["general", "reasoning", "fast", "lightweight", "codex", "long-context"],
@@ -203,7 +208,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
   // https://platform.claude.com/docs/en/about-claude/pricing
   {
     id: "anthropic/claude-haiku-5.5",
-    usageTier: 3,
+    usageTier: 1,
     label: "Claude Haiku 5.5",
     description: "Anthropic's fastest model for high-volume, latency-sensitive tasks such as classification, extraction, and routing.",
     tags: ["fast", "lightweight", "long-context"],
@@ -217,7 +222,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
   // https://platform.claude.com/docs/en/models/sonnet-5-5/overview
   {
     id: "anthropic/claude-sonnet-5.5",
-    usageTier: 2,
+    usageTier: 3,
     label: "Claude Sonnet 5.5",
     description: "Sonnet-class model for everyday coding, agents, and knowledge work.",
     tags: ["balanced", "coding", "agentic", "long-context"],
@@ -228,7 +233,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
   },
   {
     id: "anthropic/claude-fable-5.1",
-    usageTier: 10,
+    usageTier: 5,
     label: "Claude Fable 5.1",
     description: "Improves on Fable 5, mainly in agentic coding, long-running workflows, and knowledge work.",
     tags: ["coding", "agentic", "long-context"],
@@ -239,7 +244,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
   },
   {
     id: "anthropic/claude-opus-5.5",
-    usageTier: 8,
+    usageTier: 4,
     label: "Claude Opus 5.5",
     description: "Anthropic flagship for demanding reasoning, coding, and long-horizon agentic work.",
     tags: ["powerful", "agentic"],
@@ -250,7 +255,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
   },
   {
     id: "google/gemini-3.8-flash",
-    usageTier: 3,
+    usageTier: 2,
     label: "Gemini 3.8 Flash",
     description: "Google's most intelligent Flash model, strong in software engineering and agentic tasks.",
     tags: ["fast", "coding", "agentic"],
@@ -261,7 +266,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
   },
   {
     id: "google/gemini-3.5-flash-lite",
-    usageTier: 3,
+    usageTier: 1,
     label: "Gemini 3.5 Flash Lite",
     description: "High-efficiency Google model for focused subagent tasks.",
     tags: ["fast"],
@@ -273,11 +278,11 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
 ];
 
 export const DEFAULT_MODEL = "openai/gpt-6-luna";
-/** Usage tier of models that are not registered (Tier 3, 2x). */
+/** Usage tier of models that are not registered (Tier 3, 4x). */
 export const DEFAULT_USAGE_TIER: UsageTier = 3;
 
 /** Model definitions as exposed to clients; flags the default model. */
-/** Premium models: Tier 5 and above. */
+/** Premium models: Tier 4 and above. */
 export function isPremiumModelDefinition(model: ModelDefinition | undefined): boolean {
   return isPremiumUsageTier(model?.usageTier);
 }

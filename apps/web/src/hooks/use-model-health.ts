@@ -42,7 +42,7 @@ const EMPTY_MODEL_HEALTH: ModelHealth = { byModel: {}, byFamily: {}, byProvider:
 
 /**
  * A model's generation on its route: the id up to its major version, so
- * `gpt-6-sol`, `gpt-6.1-sol`, and `gpt-6-astra` share `gpt-6` while
+ * `gpt-6.2-sol`, `gpt-6.1-terra`, and `gpt-6.2-astra` share `gpt-6` while
  * `gpt-5.6-luna` is `gpt-5`. A model the upstream stops serving then fails only
  * its own generation instead of every model on the route.
  */

@@ -59,16 +59,16 @@ describe("run usage through the shared engine", () => {
   });
 
   it("charges model calls like chat: weighted tokens times the model's usage tier", async () => {
-    // 100K input + 20K output x5 = 200K weighted tokens; Sonnet 5.5 is Tier 2 (1.5x):
-    // 300K units = $0.15 per step.
+    // 100K input + 20K output x5 = 200K weighted tokens; Sonnet 5.5 is Tier 3 (4x):
+    // 800K units = $0.40 per step.
     const step = { usage: { inputTokens: 100_000, outputTokens: 20_000 } };
     await recordModelSteps(USER, [step, step], "claude-sonnet-5.5");
     // Settled on the shared quota row like a chat request, recorded for Run in usage units.
-    expect(await ledger()).toEqual([{ metric: "basic", unit: "units", used: 600_000 }]);
+    expect(await ledger()).toEqual([{ metric: "basic", unit: "units", used: 1_600_000 }]);
     const budget = await engine.getRunBudget(USER);
-    expect(budget.poolUsd.run).toBeCloseTo(0.3, 6);
+    expect(budget.poolUsd.run).toBeCloseTo(0.8, 6);
     expect(budget.poolUsd.chat).toBe(0);
-    expect(budget.remainingUsd).toBeCloseTo(9.7, 6);
+    expect(budget.remainingUsd).toBeCloseTo(9.2, 6);
   });
 
   it("reserves a turn's usage, settles what was spent and refuses a turn once the pool is spent", async () => {
@@ -76,8 +76,8 @@ describe("run usage through the shared engine", () => {
     // The reservation holds an estimate until the turn settles.
     expect((await engine.getRunBudget(USER)).usedUsd).toBeGreaterThan(0);
     expect(usage.isSpent()).toBe(false);
-    // 13.4M input x 1.5 = 20.1M units: past the $10 pool (20M units).
-    usage.add({ usage: { inputTokens: 13_400_000, outputTokens: 0 } });
+    // 5.025M input x 4 = 20.1M units: past the $10 pool (20M units).
+    usage.add({ usage: { inputTokens: 5_025_000, outputTokens: 0 } });
     expect(usage.isSpent()).toBe(true);
     await usage.settle();
     await usage.settle();
@@ -103,8 +103,8 @@ describe("run usage through the shared engine", () => {
     await expect(assertCanUseTokens(USER)).resolves.toBeUndefined();
     await recordModelSteps(
       USER,
-      // 13.32M input x 1.5 = 19.98M units = $9.99 of the $10 pool.
-      [{ usage: { inputTokens: 13_320_000, outputTokens: 0 } }],
+      // 4.995M input x 4 = 19.98M units = $9.99 of the $10 pool.
+      [{ usage: { inputTokens: 4_995_000, outputTokens: 0 } }],
       "claude-sonnet-5.5",
     );
     await expect(assertCanUseTokens(USER)).resolves.toBeUndefined();
@@ -112,7 +112,7 @@ describe("run usage through the shared engine", () => {
     expect(await isBrowserLimitReached(USER, 10 * 60 * 60_000)).toBe(true);
     await recordModelSteps(
       USER,
-      [{ usage: { inputTokens: 26_667, outputTokens: 0 } }],
+      [{ usage: { inputTokens: 10_000, outputTokens: 0 } }],
       "claude-sonnet-5.5",
     );
     await expect(assertCanUseTokens(USER)).rejects.toBeInstanceOf(UsageLimitError);

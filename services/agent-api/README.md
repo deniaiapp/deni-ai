@@ -49,7 +49,7 @@ OpenAI-style agent endpoint (Deni AI API upstream).
 }
 ```
 
-**Note:** The `model` field uses the `author/model` format of the Deni AI API (e.g., `openai/gpt-6-sol`, `anthropic/claude-sonnet-5.5`, `google/gemini-3.8-flash`).
+**Note:** The `model` field uses the `author/model` format of the Deni AI API (e.g., `openai/gpt-6.2-sol`, `anthropic/claude-sonnet-5.5`, `google/gemini-3.8-flash`).
 
 #### POST `/v1/messages`
 
@@ -332,7 +332,7 @@ an internet-facing or production instance. Optionally set
 
 This backend serves the models of the Deni AI API catalog (`utils/agent/models.ts`):
 
-- OpenAI models (`openai/gpt-6-sol`, `openai/gpt-6-luna`, ...)
+- OpenAI models (`openai/gpt-6.2-sol`, `openai/gpt-6-luna`, ...)
 - Anthropic models (`anthropic/claude-sonnet-5.5`, `anthropic/claude-haiku-5.5`, ...)
 - Google models (`google/gemini-3.8-flash`, `google/gemini-3.5-flash-lite`)
 

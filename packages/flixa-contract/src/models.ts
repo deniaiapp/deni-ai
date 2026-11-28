@@ -12,8 +12,8 @@ export const reasoningEffortSchema = z.enum([
 export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>;
 
 /**
- * Usage tier 1-10: each token of the model counts as the tier's multiplier
- * (1x to 12x) toward the monthly pool.
+ * Usage tier 1-5: each token of the model counts as the tier's multiplier
+ * (1x, 2x, 4x, 8x, 16x) toward the monthly pool.
  */
 export const usageTierSchema = z.union([
   z.literal(1),
@@ -21,11 +21,6 @@ export const usageTierSchema = z.union([
   z.literal(3),
   z.literal(4),
   z.literal(5),
-  z.literal(6),
-  z.literal(7),
-  z.literal(8),
-  z.literal(9),
-  z.literal(10),
 ]);
 export type UsageTier = z.infer<typeof usageTierSchema>;
 
@@ -54,7 +49,7 @@ export const flixaModelSchema = z.object({
   tier: z.enum(["free", "plus", "pro"]),
   /** The server's default model. */
   default: z.boolean(),
-  /** Legacy flag for clients that predate usage tiers (Tier 5 and above). */
+  /** Legacy flag for clients that predate usage tiers (Tier 4 and above). */
   premium: z.boolean(),
   /** Legacy: the usage tier's multiplier. */
   tokenUsageMultiplier: z.number().positive(),

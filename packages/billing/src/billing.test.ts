@@ -42,21 +42,16 @@ describe("usage tiers", () => {
   test("multiplier ladder", () => {
     expect(USAGE_TIER_MULTIPLIERS).toEqual({
       1: 1,
-      2: 1.5,
-      3: 2,
-      4: 3,
-      5: 4,
-      6: 5,
-      7: 6,
-      8: 8,
-      9: 10,
-      10: 12,
+      2: 2,
+      3: 4,
+      4: 8,
+      5: 16,
     });
   });
 
   test("an unset tier counts as Tier 1", () => {
     expect(getUsageTierMultiplier(undefined)).toBe(1);
-    expect(getUsageTierMultiplier(8)).toBe(8);
+    expect(getUsageTierMultiplier(4)).toBe(8);
   });
 });
 

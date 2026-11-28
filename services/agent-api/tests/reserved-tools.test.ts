@@ -24,7 +24,7 @@ describe("reserved collaboration tools", () => {
     assert.equal(modelReservesCollaborationTools("openai/gpt-5.4"), true);
     assert.equal(modelReservesCollaborationTools("openai/gpt-5.3-codex"), true);
     assert.equal(modelReservesCollaborationTools("gpt-5.2"), true);
-    assert.equal(modelReservesCollaborationTools("openai/gpt-6-astra"), true);
+    assert.equal(modelReservesCollaborationTools("openai/gpt-6.2-astra"), true);
     assert.equal(modelReservesCollaborationTools("anthropic/claude-sonnet-4.6"), false);
     assert.equal(modelReservesCollaborationTools("openai/gpt-4.1"), false);
   });

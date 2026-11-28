@@ -56,7 +56,7 @@ x-api-key: deni_...
 
 ## モデル
 
-モデル ID は `openai/gpt-6-sol` や `anthropic/claude-sonnet-5.5` のような `プロバイダー/モデル` の形式です。
+モデル ID は `openai/gpt-6.2-sol` や `anthropic/claude-sonnet-5.5` のような `プロバイダー/モデル` の形式です。
 最新の一覧はモデル一覧 API で取得できます。
 
 ```bash
@@ -78,7 +78,7 @@ curl https://flixa-api.deniai.app/v1/agent/chat/completions \
   -H "Authorization: Bearer $FLIXA_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "openai/gpt-6-sol",
+    "model": "openai/gpt-6.2-sol",
     "messages": [{ "role": "user", "content": "こんにちは" }]
   }'
 ```
@@ -94,7 +94,7 @@ const client = new OpenAI({
 });
 
 const response = await client.responses.create({
-  model: 'openai/gpt-6-sol',
+  model: 'openai/gpt-6.2-sol',
   input: '海についての俳句を詠んでください。',
 });
 

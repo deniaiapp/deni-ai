@@ -81,7 +81,7 @@ describe("createCatalogLanguageModel", () => {
     const sent = mockDeniApi();
     for (const [id, effort] of [
       ["gemini-3.8-flash", "low"],
-      ["gpt-6-sol", "medium"],
+      ["gpt-6.2-sol", "medium"],
     ] as const) {
       const { model, providerOptions } = createCatalogLanguageModel({
         model: catalogModel(id),

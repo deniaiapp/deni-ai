@@ -168,7 +168,7 @@ describe("errors", () => {
     expect(
       insufficientPlanErrorSchema.parse({
         error: {
-          message: 'The model "openai/gpt-6-astra" requires a pro plan or higher.',
+          message: 'The model "openai/gpt-6.2-astra" requires a pro plan or higher.',
           type: "insufficient_plan",
           param: "model",
           code: "tier_restricted",

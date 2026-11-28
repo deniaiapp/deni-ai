@@ -23,8 +23,8 @@ export const clientModelSchema = z.object({
   /** Reasoning efforts the model accepts; empty when it has no effort control. */
   efforts: z.array(reasoningEffortSchema),
   contextWindow: z.number().int().positive().nullable(),
-  /** Each token counts this tier's multiplier toward the usage pool (1-10). */
-  usageTier: z.number().int().min(1).max(10),
+  /** Each token counts this tier's multiplier toward the usage pool (1-5). */
+  usageTier: z.number().int().min(1).max(5),
   /** Pro reasoning mode can be turned on (`proMode: true`) for this account. */
   supportsProMode: z.boolean(),
   supportsFastMode: z.boolean(),

@@ -39,7 +39,7 @@ Flixa を使うには Deni AI の API キー（`deni_` で始まる文字列）�
 
 ### モデル
 
-モデル ID は `openai/gpt-6-sol` や `anthropic/claude-sonnet-5.5` のように `提供元/モデル名` の形式です。
+モデル ID は `openai/gpt-6.2-sol` や `anthropic/claude-sonnet-5.5` のように `提供元/モデル名` の形式です。
 最新の一覧はモデル一覧 API でご確認いただけます。各モデルの `tier` が `free` なら無料プランで、`plus` や `pro` ならそのプラン以上でご利用いただけます。
 次の `curl` も「その他のツール」として扱われるため、実行には Plus 以上のプランが必要です。
 
@@ -115,7 +115,7 @@ flixa codex
 
 ```toml
 model_provider = "flixa"
-model = "openai/gpt-6-sol"
+model = "openai/gpt-6.2-sol"
 
 [model_providers.flixa]
 name = "flixa"
@@ -226,7 +226,7 @@ Plus 以上のプランなら、OpenAI 互換 API（Chat Completions または R
 
 - ベース URL: `https://flixa-api.deniai.app/v1/agent`
 - API キー: `deni_...`
-- モデル: `openai/gpt-6-sol` などの Flixa のモデル ID
+- モデル: `openai/gpt-6.2-sol` などの Flixa のモデル ID
 
 | プラン | 使えるツール |
 | --- | --- |
