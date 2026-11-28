@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import type { BillingPlanId, ClientPlan } from "@/lib/billing";
 import type { CancellationFeedback } from "@/lib/cancellation-feedback";
 import { formatAppDate } from "@/lib/format-date";
-import { usePlanIntervalLabel, useTierLabel } from "./billing-utils";
+import { isMaxPlan } from "@/lib/billing";
+import { useMaxPlanLabel, usePlanIntervalLabel, useTierLabel } from "./billing-utils";
 import { SubscriptionCancelDialog } from "./subscription-cancel-dialog";
 import { Button } from "@deniai/ui/components/button";
 import {
@@ -24,6 +25,7 @@ export function BillingCurrentPlanCard({
   activePlanId,
   cancelDate,
   pendingPlanChange,
+  maxPlan,
   keepPlanPending,
   onKeepPlan,
   currentPeriodEnd,
@@ -44,7 +46,14 @@ export function BillingCurrentPlanCard({
   activePlanId: BillingPlanId | undefined;
   cancelDate: number | null;
   /** A downgrade waiting for the end of the paid period. */
-  pendingPlanChange?: { planId: BillingPlanId; effectiveAt: Date | string } | null;
+  pendingPlanChange?: {
+    planId: BillingPlanId;
+    effectiveAt: Date | string;
+    /** The amount Max starts at, when the change is to Max or to a lower amount on it. */
+    quantity?: number;
+  } | null;
+  /** Max with its unit price, to name a pending amount. */
+  maxPlan?: ClientPlan;
   keepPlanPending?: boolean;
   onKeepPlan?: () => void;
   currentPeriodEnd?: Date | string | null;
@@ -63,6 +72,7 @@ export function BillingCurrentPlanCard({
   const locale = useLocale();
   const getTierLabel = useTierLabel();
   const getPlanIntervalLabel = usePlanIntervalLabel();
+  const getMaxPlanLabel = useMaxPlanLabel();
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
 
   return (
@@ -96,10 +106,12 @@ export function BillingCurrentPlanCard({
           ) : pendingPlanChange ? (
             <CardDescription>
               {t("Changes to {plan} on {date}", {
-                plan: t("{tier} {name}", {
-                  tier: getTierLabel(pendingPlanChange.planId),
-                  name: getPlanIntervalLabel(pendingPlanChange.planId),
-                }),
+                plan: isMaxPlan(pendingPlanChange.planId)
+                  ? getMaxPlanLabel(maxPlan, pendingPlanChange.quantity)
+                  : t("{tier} {name}", {
+                      tier: getTierLabel(pendingPlanChange.planId),
+                      name: getPlanIntervalLabel(pendingPlanChange.planId),
+                    }),
                 date: formatAppDate(pendingPlanChange.effectiveAt, locale, {
                   month: "short",
                   day: "numeric",

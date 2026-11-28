@@ -1,6 +1,9 @@
 import {
   FLAGGED_FREE_POOL_USD,
+  getPlanTier,
   isEducationalEmail,
+  planFamilyTier,
+  planPoolUsd,
   USAGE_POOL_USD,
   USAGE_UNITS_PER_USD,
     USAGE_UNITS_PER_USD_MICRO,
@@ -48,16 +51,25 @@ export const USAGE_UNIT: UsageUnit = "units";
 export type { UsageWindow };
 export { usagePeriodAt };
 
+/**
+ * `paidPoolUsd` is the pool of the paid plan in effect (@deniai/billing `planPoolUsd`:
+ * the pool from before the change for an older billing period, the amount paid on
+ * Max); without one the pool follows the tier.
+ */
 function getPoolUnits(
   tier: UsageTier,
   hasVerifiedPaymentMethod: boolean,
   signupFlagged: boolean,
+  paidPoolUsd: number | null = null,
 ): number {
   if (tier === "free" && hasVerifiedPaymentMethod) {
     return VERIFIED_FREE_POOL_USD * USAGE_UNITS_PER_USD;
   }
   if (tier === "free" && signupFlagged) {
     return FLAGGED_FREE_POOL_USD * USAGE_UNITS_PER_USD;
+  }
+  if (tier !== "free" && paidPoolUsd !== null) {
+    return paidPoolUsd * USAGE_UNITS_PER_USD;
   }
   return USAGE_POOL_USD[tier] * USAGE_UNITS_PER_USD;
 }
@@ -104,10 +116,11 @@ async function getCategoryLimit(
     tier: UsageTier,
   hasVerifiedPaymentMethod: boolean,
   period: UsageWindow,
+  paidPoolUsd: number | null,
 ): Promise<number> {
   const usage = await getPoolUsage(userId, period);
   const other = category === "basic" ? usage.quota.premium : usage.quota.basic;
-  const pool = getPoolUnits(tier, hasVerifiedPaymentMethod, usage.signupFlagged);
+  const pool = getPoolUnits(tier, hasVerifiedPaymentMethod, usage.signupFlagged, paidPoolUsd);
   return Math.max(pool - other - usage.run, 0);
 }
 
@@ -184,7 +197,9 @@ function determineTier(billing: BillingRow | null, isTeam: boolean): UsageTier {
   // Team billing (Pro for Teams) is pro.
   if (isTeam) return "pro";
 
-  // Personal billing: check plan_id. Removed Max plans (max_*) fall back to free.
+  // Max carries Pro limits at an amount it is sold at (@deniai/billing). The removed
+  // Max plans of the earlier line-up (max_monthly, max_yearly) fall back to free.
+  if (getPlanTier(plan_id) === "max") return planFamilyTier("max", billing.plan_quantity);
   if (plan_id?.startsWith("pro")) return "pro";
   if (plan_id?.startsWith("plus")) return "plus";
   if (plan_id?.startsWith("go_")) return "go";
@@ -198,6 +213,8 @@ interface BillingProfile {
   hasVerifiedPaymentMethod: boolean;
   /** See {@link getUsageCycleEnd}. */
   usageCycleEnd: Date | null;
+  /** The pool of the paid plan in effect, in USD (see {@link getPoolUnits}); null without one. */
+  paidPoolUsd: number | null;
   /** When this profile was read; a quota row started later was written with newer billing data. */
   fetchedAt: Date;
 }
@@ -247,7 +264,7 @@ async function fetchBillingProfile(userId: string): Promise<BillingProfile> {
     BillingRow & { is_team: boolean }
   >(
     `WITH team_billing AS (
-       SELECT b.plan_id, b.status, b.current_period_end, b.max_mode_enabled,
+       SELECT b.plan_id, b.plan_quantity, b.status, b.current_period_end, b.max_mode_enabled,
               b.payment_method_fingerprint, b.card_verified_at,
               TRUE AS is_team
        FROM billing b
@@ -258,7 +275,7 @@ async function fetchBillingProfile(userId: string): Promise<BillingProfile> {
        ORDER BY ${BILLING_PRIORITY_ORDER.replaceAll("status", "b.status").replaceAll("current_period_end", "b.current_period_end")}, b.current_period_end DESC NULLS LAST
        LIMIT 1
      ), personal_billing AS (
-       SELECT plan_id, status, current_period_end, max_mode_enabled,
+       SELECT plan_id, plan_quantity, status, current_period_end, max_mode_enabled,
               payment_method_fingerprint, card_verified_at,
               FALSE AS is_team
        FROM billing
@@ -299,6 +316,14 @@ async function fetchBillingProfile(userId: string): Promise<BillingProfile> {
 
     let tier = determineTier(billing, isTeam);
   const usageCycleEnd = getUsageCycleEnd(billing, tier);
+  const paidPoolUsd =
+    tier === "free" || !billing
+      ? null
+      : planPoolUsd(
+          { planId: billing.plan_id, quantity: billing.plan_quantity, cycleEnd: usageCycleEnd },
+          fetchedAt,
+          isTeam ? "team" : getPlanTier(billing.plan_id),
+        );
   // A verified educational address lifts Free to Go at no charge (same rule as
   // deni-ai's loadTierInfo); paid and team plans take precedence.
   if (tier === "free" && (await hasEducationAccess(userId))) tier = "go";
@@ -306,7 +331,15 @@ async function fetchBillingProfile(userId: string): Promise<BillingProfile> {
     billing?.payment_method_fingerprint !== null &&
     billing?.payment_method_fingerprint !== undefined;
 
-    return { billing, isTeam, tier, hasVerifiedPaymentMethod, usageCycleEnd, fetchedAt };
+    return {
+    billing,
+    isTeam,
+    tier,
+    hasVerifiedPaymentMethod,
+    usageCycleEnd,
+    paidPoolUsd,
+    fetchedAt,
+  };
 }
 
 /**
@@ -378,7 +411,12 @@ export async function getDeniUsageInfo(userId: string): Promise<DeniUsageInfo> {
   // The pool resets with the plan's billing cycle (the UTC month without a paid plan).
   const period = usagePeriodAt(billingProfile.usageCycleEnd, now);
   const poolUsage = await getPoolUsage(userId, period);
-  const poolLimit = getPoolUnits(tier, hasVerifiedPaymentMethod, poolUsage.signupFlagged);
+  const poolLimit = getPoolUnits(
+    tier,
+    hasVerifiedPaymentMethod,
+    poolUsage.signupFlagged,
+    billingProfile.paidPoolUsd,
+  );
 
   // Determine Max Mode eligibility
   const maxModeEligible =
@@ -454,6 +492,8 @@ export interface UsageReservation {
 /** The billing data a reservation's usage period comes from (see `getDeniBillingProfile`). */
 export interface UsagePeriodSource {
   usageCycleEnd?: Date | null;
+  /** The pool of the paid plan in effect, in USD; the tier's pool without one. */
+  paidPoolUsd?: number | null;
   fetchedAt?: Date;
 }
 
@@ -482,7 +522,14 @@ export async function reserveUsageQuota(
   }
     const now = new Date();
   const period = usagePeriodAt(periodSource.usageCycleEnd, now);
-  const limit = await getCategoryLimit(userId, category, tier, hasVerifiedPaymentMethod, period);
+  const limit = await getCategoryLimit(
+    userId,
+    category,
+    tier,
+    hasVerifiedPaymentMethod,
+    period,
+    periodSource.paidPoolUsd ?? null,
+  );
   const unit = USAGE_UNIT;
   if (amount > limit) return { allowed: false, remaining: limit, reserved: false, unit };
   const id = crypto.randomUUID();

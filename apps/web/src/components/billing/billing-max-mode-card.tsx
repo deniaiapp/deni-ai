@@ -10,11 +10,7 @@ import {
 } from "@deniai/ui/components/card";
 import { Label } from "@deniai/ui/components/label";
 import { Switch } from "@deniai/ui/components/switch";
-import {
-  MaxModeCreditsPanel,
-  type MaxModeAutoTopUpSettings,
-  type MaxModeCreditSummaryData,
-} from "./max-mode-credits-panel";
+import { MaxModeCreditsPanel, type MaxModeCreditSummaryData } from "./max-mode-credits-panel";
 
 type MaxModeData = {
   eligible: boolean;
@@ -22,27 +18,20 @@ type MaxModeData = {
   isTeam: boolean;
   canManage: boolean;
   credits: MaxModeCreditSummaryData | null;
-  packs: readonly number[];
-  minCredits: number;
-  maxCredits: number;
 };
 
+/**
+ * Max Mode credits are no longer sold. The card is rendered only for an owner with
+ * unexpired credits left (`hasMaxModeCredits`): the balance and the on/off switch.
+ */
 export function BillingMaxModeCard({
   data,
   onToggle,
   isToggling,
-  onBuy,
-  buyPending,
-  onSaveAutoTopUp,
-  autoTopUpPending,
 }: {
   data: MaxModeData;
   onToggle: (enabled: boolean) => void;
   isToggling: boolean;
-  onBuy: (credits: number, saveCard: boolean) => void;
-  buyPending: boolean;
-  onSaveAutoTopUp: (settings: MaxModeAutoTopUpSettings) => void;
-  autoTopUpPending: boolean;
 }) {
   const t = useExtracted();
 
@@ -57,8 +46,12 @@ export function BillingMaxModeCard({
           </div>
           <CardDescription>
             {data.isTeam
-              ? t("Keep using Deni AI past your plan's limits with your team's prepaid credits.")
-              : t("Keep using Deni AI past your plan's limits with prepaid credits.")}
+              ? t(
+                  "Max Mode credits are no longer sold. Your team's remaining credits keep working past the plan's limits until they expire.",
+                )
+              : t(
+                  "Max Mode credits are no longer sold. Your remaining credits keep working past your plan's limits until they expire. For more usage every month, choose the Max plan.",
+                )}
           </CardDescription>
         </div>
         {data.canManage && (
@@ -78,20 +71,10 @@ export function BillingMaxModeCard({
       <CardContent className="space-y-4">
         {data.isTeam && !data.canManage && (
           <p className="text-sm text-muted-foreground">
-            {t("Your team owner buys and manages the team's Max Mode credits.")}
+            {t("Your team owner manages the team's Max Mode credits.")}
           </p>
         )}
-        <MaxModeCreditsPanel
-          credits={data.credits}
-          packs={data.packs}
-          minCredits={data.minCredits}
-          maxCredits={data.maxCredits}
-          canManage={data.canManage && data.eligible}
-          buyPending={buyPending}
-          onBuy={onBuy}
-          autoTopUpPending={autoTopUpPending}
-          onSaveAutoTopUp={onSaveAutoTopUp}
-        />
+        <MaxModeCreditsPanel credits={data.credits} />
       </CardContent>
     </Card>
   );

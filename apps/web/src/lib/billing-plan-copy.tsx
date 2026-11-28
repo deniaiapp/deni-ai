@@ -4,7 +4,7 @@ import { useExtracted } from "use-intl";
 
 import { formatStorageBytes, STORAGE_LIMIT_BYTES } from "@/lib/attachment-quota";
 import { getPlanTier, type BillingPlanId } from "@/lib/billing";
-import { USAGE_POOL_USD } from "@deniai/billing";
+import { MAX_PLAN_MIN_QUANTITY, maxPlanPoolUsd, USAGE_POOL_USD } from "@deniai/billing";
 import { TIER_TEAMMATES } from "@deniai/run/billing/plans";
 
 export type BillingPlanCopy = {
@@ -16,7 +16,9 @@ export type BillingPlanCopy = {
 };
 
 // Multipliers from the shared monthly pool in @deniai/billing (Free $10,
-// Go $30, Plus $100, Pro $200), all against Free so the plans compare directly.
+// Go $30, Plus $70, Pro $150, Max by the amount paid), all against Free so the
+// plans compare directly.
+const ratioToFree = (poolUsd: number) => Math.round((poolUsd / USAGE_POOL_USD.free) * 10) / 10;
 const poolRatio = (tier: keyof typeof USAGE_POOL_USD, vs: keyof typeof USAGE_POOL_USD) =>
   Math.round((USAGE_POOL_USD[tier] / USAGE_POOL_USD[vs]) * 10) / 10;
 const PLAN_USAGE_MULTIPLIERS = {
@@ -43,10 +45,17 @@ export function useTeamPlanHighlights(): ReactNode[] {
   ];
 }
 
-export function useBillingPlanCopy(planId: BillingPlanId): BillingPlanCopy;
-export function useBillingPlanCopy(planId: null): null;
-export function useBillingPlanCopy(planId: BillingPlanId | null): BillingPlanCopy | null;
-export function useBillingPlanCopy(planId: BillingPlanId | null): BillingPlanCopy | null {
+/** `maxQuantity` is the amount chosen on Max (its lowest amount when omitted). */
+export function useBillingPlanCopy(planId: BillingPlanId, maxQuantity?: number): BillingPlanCopy;
+export function useBillingPlanCopy(planId: null, maxQuantity?: number): null;
+export function useBillingPlanCopy(
+  planId: BillingPlanId | null,
+  maxQuantity?: number,
+): BillingPlanCopy | null;
+export function useBillingPlanCopy(
+  planId: BillingPlanId | null,
+  maxQuantity: number = MAX_PLAN_MIN_QUANTITY,
+): BillingPlanCopy | null {
   const t = useExtracted();
   const teamHighlights = useTeamPlanHighlights();
   // Run's teammate limits only mean something while Run is switched on (RUN_ENABLED).
@@ -95,7 +104,6 @@ export function useBillingPlanCopy(planId: BillingPlanId | null): BillingPlanCop
       ...planLimits("go"),
       t.rich("<b>No ads</b> experience", { b }),
       t.rich("<b>More models</b> than Free", { b }),
-      t.rich("<b>Max Mode credits</b> to keep going past the limit", { b }),
     ],
     plus: [
       runHighlight,
@@ -112,6 +120,17 @@ export function useBillingPlanCopy(planId: BillingPlanId | null): BillingPlanCop
       ...planLimits("pro"),
       t.rich("<b>Compare two models</b> side by side", { b }),
     ],
+    max: [
+      runHighlight,
+      t("Includes all Pro features"),
+      t.rich("<b>{multiplier}× more</b> monthly usage than {plan}", {
+        b,
+        multiplier: String(ratioToFree(maxPlanPoolUsd(maxQuantity))),
+        plan: "Free",
+      }),
+      ...planLimits("pro"),
+      t.rich("<b>Raise your amount</b> any time you need more usage", { b }),
+    ],
     team: teamHighlights,
   };
   const tier = getPlanTier(planId);
@@ -122,6 +141,7 @@ export function useBillingPlanCopy(planId: BillingPlanId | null): BillingPlanCop
     go: t("Go beyond Free for just a little"),
     plus: t("Get unbelievable usage limits"),
     pro: t("Great deals even for power users"),
+    max: t("Choose what you pay each month, and your usage follows"),
     team: t("Give your whole team Pro-tier access with per-seat pricing."),
   };
 

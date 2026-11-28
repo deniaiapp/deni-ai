@@ -12,6 +12,7 @@ const {
   MAX_MODE_CREDIT_PURPOSE,
   MAX_MODE_CREDIT_UNITS,
   spendMaxModeCredits,
+  updateMaxModeAutoTopUp,
 } = await import("./max-mode-credits");
 const { isMaxModeEligible } = await import("./max-mode");
 
@@ -47,6 +48,13 @@ function fakeDatabase(lots: { id: string; remaining: number }[]) {
 }
 
 const owner = { userId: "user", organizationId: null } as const;
+
+test("auto top-up cannot be turned on: credits are no longer sold", async () => {
+  // `db` is an empty object here, so reaching the database would throw.
+  await expect(
+    updateMaxModeAutoTopUp(owner, { enabled: true, thresholdCredits: 5, amountCredits: 10 }),
+  ).resolves.toEqual({ success: false, error: "Max Mode credits are no longer sold." });
+});
 
 test("one credit is $1 of the pool", () => {
   expect(MAX_MODE_CREDIT_UNITS).toBe(2_000_000);

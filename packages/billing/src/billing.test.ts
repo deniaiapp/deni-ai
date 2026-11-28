@@ -5,12 +5,23 @@ import {
   DEFAULT_TOKEN_USAGE_WEIGHTS,
   extractEmailDomain,
   FLAGGED_FREE_POOL_USD,
+  getMaxPlanChangeKind,
   getPlanChangeKind,
+  getPlanTier,
   getUsageTierMultiplier,
   isAllowedEducationalDomain,
   isEducationalEmail,
+  isMaxPlanQuantity,
+  LEGACY_USAGE_POOL_USD,
+  MAX_PLAN_ID,
+  MAX_PLAN_MAX_QUANTITY,
+  MAX_PLAN_MIN_QUANTITY,
+  maxPlanPoolUsd,
   parseTokenUsageWeight,
+  planFamilyTier,
+  planPoolUsd,
   resolveTokenUsageWeights,
+  USAGE_POOL_CHANGE_AT,
   USAGE_POOL_USD,
   USAGE_TIER_MULTIPLIERS,
   USAGE_UNITS_PER_USD,
@@ -24,7 +35,9 @@ import {
 // in both Deni AI chat and Flixa, so the test pins them explicitly.
 describe("usage pool", () => {
   test("pool sizes per plan", () => {
-    expect(USAGE_POOL_USD).toEqual({ free: 10, go: 30, plus: 100, pro: 200 });
+    expect(USAGE_POOL_USD).toEqual({ free: 10, go: 30, plus: 70, pro: 150 });
+    expect(LEGACY_USAGE_POOL_USD).toEqual({ plus: 100, pro: 200 });
+    expect(USAGE_POOL_CHANGE_AT.toISOString()).toBe("2026-11-30T15:00:00.000Z");
     expect(VERIFIED_FREE_POOL_USD).toBe(15);
     expect(FLAGGED_FREE_POOL_USD).toBe(2);
   });
@@ -32,9 +45,91 @@ describe("usage pool", () => {
   test("units per USD", () => {
     expect(USAGE_UNITS_PER_USD).toBe(2_000_000);
     expect(USAGE_UNITS_PER_USD_MICRO).toBe(2);
-    expect(usdToUsageUnits(USAGE_POOL_USD.pro)).toBe(400_000_000);
+    expect(usdToUsageUnits(USAGE_POOL_USD.pro)).toBe(300_000_000);
     expect(usdToUsageUnits(0.0000003)).toBe(1);
     expect(usageUnitsToUsd(1_000_000)).toBe(0.5);
+  });
+});
+
+describe("Max plan", () => {
+  test("the pool follows the amount: $10 per unit up to 20 units, then $5", () => {
+    expect([MAX_PLAN_MIN_QUANTITY, MAX_PLAN_MAX_QUANTITY]).toEqual([12, 30]);
+    expect(maxPlanPoolUsd(12)).toBe(200);
+    expect(maxPlanPoolUsd(13)).toBe(210);
+    expect(maxPlanPoolUsd(20)).toBe(280);
+    expect(maxPlanPoolUsd(21)).toBe(285);
+    expect(maxPlanPoolUsd(30)).toBe(330);
+  });
+
+  test("only whole amounts from 12 to 30 units are sold", () => {
+    expect([12, 20, 30].every(isMaxPlanQuantity)).toBe(true);
+    for (const quantity of [null, undefined, 0, 1, 11, 31, 12.5, Number.NaN]) {
+      expect(isMaxPlanQuantity(quantity)).toBe(false);
+    }
+    expect(() => maxPlanPoolUsd(11)).toThrow();
+  });
+
+  test("Max carries Pro limits, but not at an amount it is not sold at", () => {
+    expect(getPlanTier(MAX_PLAN_ID)).toBe("max");
+    expect(planFamilyTier("max", 12)).toBe("pro");
+    expect(planFamilyTier("max", 1)).toBe("free");
+    expect(planFamilyTier("max", null)).toBe("free");
+    expect(planFamilyTier("team")).toBe("pro");
+    expect(planFamilyTier("plus")).toBe("plus");
+    expect(planFamilyTier(null)).toBe("free");
+  });
+
+  test("raising the amount applies now, lowering it at the end of the period", () => {
+    expect(getMaxPlanChangeKind(12, 13)).toBe("raise");
+    expect(getMaxPlanChangeKind(20, 12)).toBe("lower");
+    expect(getMaxPlanChangeKind(15, 15)).toBe("none");
+  });
+});
+
+describe("plan pool", () => {
+  const at = (iso: string) => new Date(iso);
+
+  test("Go and Max do not depend on when the period started", () => {
+    const cycleEnd = at("2026-12-05T00:00:00Z");
+    const now = at("2026-11-20T00:00:00Z");
+    expect(planPoolUsd({ planId: "go_monthly", cycleEnd }, now)).toBe(30);
+    expect(planPoolUsd({ planId: MAX_PLAN_ID, quantity: 25, cycleEnd }, now)).toBe(305);
+    expect(planPoolUsd({ planId: MAX_PLAN_ID, quantity: 5, cycleEnd }, now)).toBeNull();
+    expect(planPoolUsd({ planId: "max_monthly", cycleEnd }, now)).toBeNull();
+    expect(planPoolUsd({ planId: null }, now)).toBeNull();
+  });
+
+  test("a monthly period that started before the change keeps the old pool until it ends", () => {
+    const cycleEnd = at("2026-12-20T00:00:00Z");
+    const plus = { planId: "plus_monthly", cycleEnd };
+    const pro = { planId: "pro_monthly", cycleEnd };
+    expect(planPoolUsd(plus, at("2026-12-10T00:00:00Z"))).toBe(100);
+    expect(planPoolUsd(pro, at("2026-12-10T00:00:00Z"))).toBe(200);
+    // Renewed on Dec 20 (even before the webhook records it): the current pool.
+    expect(planPoolUsd(plus, at("2026-12-20T00:00:00Z"))).toBe(70);
+    expect(planPoolUsd(pro, at("2026-12-20T00:00:00Z"))).toBe(150);
+  });
+
+  test("a period that starts at or after the change gets the current pool", () => {
+    const now = at("2026-12-01T00:00:00+09:00");
+    const startsAtChange = { planId: "plus_monthly", cycleEnd: at("2027-01-01T00:00:00+09:00") };
+    const startsJustBefore = { planId: "plus_monthly", cycleEnd: at("2026-12-31T23:59:59+09:00") };
+    const team = { planId: "pro_team_monthly", cycleEnd: at("2027-01-15T00:00:00Z") };
+    expect(planPoolUsd(startsAtChange, now)).toBe(70);
+    expect(planPoolUsd(startsJustBefore, now)).toBe(100);
+    expect(planPoolUsd(team, at("2026-12-20T00:00:00Z"))).toBe(150);
+    // Without a recorded period there is nothing older to honour.
+    expect(planPoolUsd({ planId: "pro_monthly", cycleEnd: null }, now)).toBe(150);
+  });
+
+  test("a yearly plan keeps the old pool until its year ends", () => {
+    const yearly = { planId: "pro_yearly", cycleEnd: at("2027-06-15T00:00:00Z") };
+    expect(planPoolUsd(yearly, at("2026-12-10T00:00:00Z"))).toBe(200);
+    expect(planPoolUsd(yearly, at("2027-06-14T23:59:59Z"))).toBe(200);
+    expect(planPoolUsd(yearly, at("2027-06-15T00:00:00Z"))).toBe(150);
+    // Bought after the change.
+    const boughtAfter = { planId: "plus_yearly", cycleEnd: at("2027-12-02T00:00:00Z") };
+    expect(planPoolUsd(boughtAfter, at("2026-12-10T00:00:00Z"))).toBe(70);
   });
 });
 
@@ -151,7 +246,15 @@ describe("plan changes", () => {
     expect(getPlanChangeKind("pro_team_yearly", "pro_team_monthly")).toBe("downgrade");
   });
 
+  test("Max is above every other plan", () => {
+    expect(getPlanChangeKind("pro_yearly", MAX_PLAN_ID)).toBe("upgrade");
+    expect(getPlanChangeKind("pro_team_yearly", MAX_PLAN_ID)).toBe("upgrade");
+    expect(getPlanChangeKind(MAX_PLAN_ID, "pro_monthly")).toBe("downgrade");
+    expect(getPlanChangeKind(MAX_PLAN_ID, "go_monthly")).toBe("downgrade");
+  });
+
   test("the same plan is no change", () => {
+    expect(getPlanChangeKind(MAX_PLAN_ID, MAX_PLAN_ID)).toBe("none");
     expect(getPlanChangeKind("pro_monthly", "pro_monthly")).toBe("none");
   });
 });

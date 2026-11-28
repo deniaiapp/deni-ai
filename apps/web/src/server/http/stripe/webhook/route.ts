@@ -28,6 +28,7 @@ import {
 } from "@/lib/stripe-disputes";
 import {
   getLicensedPrice,
+  getLicensedSubscriptionItem,
   getSubscriptionPeriodEnd,
   isMaxModeOnlySubscription,
 } from "@/lib/stripe-subscriptions";
@@ -52,10 +53,17 @@ type SubscriptionPayload = BillingOwner & {
   subscriptionId: string;
   lookupKey: string | null | undefined;
   priceId: string | null | undefined;
+  /** Quantity of the plan item: the amount on Max, the seats of a team plan. */
+  quantity: number | null | undefined;
   status: string | null;
   cancelAt: number | null;
   currentPeriodEnd: number | null;
 };
+
+function planItemQuantity(subscription: Stripe.Subscription) {
+  const item = getLicensedSubscriptionItem(subscription) ?? subscription.items?.data?.[0];
+  return item?.quantity ?? null;
+}
 
 async function saveSubscription(payload: SubscriptionPayload) {
   const plan = findPlanByLookupKey(payload.lookupKey ?? undefined);
@@ -96,6 +104,7 @@ async function saveSubscription(payload: SubscriptionPayload) {
     stripeSubscriptionId: payload.subscriptionId,
     priceId: payload.priceId ?? null,
     planId: plan?.id ?? null,
+    planQuantity: payload.quantity ?? null,
     status: payload.status ?? null,
     cancelAt: payload.cancelAt,
     mode: "subscription" as const,
@@ -156,6 +165,7 @@ async function clearPlanData(owner: BillingOwner & { customerId: string; subscri
         stripeSubscriptionId: null,
         priceId: null,
         planId: null,
+        planQuantity: null,
         status: "inactive",
         mode: null,
         currentPeriodEnd: null,
@@ -175,6 +185,7 @@ async function clearPlanData(owner: BillingOwner & { customerId: string; subscri
       stripeSubscriptionId: null,
       priceId: null,
       planId: null,
+      planQuantity: null,
       status: "inactive",
       mode: null,
       currentPeriodEnd: null,
@@ -414,6 +425,7 @@ export async function POST(req: Request) {
           subscriptionId: subscription.id,
           lookupKey,
           priceId,
+          quantity: planItemQuantity(subscription),
           status: computedStatus,
           cancelAt: subscription.cancel_at ?? null,
           currentPeriodEnd: getSubscriptionPeriodEnd(subscription),
@@ -497,6 +509,7 @@ export async function POST(req: Request) {
               subscriptionId: subscription.id,
               lookupKey: price?.lookup_key ?? null,
               priceId: price?.id ?? null,
+              quantity: planItemQuantity(subscription),
               status: computedStatus,
               cancelAt: subscription.cancel_at ?? null,
               currentPeriodEnd: getSubscriptionPeriodEnd(subscription),

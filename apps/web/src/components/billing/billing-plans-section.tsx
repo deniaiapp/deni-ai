@@ -5,6 +5,7 @@ import type { ClientPlan, IndividualPlanId } from "@/lib/billing";
 import { useTeamPlanHighlights } from "@/lib/billing-plan-copy";
 import { cn } from "@/lib/utils";
 import { PlanCard } from "./billing-plan-card";
+import { MaxPlanCard } from "./max-plan-card";
 import { BILLING_PLANS_SECTION_ID } from "./billing-utils";
 import { PlanHighlights } from "./plan-highlights";
 import { Badge } from "@deniai/ui/components/badge";
@@ -34,8 +35,8 @@ type PlanActionProps = {
   cancelDate: number | null;
   changePlan: { isPending: boolean; variables?: { planId: IndividualPlanId } };
   checkout: { isPending: boolean; variables?: { planId: IndividualPlanId } };
-  onChangePlanClick: (plan: ClientPlan) => void;
-  onCheckout: (planId: IndividualPlanId) => void;
+  onChangePlanClick: (plan: ClientPlan, quantity?: number) => void;
+  onCheckout: (planId: IndividualPlanId, quantity?: number) => void;
 };
 
 export function BillingPlansSection({
@@ -46,6 +47,8 @@ export function BillingPlansSection({
   plusMonthly,
   selectedProPlan,
   proMonthly,
+  maxPlan,
+  maxQuantity,
   interval,
   onIntervalChange,
   isOnTeamPlan,
@@ -59,6 +62,10 @@ export function BillingPlansSection({
   plusMonthly?: ClientPlan;
   selectedProPlan?: ClientPlan;
   proMonthly?: ClientPlan;
+  /** Max, whose amount the subscriber chooses; sold monthly only. */
+  maxPlan?: ClientPlan;
+  /** The amount the account pays on Max now, in its units. */
+  maxQuantity: number | null;
   /** Billing interval shown for every plan; Go is sold monthly only. */
   interval: "monthly" | "yearly";
   onIntervalChange: (interval: "monthly" | "yearly") => void;
@@ -178,6 +185,27 @@ export function BillingPlansSection({
                   />
                 )}
               </div>
+
+              {maxPlan?.quantity && (
+                <MaxPlanCard
+                  // Remounts on a new amount so the slider starts from what is paid now.
+                  key={maxQuantity ?? "new"}
+                  plan={{ ...maxPlan, quantity: maxPlan.quantity }}
+                  currentQuantity={maxQuantity}
+                  status={{
+                    isCurrent: maxPlan.id === activePlanId && isSubscribed,
+                    hasActiveSubscription,
+                    isLoadingEstimate: pendingPlanId === maxPlan.id && isEstimateLoading,
+                    isOnTeamPlan,
+                  }}
+                  cancelDate={cancelDate}
+                  activePlanId={activePlanId}
+                  changePlan={changePlan}
+                  checkout={checkout}
+                  onChangePlanClick={onChangePlanClick}
+                  onCheckout={onCheckout}
+                />
+              )}
             </div>
 
             <Card

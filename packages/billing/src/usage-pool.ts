@@ -6,13 +6,31 @@ export type SubscriptionTier = "free" | "go" | "plus" | "pro";
  *
  * The pool is priced in USD. Chat and Flixa spend weighted tokens (token
  * weights times the model's usage tier); Deni Run spends its provider cost.
- * Both are counted in usage units: 1M units = $0.50, so a Pro pool of $200
- * is 400M units. Deni Run (a separate repository) uses the same values; keep
- * it in sync.
+ * Both are counted in usage units: 1M units = $0.50, so a Pro pool of $150
+ * is 300M units.
+ *
+ * These are the pools of a billing period that starts on or after
+ * {@link USAGE_POOL_CHANGE_AT}; an older period keeps {@link LEGACY_USAGE_POOL_USD}.
+ * The Max plan has no fixed pool: it follows the amount paid (`maxPlanPoolUsd`), and
+ * its other limits are those of `pro`. Resolve a paid plan's pool with `planPoolUsd`
+ * (plan-pool.ts), not from this table.
  */
 export const USAGE_POOL_USD: Readonly<Record<SubscriptionTier, number>> = {
   free: 10,
   go: 30,
+  plus: 70,
+  pro: 150,
+};
+
+/**
+ * When the Plus and Pro pools went from $100 / $200 to $70 / $150. A plan whose
+ * billing period (a month, or a year on yearly plans) started before this instant
+ * keeps the old pool until that period ends.
+ */
+export const USAGE_POOL_CHANGE_AT = new Date("2026-12-01T00:00:00+09:00");
+
+/** The Plus and Pro pools of a billing period that started before {@link USAGE_POOL_CHANGE_AT}. */
+export const LEGACY_USAGE_POOL_USD: Readonly<Record<"plus" | "pro", number>> = {
   plus: 100,
   pro: 200,
 };

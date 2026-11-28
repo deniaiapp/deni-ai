@@ -66,7 +66,7 @@ function snapshotFrom(
     linked: true,
     metered: true,
     plan: tier,
-    planName: TIER_NAMES[tier],
+    planName: planNameOf(usage),
     period: currentUsageMonth(),
     periodEnd: usage.periodEnd.toISOString(),
     pool: { usedPercent: parts.chat + parts.flixa + parts.run, parts },
@@ -93,17 +93,22 @@ export async function getUsageSnapshot(userId: string) {
   return usageSnapshot(userId, await readStore(userId));
 }
 
-function budgetError(tier: DeniTier) {
+/** The plan's name: Max carries the `pro` tier and is named by the budget itself. */
+function planNameOf(usage: Pick<RunBudget, "tier" | "planName">) {
+  return usage.planName ?? TIER_NAMES[usage.tier as DeniTier];
+}
+
+function budgetError(usage: Pick<RunBudget, "tier" | "planName">) {
   return new UsageLimitError(
     "budget",
-    `This month's Deni AI usage is used up on ${TIER_NAMES[tier]}. Upgrade your Deni AI plan to keep going.`,
+    `This month's Deni AI usage is used up on ${planNameOf(usage)}. Upgrade your Deni AI plan to keep going.`,
   );
 }
 
 /** Work that spends the pool needs budget left. */
 async function assertBudget(userId: string) {
   const usage = await budget(userId);
-  if (usage.remainingUsd <= 0) throw budgetError(usage.tier as DeniTier);
+  if (usage.remainingUsd <= 0) throw budgetError(usage);
 }
 
 /**
@@ -112,7 +117,7 @@ async function assertBudget(userId: string) {
  */
 export async function assertCanUseTokens(userId: string) {
   const usage = await budget(userId);
-  if (usage.remainingUsd <= 0 && !usage.maxModeEnabled) throw budgetError(usage.tier as DeniTier);
+  if (usage.remainingUsd <= 0 && !usage.maxModeEnabled) throw budgetError(usage);
 }
 
 export const assertCanStartBrowser = assertBudget;
@@ -142,16 +147,20 @@ export function isComputerLimitReached(userId: string, pendingMs = 0) {
 export async function teammateLimit(userId: string) {
   const usage = await budget(userId).catch(() => null);
   const tier = (usage?.tier ?? "free") as DeniTier;
-  return { tier, limit: TIER_TEAMMATES[tier] };
+  return {
+    tier,
+    planName: usage ? planNameOf(usage) : TIER_NAMES[tier],
+    limit: TIER_TEAMMATES[tier],
+  };
 }
 
 export async function assertCanCreateTeammate(userId: string) {
   const store = await readStore(userId);
-  const { tier, limit } = await teammateLimit(userId);
+  const { planName, limit } = await teammateLimit(userId);
   if (store.bots.length >= limit) {
     throw new UsageLimitError(
       "teammates",
-      `Teammate limit reached (${limit} on ${TIER_NAMES[tier]}). Upgrade your Deni AI plan to add more teammates.`,
+      `Teammate limit reached (${limit} on ${planName}). Upgrade your Deni AI plan to add more teammates.`,
     );
   }
 }
@@ -225,7 +234,7 @@ export async function beginModelUsage(userId: string, modelId: string): Promise<
     // The engine's own limit error: report it as Run's, with the plan in the message.
     if ((error as { name?: unknown } | null)?.name === "UsageLimitError") {
       const usage = await budget(userId).catch(() => null);
-      throw budgetError((usage?.tier ?? "free") as DeniTier);
+      throw budgetError(usage ?? { tier: "free" });
     }
     throw error;
   }

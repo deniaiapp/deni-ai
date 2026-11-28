@@ -22,6 +22,45 @@ export function localizeChangelogEntry(entry: ChangelogEntry, locale: string): C
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    version: "8.0.2",
+    codename: appCodename,
+    date: "2026-11-28",
+    summary:
+      "A new Max plan where you choose what you pay each month, new Plus and Pro usage pools from December 1, and the end of Max Mode credit sales.",
+    highlights: [
+      {
+        title: "Max plan",
+        body: "Max has everything in Pro with a larger monthly pool, at an amount you choose from ¥1,200 to ¥3,000 in ¥100 steps: 20× Free's usage at ¥1,200, 28× at ¥2,000 and 33× at ¥3,000. Raising the amount takes effect right away: you pay the difference for the current billing period and your pool grows, while your usage so far and your renewal date stay the same. Lowering it takes effect at your next renewal. Max is billed monthly and is for individuals.",
+      },
+      {
+        title: "Plus and Pro pools from December 1",
+        body: "The monthly pool becomes 7× Free's on Plus (it was 10×) and 15× on Pro and Pro for Teams (it was 20×). A billing period that started before December 1, 2026 (00:00 in Japan) keeps the earlier pool until it ends: a monthly plan changes at its next renewal, and a yearly plan when its year ends. Free and Go are unchanged.",
+      },
+      {
+        title: "Max Mode credits are no longer sold",
+        body: "Credits can no longer be bought and auto top-up no longer charges your card. Credits you already have keep working until they expire. If you need more usage every month, choose the Max plan.",
+      },
+    ],
+    ja: {
+      summary:
+        "毎月の金額を自分で決められる Max プランを追加しました。12 月 1 日から Plus と Pro の利用枠が変わり、Max Mode のクレジットの販売を終了しました。",
+      highlights: [
+        {
+          title: "Max プラン",
+          body: "Max は Pro のすべての機能に、より大きな月間の利用枠が付くプランです。金額は ¥1,200 から ¥3,000 まで ¥100 刻みで選べます。利用枠は ¥1,200 で Free の 20 倍、¥2,000 で 28 倍、¥3,000 で 33 倍です。金額を上げるとすぐに反映され、現在の請求期間の差額をお支払いいただくと利用枠が増えます。これまでの使用量と更新日は変わりません。金額を下げた場合は、次回の更新から反映されます。Max は月額のみで、個人向けのプランです。",
+        },
+        {
+          title: "12 月 1 日からの Plus と Pro の利用枠",
+          body: "月間の利用枠は、Plus が Free の 7 倍（これまでは 10 倍）、Pro と Pro for Teams が 15 倍（これまでは 20 倍）になります。2026 年 12 月 1 日（日本時間 0:00）より前に始まった請求期間は、その期間が終わるまでこれまでの利用枠のままです。月額プランは次回の更新から、年額プランは 1 年の期間が終わってから変わります。Free と Go は変わりません。",
+        },
+        {
+          title: "Max Mode のクレジットの販売を終了",
+          body: "クレジットの購入はできなくなり、自動チャージによる請求も行われません。お持ちのクレジットは、有効期限まで引き続きご利用いただけます。毎月もっと使いたい場合は、Max プランをお選びください。",
+        },
+      ],
+    },
+  },
+  {
     version: "8.0.1",
     codename: appCodename,
     date: "2026-11-25",

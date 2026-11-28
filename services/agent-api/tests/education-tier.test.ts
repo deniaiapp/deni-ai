@@ -22,7 +22,7 @@ before(async () => {
       email_verified BOOLEAN NOT NULL DEFAULT false, is_anonymous BOOLEAN DEFAULT false
     );
     CREATE TABLE billing (
-      user_id TEXT, organization_id TEXT, plan_id TEXT, status TEXT,
+      user_id TEXT, organization_id TEXT, plan_id TEXT, plan_quantity INTEGER, status TEXT,
       current_period_end TIMESTAMPTZ, max_mode_enabled BOOLEAN DEFAULT false,
       payment_method_fingerprint TEXT, card_verified_at TIMESTAMPTZ
     );

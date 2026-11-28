@@ -204,3 +204,38 @@ test("a stale subscription event cannot undo a newer cancellation", async () => 
   expect((await deliver()).status).toBe(200);
   expect(state.record).toMatchObject({ status: "inactive" });
 });
+
+test("the amount chosen on Max is recorded from the subscription item's quantity", async () => {
+  const subscription = {
+    id: "sub",
+    object: "subscription",
+    customer: "customer",
+    status: "active",
+    metadata: { userId: "user", planId: "max_flex_monthly" },
+    items: {
+      data: [
+        {
+          quantity: 18,
+          current_period_end: 1_900_000_000,
+          price: { id: "max-price", lookup_key: "max_flex_monthly" },
+        },
+      ],
+    },
+  };
+  state.event = { type: "customer.subscription.updated", data: { object: subscription } };
+
+  expect((await deliver()).status).toBe(200);
+  expect(state.record).toMatchObject({
+    planId: "max_flex_monthly",
+    planQuantity: 18,
+    status: "active",
+  });
+
+  // The plan ends: the amount goes with it.
+  state.event = {
+    type: "customer.subscription.deleted",
+    data: { object: { ...subscription, status: "canceled" } },
+  };
+  expect((await deliver()).status).toBe(200);
+  expect(state.record).toMatchObject({ planId: null, planQuantity: null });
+});

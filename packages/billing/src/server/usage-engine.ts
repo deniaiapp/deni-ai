@@ -11,6 +11,7 @@ import {
 } from "@deniai/db";
 
 import { isEducationalEmail } from "../education";
+import { planFamilyTier, planPoolUsd } from "../plan-pool";
 import {
   ACTIVE_BILLING_STATUSES,
   getPlanTier as defaultGetPlanTier,
@@ -73,6 +74,8 @@ export const RUN_COST_METRICS: readonly RunCostMetric[] = ["model", "browser", "
 /** The shared pool in USD, as Deni Run checks it before and while it works. */
 export type RunBudget = {
   tier: SubscriptionTier;
+  /** The plan's name when it is not the tier's: Max carries the `pro` tier. */
+  planName?: string;
   /** Max Mode is on with credits left: model calls may continue past the pool on credits. */
   maxModeEnabled: boolean;
   /** With the tier, decides which catalog models the account may use (the chat rules). */
@@ -93,7 +96,10 @@ export const GUEST_USAGE_LIMITS: Readonly<Record<UsageCategory, number>> = {
   premium: 0,
 };
 
-/** The plan's monthly pool in usage units, shared by chat, Flixa, and Deni Run (@deniai/billing). */
+/**
+ * A tier's monthly pool in usage units, shared by chat, Flixa, and Deni Run
+ * (@deniai/billing). A paid plan's own pool can differ (`planPoolUsd`).
+ */
 export function getUsagePoolUnits(tier: SubscriptionTier) {
   return usdToUsageUnits(USAGE_POOL_USD[tier]);
 }
@@ -134,6 +140,12 @@ export type TierInfo = {
   hasVerifiedPaymentMethod: boolean;
   /** Go at no charge through a verified educational address, without a paid plan. */
   education: boolean;
+  /**
+   * The monthly pool in USD of the paid plan in effect (`planPoolUsd`: the pool from
+   * before the change for a period that started before it, or the amount paid on Max).
+   * Unset without a paid plan, whose pool follows the tier.
+   */
+  planPoolUsd?: number;
   /** Free account flagged at sign-up as part of a batch; only looked up for unverified Free accounts. */
   signupFlagged?: boolean;
 };
@@ -278,6 +290,8 @@ function poolUnitsFor(tierInfo: TierInfo) {
   // smaller pool until a payment method is verified. Enough to try; not enough to farm.
   if (tierInfo.tier === "free" && tierInfo.signupFlagged)
     return usdToUsageUnits(FLAGGED_FREE_POOL_USD);
+  if (tierInfo.tier !== "free" && tierInfo.planPoolUsd != null)
+    return usdToUsageUnits(tierInfo.planPoolUsd);
   return getUsagePoolUnits(tierInfo.tier);
 }
 
@@ -591,6 +605,7 @@ export function createUsageEngine(deps: UsageEngineDeps) {
         stripeCustomerId: billing.stripeCustomerId,
         organizationId: billing.organizationId,
         planId: billing.planId,
+        planQuantity: billing.planQuantity,
         status: billing.status,
         currentPeriodEnd: billing.currentPeriodEnd,
         maxModeEnabled: billing.maxModeEnabled,
@@ -701,6 +716,9 @@ export function createUsageEngine(deps: UsageEngineDeps) {
         maxModeCreditUnits: 0,
         hasVerifiedPaymentMethod,
         education: false,
+        planPoolUsd:
+          planPoolUsd({ planId: teamPlanId, cycleEnd: teamRecord.currentPeriodEnd }, now, "team") ??
+          undefined,
       };
     }
 
@@ -758,14 +776,7 @@ export function createUsageEngine(deps: UsageEngineDeps) {
 
     const planTier = getPlanTier(planId);
     const maxModeEligible = isMaxModeEligible(planId) && maxModeUsableStatuses.has(status ?? "");
-    const tier: SubscriptionTier =
-      planTier === "pro" || planTier === "team"
-        ? "pro"
-        : planTier === "plus"
-          ? "plus"
-          : planTier === "go"
-            ? "go"
-            : "free";
+    const tier = planFamilyTier(planTier, record.planQuantity);
 
     return {
       billingId: record.id,
@@ -786,6 +797,12 @@ export function createUsageEngine(deps: UsageEngineDeps) {
       maxModeCreditUnits: 0,
       hasVerifiedPaymentMethod,
       education: false,
+      planPoolUsd:
+        planPoolUsd(
+          { planId, quantity: record.planQuantity, cycleEnd: record.currentPeriodEnd },
+          now,
+          planTier,
+        ) ?? undefined,
     };
   }
 
@@ -1323,6 +1340,9 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     const usedUnits = used.chat + used.flixa + used.run;
     return {
       tier: summary.tier,
+      ...(summary.tier === "pro" && getPlanTier(summary.planId) === "max"
+        ? { planName: "Max" }
+        : {}),
       maxModeEnabled: summary.maxModeEnabled,
       hasVerifiedPaymentMethod: summary.hasVerifiedPaymentMethod,
       periodEnd: pool?.periodEnd ?? usageMonthEnd(now),

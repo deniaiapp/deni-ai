@@ -10,6 +10,7 @@ import {
   findPlanById,
   findPlanByLookupKey,
   getPlanTier,
+  isMaxPlan,
   isTeamPlan,
 } from "@/lib/billing";
 import {
@@ -40,11 +41,11 @@ import {
   getMaxModeStatus,
 } from "@/lib/max-mode";
 import {
-  createMaxModeCreditCheckout,
   MAX_MODE_AUTO_TOP_UP_THRESHOLD_MAX,
   MAX_MODE_AUTO_TOP_UP_THRESHOLD_MIN,
   MAX_MODE_CREDIT_MAX,
   MAX_MODE_CREDIT_MIN,
+  MAX_MODE_SALES_ENDED_ERROR,
   updateMaxModeAutoTopUp,
 } from "@/lib/max-mode-credits";
 import { planDisplayCurrency, priceInCurrency } from "@/lib/plan-currency";
@@ -52,6 +53,7 @@ import { escapeStripeSearchValue } from "@/lib/stripe-search";
 import { stripe } from "@/lib/stripe";
 import {
   getPendingPlanChange,
+  maxAmountRaiseParams,
   NEW_BILLING_CYCLE,
   type PendingPlanChange,
   releasePlanChangeSchedule,
@@ -74,7 +76,14 @@ import {
   pickLicensedSubscription,
 } from "@/lib/stripe-subscriptions";
 import { getUsageSummary, hasEducationGo } from "@/lib/usage";
-import { getPlanChangeKind } from "@deniai/billing";
+import {
+  getMaxPlanChangeKind,
+  getPlanChangeKind,
+  isMaxPlanQuantity,
+  MAX_PLAN_ID,
+  MAX_PLAN_MAX_QUANTITY,
+  MAX_PLAN_MIN_QUANTITY,
+} from "@deniai/billing";
 import {
   type ProtectedContext,
   protectedProcedure,
@@ -90,7 +99,23 @@ const planIdSchema = z.enum([
   "plus_yearly",
   "pro_monthly",
   "pro_yearly",
+  MAX_PLAN_ID,
 ]);
+
+/** A plan to buy or change to. `quantity` is the amount chosen on Max, in its units. */
+const planSelectionSchema = z.object({
+  planId: planIdSchema,
+  quantity: z.number().int().min(MAX_PLAN_MIN_QUANTITY).max(MAX_PLAN_MAX_QUANTITY).optional(),
+});
+
+/** The quantity a plan's subscription item is billed at: the chosen amount on Max, else 1. */
+function resolvePlanQuantity(planId: string, quantity: number | undefined) {
+  if (!isMaxPlan(planId)) return 1;
+  if (!isMaxPlanQuantity(quantity)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Choose an amount for Max." });
+  }
+  return quantity;
+}
 
 type BillingRecord = typeof billing.$inferSelect;
 const ACTIVE_SUB_STATUSES = new Set(["trialing", "active", "past_due"]);
@@ -165,8 +190,20 @@ async function getPriceForPlan(plan: BillingPlan) {
 /** Stripe accepts at most 10 lookup keys per `prices.list` call. */
 const STRIPE_LOOKUP_KEY_BATCH_SIZE = 10;
 
-/** Loads prices for several plans with one Stripe request per 10 lookup keys. */
-async function getPricesForPlans(plans: BillingPlan[]) {
+/**
+ * Loads prices for several plans with one Stripe request per 10 lookup keys. A plan
+ * `isOptional` accepts gets null when Stripe has no active price for it; any other
+ * plan without a price is a configuration error.
+ */
+async function getPricesForPlans(plans: BillingPlan[]): Promise<Stripe.Price[]>;
+async function getPricesForPlans(
+  plans: BillingPlan[],
+  isOptional: (plan: BillingPlan) => boolean,
+): Promise<(Stripe.Price | null)[]>;
+async function getPricesForPlans(
+  plans: BillingPlan[],
+  isOptional: (plan: BillingPlan) => boolean = () => false,
+) {
   const pricesByLookupKey = new Map<string, Stripe.Price>();
   const lookupKeys = [...new Set(plans.map((plan) => plan.lookupKey))];
 
@@ -193,6 +230,7 @@ async function getPricesForPlans(plans: BillingPlan[]) {
 
   return plans.map((plan) => {
     const price = pricesByLookupKey.get(plan.lookupKey);
+    if (!price && isOptional(plan)) return null;
     if (!price) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -210,6 +248,27 @@ function getPlanFromPrice(price: Stripe.Price | null | undefined) {
 /** The plan a subscription is on now: its billed price, else the plan recorded on it. */
 function currentPlanIdOf(subscription: Stripe.Subscription, item: Stripe.SubscriptionItem) {
   return getPlanFromPrice(item.price)?.id ?? subscription.metadata?.planId;
+}
+
+/**
+ * What moving a subscription from its current plan item to `planId` at `quantity`
+ * does (@deniai/billing `getPlanChangeKind`). A change of the amount on Max counts as
+ * an upgrade or a downgrade too, but a higher amount keeps the billing cycle
+ * (`getMaxPlanChangeKind`) where a plan upgrade starts a new one.
+ */
+function planChangeOf(
+  currentPlanId: string | null | undefined,
+  item: Stripe.SubscriptionItem,
+  planId: string,
+  quantity: number,
+): { kind: "upgrade" | "downgrade" | "none"; keepsBillingCycle: boolean } {
+  if (isMaxPlan(currentPlanId) && isMaxPlan(planId)) {
+    const amountChange = getMaxPlanChangeKind(item.quantity ?? 0, quantity);
+    return amountChange === "raise"
+      ? { kind: "upgrade", keepsBillingCycle: true }
+      : { kind: amountChange === "lower" ? "downgrade" : "none", keepsBillingCycle: false };
+  }
+  return { kind: getPlanChangeKind(currentPlanId, planId), keepsBillingCycle: false };
 }
 
 /** Schedule `pending` again on a subscription whose schedule was released for a failed upgrade. */
@@ -231,6 +290,7 @@ async function restorePendingPlanChange(
     item,
     price,
     plan,
+    quantity: pending.quantity ?? 1,
     metadata: { userId, planId: plan.id },
   });
 }
@@ -465,6 +525,7 @@ async function syncSubscription(
     updates.stripeSubscriptionId = subscription.id;
     updates.priceId = price?.id;
     updates.planId = plan?.id ?? billingRecord.planId;
+    updates.planQuantity = getLicensedSubscriptionItem(subscription)?.quantity ?? null;
     updates.cancelAt = subscription.cancel_at;
     // An ended subscription keeps its last period end, so "canceled" would read
     // as a grace period. Match the webhook: ended subscriptions are inactive.
@@ -508,12 +569,14 @@ async function reuseOpenCheckoutSession({
   userId,
   planId,
   priceId,
+  quantity,
   offerCouponId,
 }: {
   checkoutSessionId: string | null | undefined;
   userId: string;
   planId: string;
   priceId: string;
+  quantity: number;
   offerCouponId: string;
 }) {
   if (!checkoutSessionId) {
@@ -535,6 +598,8 @@ async function reuseOpenCheckoutSession({
       session.ui_mode === "elements" &&
       session.metadata?.planId === planId &&
       session.metadata?.priceId === priceId &&
+      // Sessions from before plans had a quantity were all for one unit.
+      (session.metadata?.quantity ?? "1") === String(quantity) &&
       session.metadata?.flashOfferCoupon === offerCouponId &&
       session.client_secret
     ) {
@@ -558,15 +623,20 @@ export const billingRouter = router({
     .use(stripeRead("accountDeletionStatus", { windowMs: 60_000, maxRequests: 10 }))
     .query(async ({ ctx }) => getAccountDeletionStatus(ctx.userId)),
   plans: billingEnabledProcedure.use(stripeRead("plans")).query(async ({ ctx }) => {
-    const individualPlans = billingPlans.filter((p) => !isTeamPlan(p.id));
+    const candidatePlans = billingPlans.filter((p) => !isTeamPlan(p.id));
     const billingRecord = await ensureBillingRecord(ctx, ctx.userId);
-    const [flashOffer, prices] = await Promise.all([
+    const [flashOffer, candidatePrices] = await Promise.all([
       resolveFlashOffer(billingRecord),
-      getPricesForPlans(individualPlans),
+      // Max is listed once its price exists in Stripe, so a deployment that has not
+      // created it yet still shows the other plans.
+      getPricesForPlans(candidatePlans, (plan) => isMaxPlan(plan.id)),
     ]);
+    const priced = candidatePlans.flatMap((plan, index) => {
+      const price = candidatePrices[index];
+      return price ? [{ plan, price }] : [];
+    });
     const displayCurrency = planDisplayCurrency(ctx.country);
-    const plans = individualPlans.map((plan, index) => {
-      const price = prices[index];
+    const plans = priced.map(({ plan, price }) => {
       const mode = deriveModeFromPrice(price);
       const { amount, currency } = priceInCurrency(price, displayCurrency);
       const discountedAmount =
@@ -586,6 +656,10 @@ export const billingRouter = router({
         isTeamPlan: false,
         // Only advertise the offer when the coupon actually lowers this price.
         limitedTimeOffer: flashOffer && discountedAmount !== amount ? flashOffer.limit : null,
+        // On Max the amount above is the price of one unit.
+        quantity: isMaxPlan(plan.id)
+          ? { min: MAX_PLAN_MIN_QUANTITY, max: MAX_PLAN_MAX_QUANTITY }
+          : null,
       };
     });
 
@@ -689,6 +763,7 @@ export const billingRouter = router({
     if (teamRecord) {
       return {
         planId: teamRecord.planId ?? null,
+        planQuantity: null,
         status: teamRecord.status ?? null,
         mode: (teamRecord.mode as "subscription" | "payment" | null) ?? null,
         cancelAt: teamRecord.cancelAt,
@@ -702,6 +777,8 @@ export const billingRouter = router({
 
     return {
       planId: subscription.planId ?? null,
+      /** The amount paid on Max, in its units. */
+      planQuantity: isMaxPlan(subscription.planId) ? subscription.planQuantity : null,
       status: subscription.status ?? null,
       mode: subscription.mode ?? null,
       cancelAt: subscription.cancelAt,
@@ -715,11 +792,7 @@ export const billingRouter = router({
   }),
   createCheckoutSession: billingEnabledProcedure
     .use(stripeWrite("createCheckoutSession"))
-    .input(
-      z.object({
-        planId: planIdSchema,
-      }),
-    )
+    .input(planSelectionSchema)
     .mutation(async ({ ctx, input }) => {
       const plan = findPlanById(input.planId);
       if (!plan) {
@@ -728,6 +801,7 @@ export const billingRouter = router({
           message: "Unknown plan.",
         });
       }
+      const quantity = resolvePlanQuantity(plan.id, input.quantity);
 
       // A verified educational address already includes Go at no charge.
       if (getPlanTier(plan.id) === "go" && (await hasEducationGo(ctx.userId))) {
@@ -778,6 +852,7 @@ export const billingRouter = router({
         userId: ctx.userId,
         planId: plan.id,
         priceId: price.id,
+        quantity,
         offerCouponId,
       });
 
@@ -800,13 +875,14 @@ export const billingRouter = router({
           line_items: [
             {
               price: price.id,
-              quantity: 1,
+              quantity,
             },
           ],
           metadata: {
             userId: ctx.userId,
             planId: plan.id,
             priceId: price.id,
+            quantity: String(quantity),
             flashOfferCoupon: offerCouponId,
           },
           subscription_data: {
@@ -879,11 +955,7 @@ export const billingRouter = router({
     }),
   changePlan: billingEnabledProcedure
     .use(stripeWrite("changePlan"))
-    .input(
-      z.object({
-        planId: planIdSchema,
-      }),
-    )
+    .input(planSelectionSchema)
     .mutation(async ({ ctx, input }) => {
       const plan = findPlanById(input.planId);
       if (!plan) {
@@ -892,6 +964,7 @@ export const billingRouter = router({
           message: "Target plan must be a subscription plan.",
         });
       }
+      const quantity = resolvePlanQuantity(plan.id, input.quantity);
 
       const price = await getPriceForPlan(plan);
       const mode = deriveModeFromPrice(price);
@@ -926,11 +999,13 @@ export const billingRouter = router({
       const metadata = { userId: ctx.userId, planId: plan.id };
       const unchanged = {
         planId: subscriptionState.planId ?? null,
+        planQuantity: isMaxPlan(subscriptionState.planId) ? subscriptionState.planQuantity : null,
         status: subscriptionState.status ?? null,
         mode: subscriptionState.mode ?? null,
         currentPeriodEnd: subscriptionState.currentPeriodEnd ?? null,
       };
-      const kind = getPlanChangeKind(currentPlanIdOf(subscription, item), plan.id);
+      const change = planChangeOf(currentPlanIdOf(subscription, item), item, plan.id, quantity);
+      const kind = change.kind;
 
       if (subscription.cancel_at_period_end || subscription.cancel_at) {
         throw new TRPCError({
@@ -947,6 +1022,7 @@ export const billingRouter = router({
           item,
           price,
           plan,
+          quantity,
           metadata,
         });
         return { ...unchanged, pendingPlanChange };
@@ -961,12 +1037,14 @@ export const billingRouter = router({
 
       // An upgrade starts a new billing cycle: the new plan in full, less the unused
       // time on the old one, with a new usage pool (the usage period follows the cycle).
+      // A higher amount on Max keeps the cycle: the difference for the period is charged
+      // and the pool grows by it (`getMaxPlanChangeKind`).
       let updated: Stripe.Subscription;
       try {
         updated = await stripe.subscriptions.update(subscription.id, {
-          items: [{ id: item.id, price: price.id }],
+          items: [{ id: item.id, price: price.id, quantity }],
           metadata,
-          ...NEW_BILLING_CYCLE,
+          ...(change.keepsBillingCycle ? maxAmountRaiseParams(item) : NEW_BILLING_CYCLE),
           payment_behavior: "error_if_incomplete",
         });
       } catch (error) {
@@ -986,6 +1064,7 @@ export const billingRouter = router({
 
       const updates: Partial<BillingRecord> = {
         planId: plan.id,
+        planQuantity: quantity,
         priceId: price.id,
         mode,
         status: updated.cancel_at_period_end ? "canceled" : updated.status,
@@ -1014,6 +1093,7 @@ export const billingRouter = router({
 
       return {
         planId: saved.planId ?? null,
+        planQuantity: isMaxPlan(saved.planId) ? saved.planQuantity : null,
         status: saved.status ?? null,
         mode: saved.mode ?? null,
         currentPeriodEnd: saved.currentPeriodEnd ?? null,
@@ -1165,11 +1245,7 @@ export const billingRouter = router({
   }),
   estimatePlanChange: billingEnabledProcedure
     .use(stripeRead("estimatePlanChange"))
-    .input(
-      z.object({
-        planId: planIdSchema,
-      }),
-    )
+    .input(planSelectionSchema)
     .query(async ({ ctx, input }) => {
       const plan = findPlanById(input.planId);
       if (!plan) {
@@ -1178,6 +1254,7 @@ export const billingRouter = router({
           message: "Target plan must be a subscription plan.",
         });
       }
+      const quantity = resolvePlanQuantity(plan.id, input.quantity);
 
       const price = await getPriceForPlan(plan);
       const mode = deriveModeFromPrice(price);
@@ -1209,12 +1286,17 @@ export const billingRouter = router({
         });
       }
 
-      const kind = getPlanChangeKind(currentPlanIdOf(subscription, item), plan.id);
-      if (kind !== "upgrade" || item.price?.id === price.id) {
+      const change = planChangeOf(currentPlanIdOf(subscription, item), item, plan.id, quantity);
+      // The same price is the same plan, whatever the subscription's metadata says;
+      // on Max it is the amount that changes.
+      const kind =
+        item.price?.id === price.id && !isMaxPlan(plan.id) ? ("none" as const) : change.kind;
+      if (kind !== "upgrade") {
         // The same plan changes nothing; a downgrade waits for the end of the paid
         // period (`effectiveAt`) and charges nothing today.
         return {
-          kind: item.price?.id === price.id ? ("none" as const) : kind,
+          kind,
+          keepsBillingCycle: false,
           amountDue: 0,
           currency: item.price?.currency ?? subscription.currency ?? null,
           effectiveAt: kind === "downgrade" ? getSubscriptionPeriodEndDate(subscription) : null,
@@ -1230,14 +1312,17 @@ export const billingRouter = router({
             {
               id: item.id,
               price: price.id,
+              quantity,
             },
           ],
-          ...NEW_BILLING_CYCLE,
+          ...(change.keepsBillingCycle ? maxAmountRaiseParams(item) : NEW_BILLING_CYCLE),
         },
       });
 
       return {
         kind,
+        /** A higher amount on Max: the renewal date and the period's usage stay. */
+        keepsBillingCycle: change.keepsBillingCycle,
         amountDue: upcoming.amount_due ?? 0,
         currency: upcoming.currency ?? item.price?.currency ?? null,
         effectiveAt: null,
@@ -1246,7 +1331,8 @@ export const billingRouter = router({
           : null,
       };
     }),
-  // Max Mode endpoints: prepaid credits spent once the plan's pool is used up.
+  // Max Mode endpoints: prepaid credits spent once the plan's pool is used up. Credits
+  // are no longer sold; what was bought before stays spendable until it expires.
   // Reads every credit lot of the owner; the team Max Mode editor refetches it per edit.
   maxModeStatus: protectedProcedure
     .use(stripeRead("maxModeStatus", TRPC_RATE_LIMITS.stripeReadPerEdit))
@@ -1259,19 +1345,11 @@ export const billingRouter = router({
         saveCard: z.boolean().default(false),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const target = await getMaxModeCreditTarget(ctx.userId);
-      if (!target.ok) throw new TRPCError({ code: "BAD_REQUEST", message: target.error });
-      const url = await createMaxModeCreditCheckout({
-        owner: target.owner,
-        credits: input.credits,
-        stripeCustomerId: target.stripeCustomerId,
-        purchasedByUserId: ctx.userId,
-        saveCard: input.saveCard,
-        returnPath: target.returnPath,
-      });
-      return { url };
+    .mutation((): { url: string } => {
+      // Kept so a page loaded before the end of sales gets an answer it can show.
+      throw new TRPCError({ code: "BAD_REQUEST", message: MAX_MODE_SALES_ENDED_ERROR });
     }),
+  // Only turns auto top-up off: `updateMaxModeAutoTopUp` refuses `enabled: true`.
   updateMaxModeAutoTopUp: billingEnabledProcedure
     .use(stripeWrite("updateMaxModeAutoTopUp"))
     .input(

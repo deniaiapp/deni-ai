@@ -1,7 +1,12 @@
 import { useExtracted, useLocale } from "use-intl";
-import type { ClientPlan, IndividualPlanId } from "@/lib/billing";
+import { type ClientPlan, type IndividualPlanId, isMaxPlan } from "@/lib/billing";
 import { formatAppDate } from "@/lib/format-date";
-import { useFormatCurrencyMinor, usePlanIntervalLabel, useTierLabel } from "./billing-utils";
+import {
+  useFormatCurrencyMinor,
+  useMaxPlanLabel,
+  usePlanIntervalLabel,
+  useTierLabel,
+} from "./billing-utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +25,7 @@ export function BillingChangePlanDialog({
   open,
   onOpenChange,
   changeTarget,
+  changeQuantity,
   estimate,
   hasAgreed,
   onHasAgreedChange,
@@ -29,11 +35,15 @@ export function BillingChangePlanDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   changeTarget: ClientPlan | null;
+  /** The amount chosen on Max, when Max is the target. */
+  changeQuantity?: number;
   estimate: {
     error: { message: string } | null;
     data?: {
       /** An upgrade applies today; a downgrade waits for the end of the paid period. */
       kind?: "upgrade" | "downgrade" | "none";
+      /** A higher amount on Max: applied within the current billing period. */
+      keepsBillingCycle?: boolean;
       amountDue?: number;
       currency?: string | null;
       effectiveAt?: Date | string | null;
@@ -49,13 +59,17 @@ export function BillingChangePlanDialog({
   const getPlanIntervalLabel = usePlanIntervalLabel();
   const getTierLabel = useTierLabel();
   const formatCurrencyMinor = useFormatCurrencyMinor();
-  const plan = changeTarget
-    ? t("{tier} {name}", {
-        tier: getTierLabel(changeTarget.id),
-        name: getPlanIntervalLabel(changeTarget.id),
-      })
-    : "";
+  const getMaxPlanLabel = useMaxPlanLabel();
+  const plan = !changeTarget
+    ? ""
+    : isMaxPlan(changeTarget.id)
+      ? getMaxPlanLabel(changeTarget, changeQuantity)
+      : t("{tier} {name}", {
+          tier: getTierLabel(changeTarget.id),
+          name: getPlanIntervalLabel(changeTarget.id),
+        });
   const isDowngrade = estimate.data?.kind === "downgrade";
+  const keepsBillingCycle = estimate.data?.keepsBillingCycle === true;
   const effectiveDate = estimate.data?.effectiveAt
     ? formatAppDate(estimate.data.effectiveAt, locale, { month: "short", day: "numeric" })
     : "";
@@ -72,10 +86,15 @@ export function BillingChangePlanDialog({
                     "You will switch to {plan} on {date}, when your current billing period ends. Until then you keep your current plan and its usage. Nothing is charged today.",
                     { plan, date: effectiveDate },
                   )
-                : t(
-                    "You will switch to {plan} today. A new billing period starts now: you pay the full price of {plan}, less a credit for the unused time on your current plan, and your usage starts over.",
-                    { plan },
-                  )}
+                : keepsBillingCycle
+                  ? t(
+                      "You will switch to {plan} today. You pay the difference for the current billing period now, and your monthly usage grows right away. Your usage so far and your renewal date stay the same.",
+                      { plan },
+                    )
+                  : t(
+                      "You will switch to {plan} today. A new billing period starts now: you pay the full price of {plan}, less a credit for the unused time on your current plan, and your usage starts over.",
+                      { plan },
+                    )}
             </p>
             {estimate.error ? (
               <span className="block mt-2">{t("Unable to fetch estimate.")}</span>

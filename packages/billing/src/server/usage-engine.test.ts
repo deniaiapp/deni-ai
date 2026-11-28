@@ -15,6 +15,7 @@ import {
   seedUser,
   type UsageTestDb,
 } from "../testing";
+import { LEGACY_USAGE_POOL_USD, MAX_PLAN_ID, planPoolUsd, usdToUsageUnits } from "..";
 import { getUsagePoolUnits } from "./usage-engine";
 import { createUsageEngine, UsageLimitError, USAGE_RESERVATION_STALE_MS } from ".";
 
@@ -315,7 +316,9 @@ describe("dry run", () => {
 });
 
 describe("usage period", () => {
-  const PLUS_POOL = getUsagePoolUnits("plus");
+  // The billing periods below started before USAGE_POOL_CHANGE_AT: the pools of then.
+  const PLUS_POOL = usdToUsageUnits(LEGACY_USAGE_POOL_USD.plus);
+  const PRO_POOL = usdToUsageUnits(LEGACY_USAGE_POOL_USD.pro);
   const at = (iso: string) => new Date(iso);
 
   /** Spend through a settled chat reservation at a given time. */
@@ -376,9 +379,11 @@ describe("usage period", () => {
       planId: "plus_monthly",
       currentPeriodEnd: cycleEnd,
     });
+    // This test runs on the wall clock, so which pool applies depends on the day.
+    const pool = usdToUsageUnits(planPoolUsd({ planId: "plus_monthly", cycleEnd }, new Date())!);
     const summary = await engine.getUsageSummary({ userId: "user" });
     expect(summary.pool).toMatchObject({
-      limit: PLUS_POOL,
+      limit: pool,
       used: { chat: 0, flixa: 0, run: 0 },
       periodEnd: cycleEnd,
     });
@@ -389,7 +394,7 @@ describe("usage period", () => {
       reservationId: id(),
       amount: 10,
     });
-    expect(reserved.remaining).toBe(PLUS_POOL - 10);
+    expect(reserved.remaining).toBe(pool - 10);
     expect((await readQuota(testDb.pglite, "user"))[0]).toMatchObject({
       used: 10,
       planTier: "plus",
@@ -477,5 +482,122 @@ describe("usage period", () => {
       start: at("2026-11-05T08:00:00Z"),
       end: at("2026-12-05T08:00:00Z"),
     });
+  });
+});
+
+describe("plan pools", () => {
+  const at = (iso: string) => new Date(iso);
+  const poolAt = async (now: Date) => {
+    const summary = await engine.getUsageSummary({ userId: "user", now });
+    return { tier: summary.tier, limit: summary.pool!.limit };
+  };
+
+  test("Plus and Pro move to the current pool at the first renewal after the change", async () => {
+    await seedBilling(testDb.pglite, {
+      id: "personal",
+      userId: "user",
+      planId: "pro_monthly",
+      currentPeriodEnd: at("2026-12-20T00:00:00Z"),
+    });
+    expect(await poolAt(at("2026-12-19T23:59:59Z"))).toEqual({
+      tier: "pro",
+      limit: usdToUsageUnits(LEGACY_USAGE_POOL_USD.pro),
+    });
+    expect(await poolAt(at("2026-12-20T00:00:00Z"))).toEqual({ tier: "pro", limit: PRO_POOL });
+  });
+
+  test("a yearly plan keeps the old pool for every month of its year", async () => {
+    await seedBilling(testDb.pglite, {
+      id: "personal",
+      userId: "user",
+      planId: "plus_yearly",
+      currentPeriodEnd: at("2027-06-15T00:00:00Z"),
+    });
+    const legacy = usdToUsageUnits(LEGACY_USAGE_POOL_USD.plus);
+    expect((await poolAt(at("2027-03-01T00:00:00Z"))).limit).toBe(legacy);
+    expect((await poolAt(at("2027-06-15T00:00:00Z"))).limit).toBe(getUsagePoolUnits("plus"));
+  });
+
+  test("a team plan follows the Pro pools", async () => {
+    await seedTeam(testDb.pglite, "org", ["user"]);
+    await seedBilling(testDb.pglite, {
+      id: "team",
+      userId: "user",
+      organizationId: "org",
+      planId: "pro_team_monthly",
+      currentPeriodEnd: at("2026-12-20T00:00:00Z"),
+    });
+    expect((await poolAt(at("2026-12-10T00:00:00Z"))).limit).toBe(
+      usdToUsageUnits(LEGACY_USAGE_POOL_USD.pro),
+    );
+    expect((await poolAt(at("2026-12-21T00:00:00Z"))).limit).toBe(PRO_POOL);
+  });
+
+  test("Max has Pro limits and the pool of the amount paid", async () => {
+    await seedBilling(testDb.pglite, {
+      id: "personal",
+      userId: "user",
+      planId: MAX_PLAN_ID,
+      planQuantity: 12,
+      currentPeriodEnd: at("2026-12-20T00:00:00Z"),
+    });
+    const now = at("2026-12-01T00:00:00Z");
+    expect(await poolAt(now)).toEqual({ tier: "pro", limit: usdToUsageUnits(200) });
+    expect(await engine.getSubscriptionTier("user", now)).toBe("pro");
+  });
+
+  test("raising the amount on Max grows the pool and keeps the period's usage", async () => {
+    const cycleEnd = at("2026-12-20T00:00:00Z");
+    const now = at("2026-12-05T00:00:00Z");
+    await seedBilling(testDb.pglite, {
+      id: "personal",
+      userId: "user",
+      planId: MAX_PLAN_ID,
+      planQuantity: 12,
+      currentPeriodEnd: cycleEnd,
+    });
+    const first = id();
+    const spent = usdToUsageUnits(200);
+    await engine.consumeUsage({
+      userId: "user",
+      category: "basic",
+      reservationId: first,
+      amount: spent,
+      now,
+    });
+    await engine.settleUsage({ userId: "user", reservationId: first, amount: spent, now });
+    await expect(
+      engine.consumeUsage({
+        userId: "user",
+        category: "basic",
+        reservationId: id(),
+        amount: 1,
+        now,
+      }),
+    ).rejects.toBeInstanceOf(UsageLimitError);
+
+    await testDb.pglite.query(`UPDATE billing SET plan_quantity = 30 WHERE id = 'personal'`);
+    const reserved = await engine.consumeUsage({
+      userId: "user",
+      category: "basic",
+      reservationId: id(),
+      amount: 1,
+      now,
+    });
+    expect(reserved).toMatchObject({ tier: "pro", remaining: usdToUsageUnits(330 - 200) - 1 });
+    const summary = await engine.getUsageSummary({ userId: "user", now });
+    expect(summary.pool).toMatchObject({ limit: usdToUsageUnits(330), periodEnd: cycleEnd });
+    expect(summary.pool!.used.chat).toBe(spent + 1);
+  });
+
+  test("Max at an amount it is not sold at is Free", async () => {
+    await seedBilling(testDb.pglite, {
+      id: "personal",
+      userId: "user",
+      planId: MAX_PLAN_ID,
+      planQuantity: 1,
+      currentPeriodEnd: at("2026-12-20T00:00:00Z"),
+    });
+    expect(await poolAt(at("2026-12-01T00:00:00Z"))).toEqual({ tier: "free", limit: FREE_POOL });
   });
 });

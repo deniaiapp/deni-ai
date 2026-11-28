@@ -287,6 +287,10 @@ export function useLocalizeError() {
           "Max Mode credits are available on active paid plans.",
         ),
         ...mapKeys(
+          t("Max Mode credits are no longer sold."),
+          "Max Mode credits are no longer sold.",
+        ),
+        ...mapKeys(
           t("Only organization owners can manage team Max Mode."),
           "Only organization owners can manage team Max Mode.",
         ),
