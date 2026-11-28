@@ -8,6 +8,7 @@ import {
   getMaxPlanChangeKind,
   getPlanChangeKind,
   getPlanTier,
+  getUpgradeBilling,
   getUsageTierMultiplier,
   isAllowedEducationalDomain,
   isEducationalEmail,
@@ -244,6 +245,26 @@ describe("plan changes", () => {
     expect(getPlanChangeKind("pro_monthly", "plus_yearly")).toBe("downgrade");
     expect(getPlanChangeKind("plus_yearly", "plus_monthly")).toBe("downgrade");
     expect(getPlanChangeKind("pro_team_yearly", "pro_team_monthly")).toBe("downgrade");
+  });
+
+  test("an upgrade within the same billing interval keeps the billing cycle", () => {
+    // Monthly: the whole difference for the period.
+    expect(getUpgradeBilling("go_monthly", "plus_monthly")).toBe("period_difference");
+    expect(getUpgradeBilling("plus_monthly", "pro_monthly")).toBe("period_difference");
+    expect(getUpgradeBilling("pro_monthly", MAX_PLAN_ID)).toBe("period_difference");
+    expect(getUpgradeBilling(MAX_PLAN_ID, MAX_PLAN_ID)).toBe("period_difference");
+    // Yearly: the difference for the time left in the year.
+    expect(getUpgradeBilling("plus_yearly", "pro_yearly")).toBe("prorated_difference");
+  });
+
+  test("an upgrade that changes the billing interval starts a new cycle", () => {
+    expect(getUpgradeBilling("plus_monthly", "plus_yearly")).toBe("new_cycle");
+    expect(getUpgradeBilling("plus_monthly", "pro_yearly")).toBe("new_cycle");
+    expect(getUpgradeBilling("plus_yearly", "pro_monthly")).toBe("new_cycle");
+    expect(getUpgradeBilling("pro_yearly", MAX_PLAN_ID)).toBe("new_cycle");
+    // A plan this build does not know has no interval to keep.
+    expect(getUpgradeBilling("max_monthly", "go_monthly")).toBe("new_cycle");
+    expect(getUpgradeBilling(null, "pro_monthly")).toBe("new_cycle");
   });
 
   test("Max is above every other plan", () => {

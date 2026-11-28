@@ -74,9 +74,8 @@ const PLAN_FAMILY_RANK: Readonly<Record<PlanFamily, number>> = {
  * What a change of plan does to the subscription:
  *
  * - `upgrade`: a higher tier, or the same tier billed yearly instead of monthly. It
- *   applies at once and starts a new billing cycle: the new plan is paid in full, less
- *   the unused time on the old one, and (the usage period follows the billing cycle)
- *   comes with a new usage pool.
+ *   applies at once; what is charged and whether the usage carries on depends on the
+ *   billing intervals ({@link getUpgradeBilling}).
  * - `downgrade`: a lower tier, or the same tier billed monthly instead of yearly. It
  *   applies when the paid period ends and gives no credit. Applied at once it would
  *   refund time whose pool may already be spent, and upgrading again would buy a new
@@ -88,6 +87,37 @@ const PLAN_FAMILY_RANK: Readonly<Record<PlanFamily, number>> = {
  * `getMaxPlanChangeKind` (max-plan.ts).
  */
 export type PlanChangeKind = "upgrade" | "downgrade" | "none";
+
+/**
+ * How an upgrade is charged, and what it does to the billing cycle and so to the usage
+ * (the usage period follows the cycle):
+ *
+ * - `period_difference` (monthly to monthly): the cycle is kept. The difference between
+ *   the two prices for the whole period is charged, whatever the day, and the pool grows
+ *   to the new plan's; usage so far and the renewal date stay. A pool is a quantity per
+ *   period, not per day: a difference prorated by the days left would sell most of a
+ *   larger pool for a fraction of its price at the end of every period.
+ * - `prorated_difference` (yearly to yearly): the cycle is kept and the difference is
+ *   charged for the time left in the year, since the year's remaining months each bring
+ *   a pool. The current month's usage stays.
+ * - `new_cycle` (the interval changes, or the current plan is unknown): Stripe starts a
+ *   new billing cycle whenever the interval changes. The new plan is paid in full, less
+ *   the unused time on the old one, and the usage starts over with the new cycle.
+ *
+ * Keeping the cycle is what keeps the usage: a new cycle on every upgrade would hand
+ * out a fresh pool, and credit the unused days of one already spent, at each step up.
+ */
+export type UpgradeBilling = "period_difference" | "prorated_difference" | "new_cycle";
+
+export function getUpgradeBilling(
+  fromPlanId: string | null | undefined,
+  toPlanId: string | null | undefined,
+): UpgradeBilling {
+  const from = getPlanInterval(fromPlanId);
+  const to = getPlanInterval(toPlanId);
+  if (!from || from !== to) return "new_cycle";
+  return to === "yearly" ? "prorated_difference" : "period_difference";
+}
 
 export function getPlanChangeKind(
   fromPlanId: string | null | undefined,

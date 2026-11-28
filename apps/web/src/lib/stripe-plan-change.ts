@@ -3,12 +3,14 @@ import type Stripe from "stripe";
 import { findPlanById, isMaxPlan, type BillingPlanId } from "@/lib/billing";
 import { stripe } from "@/lib/stripe";
 import { isMeteredMaxModePrice } from "@/lib/stripe-subscriptions";
-import { isMaxPlanQuantity } from "@deniai/billing";
+import { isMaxPlanQuantity, type UpgradeBilling } from "@deniai/billing";
 
 /**
  * Plan changes on a live subscription (rules: `getPlanChangeKind` in @deniai/billing).
  *
- * An upgrade is applied to the subscription at once and starts a new billing cycle.
+ * An upgrade is applied to the subscription at once: within the current billing cycle
+ * when the billing interval stays the same, with a new cycle when it changes
+ * (`upgradeBillingParams`).
  * A downgrade waits for the end of the paid period in a Stripe subscription schedule:
  * the current phase keeps the subscription as it is until the period ends, the next
  * phase carries the new price, and the schedule then releases the subscription.
@@ -34,16 +36,26 @@ export const NEW_BILLING_CYCLE = {
 } as const;
 
 /**
- * A higher amount on Max within the current billing cycle: the proration is dated at
- * the start of the period, so the difference between the two amounts is charged in
- * full whatever the day, for a pool that grows by the full difference. The renewal
- * date does not move.
+ * The Stripe parameters of an upgrade (@deniai/billing `getUpgradeBilling`), for
+ * `subscriptions.update` and, under `subscription_details`, `invoices.createPreview`.
+ *
+ * - `period_difference`: the proration is dated at the start of the period, so the
+ *   difference between the two prices is charged in full whatever the day. The billing
+ *   cycle, and with it the usage, is kept.
+ * - `prorated_difference`: Stripe's own proration from now; the cycle is kept.
+ * - `new_cycle`: {@link NEW_BILLING_CYCLE}.
  */
-export function maxAmountRaiseParams(item: Pick<Stripe.SubscriptionItem, "current_period_start">) {
-  return {
-    proration_behavior: "always_invoice",
-    proration_date: item.current_period_start,
-  } as const;
+export function upgradeBillingParams(
+  billing: UpgradeBilling,
+  item: Pick<Stripe.SubscriptionItem, "current_period_start">,
+) {
+  if (billing === "new_cycle") return NEW_BILLING_CYCLE;
+  return billing === "period_difference"
+    ? ({
+        proration_behavior: "always_invoice",
+        proration_date: item.current_period_start,
+      } as const)
+    : ({ proration_behavior: "always_invoice" } as const);
 }
 
 function idOf(value: string | { id: string } | null | undefined): string | null {

@@ -152,6 +152,7 @@ beforeEach(() => {
       data: [
         {
           id: "item",
+          current_period_start: 1_897_408_000,
           price: {
             id: "lower-price",
             lookup_key: "plus_monthly",
@@ -172,10 +173,12 @@ test("failed personal upgrade requests restrictive Stripe payment behavior and r
     expect.objectContaining({
       payment_behavior: "error_if_incomplete",
       proration_behavior: "always_invoice",
-      // An upgrade starts a new billing cycle: paid in full, not prorated by the days left.
-      billing_cycle_anchor: { type: "now" },
+      // A monthly upgrade keeps the billing cycle and charges the whole difference for
+      // the period, not one prorated by the days left.
+      proration_date: 1_897_408_000,
     }),
   );
+  expect(state.update.mock.calls[0][1]).not.toHaveProperty("billing_cycle_anchor");
   expect(state.record.planId).toBe("plus_monthly");
 });
 test("a downgrade is scheduled for the end of the paid period and changes nothing today", async () => {
