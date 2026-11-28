@@ -8,6 +8,7 @@ export function unchangedBillingSnapshot(
     | "stripeCustomerId"
     | "stripeSubscriptionId"
     | "planId"
+    | "planQuantity"
     | "priceId"
     | "status"
     | "mode"
@@ -19,6 +20,7 @@ export function unchangedBillingSnapshot(
     sql`${billing.stripeCustomerId} IS NOT DISTINCT FROM ${record.stripeCustomerId}`,
     sql`${billing.stripeSubscriptionId} IS NOT DISTINCT FROM ${record.stripeSubscriptionId}`,
     sql`${billing.planId} IS NOT DISTINCT FROM ${record.planId}`,
+    sql`${billing.planQuantity} IS NOT DISTINCT FROM ${record.planQuantity}`,
     sql`${billing.priceId} IS NOT DISTINCT FROM ${record.priceId}`,
     sql`${billing.status} IS NOT DISTINCT FROM ${record.status}`,
     sql`${billing.mode} IS NOT DISTINCT FROM ${record.mode}`,

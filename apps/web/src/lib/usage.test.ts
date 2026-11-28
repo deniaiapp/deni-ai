@@ -55,8 +55,8 @@ vi.mock("./usage-and-meter-schedule", () => ({ requestUsageAndMeterCheck: vi.fn(
 vi.mock("./stripe", () => ({ stripe: {} }));
 const dialect = new PgDialect();
 const now = new Date("2026-06-01T00:00:00Z");
-// The Pro pool (@deniai/billing): $200 = 400M units, all on the basic row in these tests.
-const limit = 400_000_000;
+// The Pro pool (@deniai/billing): $150 = 300M units, all on the basic row in these tests.
+const limit = 300_000_000;
 const field = (name: string) => name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 function matches(row: object, condition: SQL): boolean {
   const values = row as Record<string, unknown>;
@@ -388,16 +388,13 @@ test("a failed settlement has the job recover the reservation once it is stale",
     before + 15 * 60_000,
   );
 });
-test("spending credits checks the payer's auto top-up, settling within the pool does not", async () => {
+test("spending credits never starts an auto top-up: credits are no longer sold", async () => {
   await reserve("a", 5);
   await settle("a", 5);
-  expect(maybeAutoTopUpMaxModeCredits).not.toHaveBeenCalled();
   await reserve("b");
-  await settle("b", 20);
-  expect(maybeAutoTopUpMaxModeCredits).toHaveBeenCalledWith(
-    { userId: "user", organizationId: null },
-    now,
-  );
+  // This settlement spends credits, which used to check the payer's auto top-up.
+  expect((await settle("b", 20)).maxModeAmount).toBeGreaterThan(0);
+  expect(maybeAutoTopUpMaxModeCredits).not.toHaveBeenCalled();
 });
 test("a request past the pool is refused when the credits left cannot cover it", async () => {
   state.credits = 5;

@@ -78,6 +78,8 @@ export type RunCostMetric = "model" | "browser" | "computer";
 
 export type RunBudget = {
   tier: "free" | "go" | "plus" | "pro";
+  /** The plan's name when it is not the tier's: Max carries the `pro` tier. */
+  planName?: string;
   maxModeEnabled: boolean;
   hasVerifiedPaymentMethod: boolean;
   limitUsd: number;

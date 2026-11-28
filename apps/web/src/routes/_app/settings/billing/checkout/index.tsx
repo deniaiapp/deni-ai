@@ -11,6 +11,10 @@ function BillingCheckoutSettingsPage() {
   const searchParams = useSearchParams();
   const planId = searchParams.get("planId") as IndividualPlanId | null;
   const sessionId = searchParams.get("session_id");
+  // The amount on Max; the server refuses a value Max is not sold at.
+  const quantity = Number(searchParams.get("quantity")) || undefined;
 
-  return <StripeCheckoutPage scope="billing" planId={planId} sessionId={sessionId} />;
+  return (
+    <StripeCheckoutPage scope="billing" planId={planId} quantity={quantity} sessionId={sessionId} />
+  );
 }

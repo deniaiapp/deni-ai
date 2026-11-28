@@ -11,8 +11,8 @@ import {
 import { Spinner } from "@deniai/ui/components/spinner";
 import { Switch } from "@deniai/ui/components/switch";
 import {
+  hasMaxModeCredits,
   MaxModeCreditsPanel,
-  type MaxModeAutoTopUpSettings,
   type MaxModeCreditSummaryData,
 } from "@/components/billing/max-mode-credits-panel";
 import { TeamMaxModeDefaultPolicySection } from "./team-max-mode-default-policy";
@@ -28,13 +28,14 @@ type MaxModeSettings = {
   enabled: boolean;
   eligible: boolean;
   credits: MaxModeCreditSummaryData;
-  packs: readonly number[];
-  minCredits: number;
-  maxCredits: number;
   defaultPolicy?: DefaultPolicy | null;
   members: TeamMaxModeMemberPolicy[];
 };
 
+/**
+ * Max Mode credits are no longer sold. The card (the team switch, the balance and the
+ * per-member limits) is rendered only while the team has unexpired credits left.
+ */
 export function TeamMaxModeCard({
   isLoading,
   settings,
@@ -47,10 +48,6 @@ export function TeamMaxModeCard({
   onMemberPolicyChange,
   onMemberLimitChange,
   onExportCsv,
-  buyPending,
-  onBuy,
-  autoTopUpPending,
-  onSaveAutoTopUp,
 }: {
   isLoading: boolean;
   settings?: MaxModeSettings | null;
@@ -85,12 +82,10 @@ export function TeamMaxModeCard({
     value: string;
   }) => void;
   onExportCsv: () => void;
-  buyPending: boolean;
-  onBuy: (credits: number, saveCard: boolean) => void;
-  autoTopUpPending: boolean;
-  onSaveAutoTopUp: (settings: MaxModeAutoTopUpSettings) => void;
 }) {
   const t = useExtracted();
+
+  if (!settings || !hasMaxModeCredits(settings.credits)) return null;
 
   return (
     <Card>
@@ -103,7 +98,7 @@ export function TeamMaxModeCard({
             </CardTitle>
             <CardDescription>
               {t(
-                "Buy shared prepaid credits for usage past the plan's pool, and set per-member limits.",
+                "Max Mode credits are no longer sold. The team's remaining credits keep working past the plan's pool until they expire, within the per-member limits below.",
               )}
             </CardDescription>
           </div>
@@ -133,19 +128,7 @@ export function TeamMaxModeCard({
               </p>
             </div>
 
-            {settings && (
-              <MaxModeCreditsPanel
-                credits={settings.credits}
-                packs={settings.packs}
-                minCredits={settings.minCredits}
-                maxCredits={settings.maxCredits}
-                canManage={settings.eligible}
-                buyPending={buyPending}
-                onBuy={onBuy}
-                autoTopUpPending={autoTopUpPending}
-                onSaveAutoTopUp={onSaveAutoTopUp}
-              />
-            )}
+            <MaxModeCreditsPanel credits={settings.credits} />
 
             {settings?.defaultPolicy && (
               <TeamMaxModeDefaultPolicySection

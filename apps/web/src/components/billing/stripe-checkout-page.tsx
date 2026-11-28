@@ -7,7 +7,7 @@ import { startTransition, useEffect, useReducer, useState } from "react";
 import { toast } from "sonner";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
 import type { BillingPlanId, IndividualPlanId, TeamPlanId } from "@/lib/billing";
-import { findPlanById, getPlanTier } from "@/lib/billing";
+import { findPlanById, getPlanTier, MAX_PLAN_NAME } from "@/lib/billing";
 import { stripeJsPromise } from "@/lib/stripe-js";
 import { useLocalizeError } from "@/hooks/use-localize-error";
 import { makeTRPCClient } from "@/lib/trpc/client";
@@ -33,6 +33,8 @@ const PREVIEW_PAID_AT = "2024-06-01T12:00:00.000Z";
 type BillingCheckoutProps = {
   scope: "billing";
   planId: IndividualPlanId | null;
+  /** The amount chosen on Max, in its units. */
+  quantity?: number;
   sessionId: string | null;
 };
 
@@ -106,6 +108,9 @@ function useTierLabelValue() {
     }
     if (tier === "go") {
       return t("Go");
+    }
+    if (tier === "max") {
+      return MAX_PLAN_NAME;
     }
 
     return tier === "pro" ? t("Pro") : t("Plus");
@@ -464,6 +469,7 @@ export function StripeCheckoutPage(props: StripeCheckoutPageProps) {
   const trpcClient = makeTRPCClient();
   const { planId, scope, sessionId } = props;
   const organizationId = props.scope === "team" ? props.organizationId : null;
+  const quantity = props.scope === "billing" ? props.quantity : undefined;
   const [bootstrapState, dispatchBootstrap] = useReducer(
     checkoutBootstrapReducer,
     INITIAL_CHECKOUT_BOOTSTRAP_STATE,
@@ -556,7 +562,7 @@ export function StripeCheckoutPage(props: StripeCheckoutPageProps) {
 
       const result =
         scope === "billing"
-          ? await trpcClient.billing.createCheckoutSession.mutate({ planId })
+          ? await trpcClient.billing.createCheckoutSession.mutate({ planId, quantity })
           : await trpcClient.organization.createTeamCheckoutSession.mutate({
               organizationId: organizationId!,
               planId,
@@ -612,6 +618,7 @@ export function StripeCheckoutPage(props: StripeCheckoutPageProps) {
     localizeError,
     organizationId,
     planId,
+    quantity,
     replace,
     scope,
     sessionId,

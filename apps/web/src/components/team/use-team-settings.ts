@@ -142,16 +142,6 @@ export function useTeamSettings() {
   const updateTeamMaxModeDefaultPolicy =
     trpc.organization.updateTeamMaxModeDefaultPolicy.useMutation();
   const updateMemberMaxModePolicy = trpc.organization.updateTeamMemberMaxModePolicy.useMutation();
-  const buyTeamMaxModeCredits = trpc.organization.createTeamMaxModeCreditCheckout.useMutation();
-  const resetBuyTeamMaxModeCredits = buyTeamMaxModeCredits.reset;
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) resetBuyTeamMaxModeCredits();
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, [resetBuyTeamMaxModeCredits]);
-  const updateTeamMaxModeAutoTopUp = trpc.organization.updateTeamMaxModeAutoTopUp.useMutation();
   const utils = trpc.useUtils();
   const members = (orgDetailsData?.members ?? []).filter(isMember);
   const invitations = (orgDetailsData?.invitations ?? []).filter(isInvitation);
@@ -756,38 +746,6 @@ export function useTeamSettings() {
     }
   }
 
-  async function handleBuyTeamMaxModeCredits(credits: number, saveCard: boolean) {
-    if (!activeOrg) return;
-    try {
-      const { url } = await buyTeamMaxModeCredits.mutateAsync({
-        organizationId: activeOrg.id,
-        credits,
-        saveCard,
-      });
-      // Stripe-hosted checkout returns to team settings with ?credits=success.
-      window.location.assign(url);
-    } catch (error) {
-      console.error("Failed to start the team credit checkout", error);
-      toast.error(localizeError(error, t("Failed to update Max Mode.")));
-    }
-  }
-
-  async function handleSaveTeamMaxModeAutoTopUp(settings: {
-    enabled: boolean;
-    thresholdCredits: number;
-    amountCredits: number;
-  }) {
-    if (!activeOrg) return;
-    try {
-      await updateTeamMaxModeAutoTopUp.mutateAsync({ organizationId: activeOrg.id, ...settings });
-      await utils.organization.teamMaxModeSettings.invalidate({ organizationId: activeOrg.id });
-      toast.success(t("Auto top-up settings saved."));
-    } catch (error) {
-      console.error("Failed to update team auto top-up", error);
-      toast.error(localizeError(error, t("Failed to update Max Mode.")));
-    }
-  }
-
   async function updateMemberPolicy(input: {
     userId: string;
     maxModeEnabled: boolean;
@@ -960,10 +918,6 @@ export function useTeamSettings() {
     updateTeamMaxMode,
     updateTeamMaxModeDefaultPolicy,
     updateMemberMaxModePolicy,
-    buyTeamMaxModeCredits,
-    updateTeamMaxModeAutoTopUp,
-    handleBuyTeamMaxModeCredits,
-    handleSaveTeamMaxModeAutoTopUp,
     isCreateDialogOpen,
     setIsCreateDialogOpen,
     newOrgName,

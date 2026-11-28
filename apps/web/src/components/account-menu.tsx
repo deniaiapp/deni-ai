@@ -27,6 +27,7 @@ import { SidebarMenuButton, useSidebar } from "@deniai/ui/components/sidebar";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
 import { authClient } from "@/lib/auth-client";
 import { CombinedUsageBar } from "@/components/billing/product-usage";
+import { isMaxPlan, MAX_PLAN_NAME } from "@/lib/billing";
 import { trpc } from "@/lib/trpc/react";
 import { liveUsageQueryOptions } from "@/lib/usage-query-options";
 import { cn } from "@/lib/utils";
@@ -167,15 +168,18 @@ export function AccountMenu() {
       (!enableMaxMode.isPending &&
         (maxModeQuery.data?.enabled ?? usageQuery.data?.maxModeEnabled ?? false)));
   // Team members follow their owner's switch; only those who manage Max Mode can toggle it.
+  // Credits are no longer sold, so turning it on is offered only while some are left.
   const maxModeEligible =
     !billingDisabled &&
+    (maxModeQuery.data?.credits?.balanceCredits ?? usageQuery.data?.maxModeCredits ?? 0) > 0 &&
     (maxModeQuery.data?.canManage ?? true) &&
     (maxModeQuery.data?.eligible ?? usageQuery.data?.maxModeEligible ?? false);
 
   const usageItem = usageQuery.data?.usage[0];
   const usageTier = usageQuery.data?.tier ?? "free";
-  const usageTierLabel =
-    usageTier === "free"
+  const usageTierLabel = isMaxPlan(usageQuery.data?.planId)
+    ? MAX_PLAN_NAME
+    : usageTier === "free"
       ? t("Free")
       : usageTier === "go"
         ? t("Go")

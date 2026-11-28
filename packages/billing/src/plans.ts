@@ -4,14 +4,18 @@ export type IndividualPlanId =
   | "plus_monthly"
   | "plus_yearly"
   | "pro_monthly"
-  | "pro_yearly";
+  | "pro_yearly"
+  | "max_flex_monthly";
 
 export type TeamPlanId = "pro_team_monthly" | "pro_team_yearly";
 
 export type BillingPlanId = IndividualPlanId | TeamPlanId;
 
-/** The plan family of a plan id; team plans carry Pro limits. */
-export type PlanFamily = "go" | "plus" | "pro" | "team";
+/**
+ * The plan family of a plan id; team plans carry Pro limits, and so does Max, whose
+ * pool follows the amount paid (max-plan.ts).
+ */
+export type PlanFamily = "go" | "plus" | "pro" | "team" | "max";
 
 export const PLAN_FAMILY_BY_ID: ReadonlyMap<BillingPlanId, PlanFamily> = new Map<
   BillingPlanId,
@@ -22,6 +26,7 @@ export const PLAN_FAMILY_BY_ID: ReadonlyMap<BillingPlanId, PlanFamily> = new Map
   ["plus_yearly", "plus"],
   ["pro_monthly", "pro"],
   ["pro_yearly", "pro"],
+  ["max_flex_monthly", "max"],
   ["pro_team_monthly", "team"],
   ["pro_team_yearly", "team"],
 ]);
@@ -57,7 +62,13 @@ export function getPlanInterval(planId: string | null | undefined): "monthly" | 
   return planId!.endsWith("_yearly") ? "yearly" : "monthly";
 }
 
-const PLAN_FAMILY_RANK: Readonly<Record<PlanFamily, number>> = { go: 1, plus: 2, pro: 3, team: 3 };
+const PLAN_FAMILY_RANK: Readonly<Record<PlanFamily, number>> = {
+  go: 1,
+  plus: 2,
+  pro: 3,
+  team: 3,
+  max: 4,
+};
 
 /**
  * What a change of plan does to the subscription:
@@ -72,7 +83,9 @@ const PLAN_FAMILY_RANK: Readonly<Record<PlanFamily, number>> = { go: 1, plus: 2,
  *   pool for the price of a day.
  * - `none`: the same plan.
  *
- * A current plan this build does not know counts as below every plan.
+ * A current plan this build does not know counts as below every plan. A change of
+ * the amount paid on Max keeps the plan id and is not a plan change: see
+ * `getMaxPlanChangeKind` (max-plan.ts).
  */
 export type PlanChangeKind = "upgrade" | "downgrade" | "none";
 

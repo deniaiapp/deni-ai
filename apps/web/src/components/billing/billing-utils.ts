@@ -1,5 +1,5 @@
 import type { BillingPlanId, ClientPlan } from "@/lib/billing";
-import { getPlanTier } from "@/lib/billing";
+import { getPlanTier, MAX_PLAN_NAME } from "@/lib/billing";
 import { formatMinorCurrency } from "@/lib/currency";
 import { useExtracted, useLocale } from "use-intl";
 
@@ -127,7 +127,32 @@ export function useTierLabel() {
     if (tier === "pro") {
       return t("Pro");
     }
+    if (tier === "max") {
+      return MAX_PLAN_NAME;
+    }
 
     return t("Plus");
+  };
+}
+
+/**
+ * Max at a chosen amount ("Max at JPY 1,500/month"), from the Max plan's unit price
+ * and the quantity; the plain name when either is missing.
+ */
+export function useMaxPlanLabel() {
+  const t = useExtracted();
+  const locale = useLocale();
+  return (maxPlan: ClientPlan | null | undefined, quantity: number | null | undefined) => {
+    if (!maxPlan?.amount || !maxPlan.currency || !quantity) {
+      return MAX_PLAN_NAME;
+    }
+    return t("Max at {price}/month", {
+      price: formatMinorCurrency(
+        maxPlan.amount * quantity,
+        maxPlan.currency,
+        { currencyDisplay: "code" },
+        locale,
+      ),
+    });
   };
 }

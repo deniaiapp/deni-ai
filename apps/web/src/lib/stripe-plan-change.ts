@@ -1,8 +1,9 @@
 import type Stripe from "stripe";
 
-import { findPlanById, type BillingPlanId } from "@/lib/billing";
+import { findPlanById, isMaxPlan, type BillingPlanId } from "@/lib/billing";
 import { stripe } from "@/lib/stripe";
 import { isMeteredMaxModePrice } from "@/lib/stripe-subscriptions";
+import { isMaxPlanQuantity } from "@deniai/billing";
 
 /**
  * Plan changes on a live subscription (rules: `getPlanChangeKind` in @deniai/billing).
@@ -15,17 +16,35 @@ import { isMeteredMaxModePrice } from "@/lib/stripe-subscriptions";
  * agent API keep seeing the plan that is still paid for until the phase changes.
  */
 
-/** A downgrade waiting for the end of the paid period. */
-export type PendingPlanChange = { planId: BillingPlanId; effectiveAt: Date };
+/**
+ * A downgrade waiting for the end of the paid period. `quantity` is the amount the
+ * plan starts at when that is Max (a lower amount on Max is also a pending change).
+ */
+export type PendingPlanChange = { planId: BillingPlanId; effectiveAt: Date; quantity?: number };
 
 /** Schedule metadata key naming the plan the next phase switches to. */
 const PENDING_PLAN_METADATA_KEY = "pendingPlanId";
+/** Schedule metadata key of the Max amount (quantity) the next phase starts at. */
+const PENDING_QUANTITY_METADATA_KEY = "pendingPlanQuantity";
 
 /** Starts a new billing cycle now: the new plan in full, less the unused time on the old one. */
 export const NEW_BILLING_CYCLE = {
   billing_cycle_anchor: { type: "now" },
   proration_behavior: "always_invoice",
 } as const;
+
+/**
+ * A higher amount on Max within the current billing cycle: the proration is dated at
+ * the start of the period, so the difference between the two amounts is charged in
+ * full whatever the day, for a pool that grows by the full difference. The renewal
+ * date does not move.
+ */
+export function maxAmountRaiseParams(item: Pick<Stripe.SubscriptionItem, "current_period_start">) {
+  return {
+    proration_behavior: "always_invoice",
+    proration_date: item.current_period_start,
+  } as const;
+}
 
 function idOf(value: string | { id: string } | null | undefined): string | null {
   if (!value) return null;
@@ -50,7 +69,12 @@ export function getPendingPlanChange(
   const plan = findPlanById(schedule.metadata?.[PENDING_PLAN_METADATA_KEY] ?? "");
   const next = schedule.phases.find((phase) => phase.start_date * 1000 > now.getTime());
   if (!plan || !next) return null;
-  return { planId: plan.id, effectiveAt: new Date(next.start_date * 1000) };
+  const quantity = Number(schedule.metadata?.[PENDING_QUANTITY_METADATA_KEY]);
+  return {
+    planId: plan.id,
+    effectiveAt: new Date(next.start_date * 1000),
+    ...(isMaxPlan(plan.id) && isMaxPlanQuantity(quantity) ? { quantity } : {}),
+  };
 }
 
 /**
@@ -88,9 +112,10 @@ function currentPhaseOf(schedule: Stripe.SubscriptionSchedule) {
 
 /**
  * Switch the subscription's plan item to `price` when the current billing period ends,
- * with no credit and no charge today. `quantity` sets the seats of the new phase (team
- * plans); other items (Max Mode meters) are carried over unchanged. A change already
- * pending is replaced.
+ * with no credit and no charge today. `quantity` sets the quantity of the new phase:
+ * the seats of a team plan, the amount on Max, and 1 on the other plans (pass it when
+ * leaving Max, or the new plan inherits the Max amount as its quantity). Other items
+ * (Max Mode meters) are carried over unchanged. A change already pending is replaced.
  */
 export async function schedulePlanChangeAtPeriodEnd({
   subscription,
@@ -135,7 +160,13 @@ export async function schedulePlanChangeAtPeriodEnd({
     await stripe.subscriptionSchedules.update(schedule.id, {
       end_behavior: "release",
       proration_behavior: "none",
-      metadata: { [PENDING_PLAN_METADATA_KEY]: plan.id },
+      metadata: {
+        [PENDING_PLAN_METADATA_KEY]: plan.id,
+        // Only read back for Max, so a key left by an earlier pending change is inert.
+        ...(isMaxPlan(plan.id) && quantity != null
+          ? { [PENDING_QUANTITY_METADATA_KEY]: String(quantity) }
+          : {}),
+      },
       phases: [
         {
           items: currentItems,
@@ -156,7 +187,11 @@ export async function schedulePlanChangeAtPeriodEnd({
         },
       ],
     });
-    return { planId: plan.id, effectiveAt: new Date(current.end_date * 1000) };
+    return {
+      planId: plan.id,
+      effectiveAt: new Date(current.end_date * 1000),
+      ...(isMaxPlan(plan.id) && quantity != null ? { quantity } : {}),
+    };
   } catch (error) {
     // Do not leave a schedule we just attached and could not fill in.
     if (!existingId) {

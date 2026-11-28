@@ -26,6 +26,10 @@ export const billing = pgTable(
     stripeCustomerId: text("stripe_customer_id").notNull(),
     stripeSubscriptionId: text("stripe_subscription_id"),
     planId: text("plan_id"),
+    // Quantity of the plan's subscription item. On Max it is the amount the
+    // subscriber chose, in units of ¥100 (@deniai/billing max-plan.ts); on team
+    // plans it is the seat count Stripe bills.
+    planQuantity: integer("plan_quantity"),
     priceId: text("price_id"),
     status: text("status").default("inactive"),
     cancelAt: integer("cancel_at"),

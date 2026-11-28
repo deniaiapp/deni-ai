@@ -31,6 +31,11 @@ export const MAX_MODE_AUTO_TOP_UP_THRESHOLD_MIN = 1;
 export const MAX_MODE_AUTO_TOP_UP_THRESHOLD_MAX = 100;
 /** Stripe metadata purpose of credit checkouts and off-session top-ups. */
 export const MAX_MODE_CREDIT_PURPOSE = "max_mode_credits";
+/**
+ * Max Mode credits are no longer sold (the Max plan replaces them). Credits bought
+ * before that stay spendable until they expire; checkouts and auto top-up are refused.
+ */
+export const MAX_MODE_SALES_ENDED_ERROR = "Max Mode credits are no longer sold.";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A failing or concurrent top-up is not retried faster than this.
@@ -381,6 +386,8 @@ export async function updateMaxModeAutoTopUp(
   owner: MaxModeCreditOwner,
   settings: { enabled: boolean; thresholdCredits: number; amountCredits: number },
 ) {
+  // Credits are no longer sold, so auto top-up can only be turned off.
+  if (settings.enabled) return { success: false as const, error: MAX_MODE_SALES_ENDED_ERROR };
   if (
     !Number.isInteger(settings.thresholdCredits) ||
     settings.thresholdCredits < MAX_MODE_AUTO_TOP_UP_THRESHOLD_MIN ||

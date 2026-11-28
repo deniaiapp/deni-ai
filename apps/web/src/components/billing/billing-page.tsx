@@ -7,6 +7,7 @@ import { BillingChangePlanDialog } from "./billing-change-plan-dialog";
 import { BillingCurrentPlanCard } from "./billing-current-plan-card";
 import { BillingFlashOfferBanner } from "./billing-flash-offer-banner";
 import { BillingMaxModeCard } from "./billing-max-mode-card";
+import { hasMaxModeCredits } from "./max-mode-credits-panel";
 import { BillingPlansSection } from "./billing-plans-section";
 import { BillingResetCard } from "./billing-reset-card";
 import { BillingUsageSummary } from "./billing-usage-section";
@@ -77,9 +78,10 @@ function BillingPageContent() {
     goMonthly,
     loading,
     maxModeQuery,
-    buyMaxModeCredits,
-    updateMaxModeAutoTopUp,
+    maxPlan,
+    maxQuantity,
     pendingPlanId,
+    pendingQuantity,
     planInterval,
     plusMonthly,
     portal,
@@ -134,6 +136,7 @@ function BillingPageContent() {
             activePlanId={activePlanId}
             cancelDate={cancelDate}
             pendingPlanChange={statusQuery.data?.pendingPlanChange ?? null}
+            maxPlan={maxPlan}
             keepPlanPending={cancelPlanChange.isPending}
             onKeepPlan={() => cancelPlanChange.mutate()}
             currentPeriodEnd={statusQuery.data?.currentPeriodEnd}
@@ -174,15 +177,12 @@ function BillingPageContent() {
         <PageSectionContent className="@container/extras">
           <div className="grid items-start gap-4 @3xl/extras:grid-cols-2 @3xl/extras:[&>*:last-child:nth-child(odd)]:col-span-2">
             <BillingResetCard />
-            {maxModeQuery.data?.eligible && (
+            {/* Credits are no longer sold: only an owner with credits left sees Max Mode. */}
+            {maxModeQuery.data && hasMaxModeCredits(maxModeQuery.data.credits) && (
               <BillingMaxModeCard
                 data={maxModeQuery.data}
                 onToggle={handleMaxModeToggle}
                 isToggling={enableMaxMode.isPending || disableMaxMode.isPending}
-                onBuy={(credits, saveCard) => buyMaxModeCredits.mutate({ credits, saveCard })}
-                buyPending={buyMaxModeCredits.isPending || buyMaxModeCredits.isSuccess}
-                onSaveAutoTopUp={(settings) => updateMaxModeAutoTopUp.mutate(settings)}
-                autoTopUpPending={updateMaxModeAutoTopUp.isPending}
               />
             )}
           </div>
@@ -197,6 +197,8 @@ function BillingPageContent() {
         plusMonthly={plusMonthly}
         selectedProPlan={selectedProPlan}
         proMonthly={proMonthly}
+        maxPlan={maxPlan}
+        maxQuantity={maxQuantity}
         interval={planInterval}
         onIntervalChange={setPlanInterval}
         isOnTeamPlan={isOnTeamPlan}
@@ -220,6 +222,7 @@ function BillingPageContent() {
         open={isChangePlanOpen}
         onOpenChange={handleDialogOpenChange}
         changeTarget={changeTarget}
+        changeQuantity={pendingQuantity}
         estimate={estimateQuery}
         hasAgreed={hasAgreed}
         onHasAgreedChange={setHasAgreed}

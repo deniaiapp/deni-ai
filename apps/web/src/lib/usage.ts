@@ -5,26 +5,22 @@ import { createUsageEngine } from "@deniai/billing/server";
 
 import { isBillingDisabled } from "./billing-config";
 import { isMaxModeEligible, MAX_MODE_USABLE_STATUSES } from "./max-mode";
-import {
-  creditOwnerFor,
-  getMaxModeCreditUnits,
-  maybeAutoTopUpMaxModeCredits,
-  spendMaxModeCredits,
-} from "./max-mode-credits";
+import { creditOwnerFor, getMaxModeCreditUnits, spendMaxModeCredits } from "./max-mode-credits";
 import { requestUsageAndMeterCheck } from "./usage-and-meter-schedule";
 
 /**
  * The usage engine (reserve, settle, recover, summary, team policy, Max Mode, product
  * ledger) lives in `@deniai/billing/server` and is shared with Flixa
  * (services/agent-api). This module binds it to this app's database, billing switch,
- * Max Mode credits, auto top-up and recovery job.
+ * Max Mode credits and recovery job. Max Mode credits are no longer sold: the engine
+ * gets no `autoTopUp` hook, so nothing charges a card off-session; credits bought
+ * before the end of sales are spent until they expire.
  */
 const engine = createUsageEngine({
   db,
   billingDisabled: isBillingDisabled,
   logger: console,
   scheduleRecovery: (at) => requestUsageAndMeterCheck(at),
-  autoTopUp: (owner, now) => maybeAutoTopUpMaxModeCredits(owner, now),
   getPlanTier: (planId) => getPlanTier(planId),
   isMaxModeEligible: (planId) => isMaxModeEligible(planId),
   maxModeUsableStatuses: MAX_MODE_USABLE_STATUSES,

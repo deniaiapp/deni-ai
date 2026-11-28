@@ -57,6 +57,7 @@ export async function seedBilling(
     userId = null,
     organizationId = null,
     planId,
+    planQuantity = null,
     status = "active",
     maxModeEnabled = false,
     paymentMethodFingerprint = null,
@@ -67,6 +68,8 @@ export async function seedBilling(
     userId?: string | null;
     organizationId?: string | null;
     planId: string | null;
+    /** The amount chosen on Max (`billing.plan_quantity`). */
+    planQuantity?: number | null;
     status?: string;
     maxModeEnabled?: boolean;
     paymentMethodFingerprint?: string | null;
@@ -76,8 +79,9 @@ export async function seedBilling(
 ): Promise<void> {
   await pglite.query(
     `INSERT INTO billing (id, user_id, organization_id, stripe_customer_id, plan_id, status,
-       max_mode_enabled, payment_method_fingerprint, deletion_pending, current_period_end)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       max_mode_enabled, payment_method_fingerprint, deletion_pending, current_period_end,
+       plan_quantity)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [
       id,
       userId,
@@ -89,6 +93,7 @@ export async function seedBilling(
       paymentMethodFingerprint,
       deletionPending,
       currentPeriodEnd?.toISOString() ?? null,
+      planQuantity,
     ],
   );
 }

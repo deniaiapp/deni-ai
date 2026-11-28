@@ -215,8 +215,8 @@ With `shared`, a running request refreshes its reservation's `observed_amount`
 every 30 s. If the process dies, the reservation is recovered once it has been
 silent for 15 minutes, at the observed amount (an abandoned estimate is never
 billed): by the web app's usage and meter job, or by this service, which schedules
-a recovery run after a failed settlement. The agent API has no Stripe client, so
-Flixa settlements spend Max Mode credits without triggering an auto top-up.
+a recovery run after a failed settlement. Max Mode credits are no longer sold and
+nothing tops them up; Flixa settlements spend the credits an owner still has.
 
 Before switching an environment to `shared` or `shadow`, apply the `public`
 migration `0075_usage_reservation_product` (an additive `product` column) from

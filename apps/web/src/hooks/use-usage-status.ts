@@ -3,6 +3,7 @@ import { useLocalizeError } from "@/hooks/use-localize-error";
 import { toast } from "sonner";
 import type { ModelOption } from "@/components/chat/chat-composer";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
+import { isMaxPlan, MAX_PLAN_NAME } from "@/lib/billing";
 import { trpc } from "@/lib/trpc/react";
 import { liveUsageQueryOptions } from "@/lib/usage-query-options";
 
@@ -53,8 +54,9 @@ export function useUsageStatus(params: {
     remainingUsage !== null &&
     remainingUsage !== undefined &&
     remainingUsage <= 0;
-  const usageTierLabel =
-    usageTier === "free"
+  const usageTierLabel = isMaxPlan(usageQuery.data?.planId)
+    ? MAX_PLAN_NAME
+    : usageTier === "free"
       ? t("Free")
       : usageTier === "go"
         ? t("Go")
@@ -63,11 +65,10 @@ export function useUsageStatus(params: {
           : t("Pro");
   const maxModeEligible = features.billing && (usageQuery.data?.maxModeEligible ?? false);
   const hasMaxModeCredits = (usageQuery.data?.maxModeCredits ?? 0) > 0;
-  // Max Mode spends prepaid credits: with none left, the way on is buying some.
+  // Max Mode spends prepaid credits, which are no longer sold: it is offered only to
+  // an account that still has some. Without credits the way on is a larger plan.
   const canEnableMaxMode =
     features.billing && maxModeEligible && !maxModeEnabled && isUsageBlocked && hasMaxModeCredits;
-  const needsMaxModeCredits =
-    features.billing && maxModeEligible && isUsageBlocked && !hasMaxModeCredits;
   const isSubmitBlocked = !selectedModel || (isUsageBlocked && !maxModeEnabled);
 
   const utils = trpc.useUtils();
@@ -91,7 +92,6 @@ export function useUsageStatus(params: {
     isUsageLow,
     isUsageBlocked,
     canEnableMaxMode,
-    needsMaxModeCredits,
     isSubmitBlocked,
     usageTierLabel,
     remainingUsage,

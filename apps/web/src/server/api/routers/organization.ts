@@ -32,20 +32,26 @@ import {
   schedulePlanChangeAtPeriodEnd,
 } from "@/lib/stripe-plan-change";
 import { createBillingPortalSession } from "@/lib/stripe-portal";
-import { getPlanChangeKind, usagePeriodAt } from "@deniai/billing";
+import {
+  getPlanChangeKind,
+  planPoolUsd,
+  USAGE_POOL_USD,
+  usagePeriodAt,
+  usdToUsageUnits,
+} from "@deniai/billing";
 import {
   checkoutCardPaymentMethodOptions,
   customCheckoutRequestOptions,
 } from "@/lib/stripe-checkout";
 import { checkoutSessionExpand, summarizeCheckoutSession } from "@/lib/stripe-checkout-receipt";
 import {
-  createMaxModeCreditCheckout,
   getMaxModeCreditSummary,
   MAX_MODE_AUTO_TOP_UP_THRESHOLD_MAX,
   MAX_MODE_AUTO_TOP_UP_THRESHOLD_MIN,
   MAX_MODE_CREDIT_MAX,
   MAX_MODE_CREDIT_MIN,
   MAX_MODE_CREDIT_PACKS,
+  MAX_MODE_SALES_ENDED_ERROR,
   updateMaxModeAutoTopUp,
 } from "@/lib/max-mode-credits";
 import {
@@ -63,7 +69,6 @@ import {
   saveTeamBillingRecord,
   withTeamBillingLock,
 } from "@/lib/team-billing-record";
-import { getUsagePoolUnits } from "@/lib/usage";
 import {
   type ProtectedContext,
   protectedProcedure,
@@ -652,7 +657,15 @@ export const organizationRouter = router({
               .where(inArray(usageQuota.userId, memberIds))
           : [];
       const usageByMember = new Map<string, { basic: number; premium: number }>();
-      const poolIncluded = getUsagePoolUnits("pro");
+      // Each member's pool: the team plan's, which is the pool from before the change
+      // while a billing period that started before it runs.
+      const poolIncluded = usdToUsageUnits(
+        planPoolUsd(
+          { planId: subscription.planId, cycleEnd: subscription.currentPeriodEnd },
+          now,
+          "team",
+        ) ?? USAGE_POOL_USD.pro,
+      );
 
       for (const row of usageRows) {
         if (
@@ -855,19 +868,12 @@ export const organizationRouter = router({
         saveCard: z.boolean().default(false),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const subscription = await getOwnedTeamBillingRecord(ctx, input.organizationId);
-      const url = await createMaxModeCreditCheckout({
-        owner: { userId: null, organizationId: input.organizationId },
-        credits: input.credits,
-        stripeCustomerId: subscription.stripeCustomerId,
-        purchasedByUserId: ctx.userId,
-        saveCard: input.saveCard,
-        returnPath: `/settings/team?organizationId=${encodeURIComponent(input.organizationId)}`,
-      });
-      return { url };
+    .mutation((): { url: string } => {
+      // Max Mode credits are no longer sold; the procedure answers pages loaded before that.
+      throw new TRPCError({ code: "BAD_REQUEST", message: MAX_MODE_SALES_ENDED_ERROR });
     }),
 
+  // Only turns auto top-up off: `updateMaxModeAutoTopUp` refuses `enabled: true`.
   updateTeamMaxModeAutoTopUp: billingEnabledProcedure
     .use(stripeWrite("updateTeamMaxModeAutoTopUp"))
     .input(

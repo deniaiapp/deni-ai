@@ -13,12 +13,16 @@ export const TIER_NAMES: Record<DeniTier, string> = {
   pro: "Pro",
 };
 
-/** Mirrors USAGE_POOL_USD in @deniai/billing, which is authoritative. */
+/**
+ * Mirrors USAGE_POOL_USD in @deniai/billing, which is authoritative. Only a fallback:
+ * the budget Run checks is the engine's `limitUsd`, which also knows the amount paid
+ * on Max and the pools of a billing period from before the change.
+ */
 export const TIER_BUDGET_USD: Record<DeniTier, number> = {
   free: 10,
   go: 30,
-  plus: 100,
-  pro: 200,
+  plus: 70,
+  pro: 150,
 };
 
 export const TIER_TEAMMATES: Record<DeniTier, number> = {

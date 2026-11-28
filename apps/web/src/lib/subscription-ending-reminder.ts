@@ -9,6 +9,7 @@ const PLAN_NAMES: Record<PlanFamily, string> = {
   go: "Go",
   plus: "Plus",
   pro: "Pro",
+  max: "Max",
   team: "Pro Team",
 };
 

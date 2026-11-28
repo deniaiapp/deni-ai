@@ -4,6 +4,7 @@ import {
   type BillingPlanId,
   getPlanTier,
   type IndividualPlanId,
+  MAX_PLAN_ID,
   PLAN_FAMILY_BY_ID,
   type TeamPlanId,
 } from "@deniai/billing";
@@ -29,6 +30,11 @@ export type ClientPlan = {
   intervalCount: number;
   isTeamPlan: boolean;
   limitedTimeOffer?: FlashOfferLimit | null;
+  /**
+   * Max only: `amount` is the price of one unit, and the subscriber pays for a
+   * quantity of units in this range (@deniai/billing max-plan.ts).
+   */
+  quantity?: { min: number; max: number } | null;
 };
 
 export const billingPlans: BillingPlan[] = [
@@ -51,6 +57,10 @@ export const billingPlans: BillingPlan[] = [
   {
     id: "pro_yearly",
     lookupKey: "pro_yearly",
+  },
+  {
+    id: MAX_PLAN_ID,
+    lookupKey: MAX_PLAN_ID,
   },
   {
     id: "pro_team_monthly",
@@ -86,6 +96,17 @@ export function isIndividualPlanId(planId: string | null | undefined): planId is
 
   const tier = planIdToTier.get(planId as BillingPlanId);
   return tier != null && tier !== "team";
+}
+
+/**
+ * The Max plan's name. Plan names are not translated; this one is a constant rather
+ * than a message because the catalog's "Max" is the reasoning effort (Japanese: "最大").
+ */
+export const MAX_PLAN_NAME = "Max";
+
+/** Max: the plan whose amount the subscriber chooses. */
+export function isMaxPlan(planId: string | null | undefined): boolean {
+  return planId === MAX_PLAN_ID;
 }
 
 export function isTeamPlan(planId: string | null | undefined): boolean {
