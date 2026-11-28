@@ -79,7 +79,29 @@ interface PoolUsage {
   quota: Record<ModelCategory, number>;
   /** Deni Run's spend this month, in units. */
   run: number;
+  /**
+   * What each product's model calls added to the quota rows this period, in units
+   * (`product_usage`): Deni AI chat, Flixa, and Deni Run's model calls.
+   */
+  ledger: { chat: number; flixa: number; runQuota: number };
   signupFlagged: boolean;
+}
+
+/**
+ * The pool's use by product, as the shared usage engine reports it (@deniai/billing
+ * `getUsageSummary`): the quota rows hold what chat, Flixa and Deni Run's model calls
+ * spent together, and the ledger says in which shares; Deni Run's browser and computer
+ * time (`runUnits`) is its own. The three add up to the pool's total use.
+ */
+export function splitPoolUsage(
+  quotaUsed: number,
+  ledger: PoolUsage["ledger"],
+  runUnits: number,
+): { chat: number; flixa: number; run: number } {
+  const ledgerUnits = ledger.chat + ledger.flixa + ledger.runQuota;
+  const flixa = ledgerUnits > 0 ? Math.round((quotaUsed * ledger.flixa) / ledgerUnits) : 0;
+  const runQuota = ledgerUnits > 0 ? Math.round((quotaUsed * ledger.runQuota) / ledgerUnits) : 0;
+  return { chat: Math.max(quotaUsed - flixa - runQuota, 0), flixa, run: runQuota + runUnits };
 }
 
 /** Everything that draws on the shared pool in the usage period, read in one round trip. */
@@ -88,6 +110,9 @@ async function getPoolUsage(userId: string, period: UsageWindow): Promise<PoolUs
     basic: string | number;
     premium: string | number;
     run_micros: string | number;
+    chat_units: string | number;
+    flixa_units: string | number;
+    run_units: string | number;
     flagged: boolean;
   }>(
     `SELECT
@@ -98,6 +123,12 @@ async function getPoolUsage(userId: string, period: UsageWindow): Promise<PoolUs
        COALESCE((SELECT SUM(used) FROM product_usage WHERE user_id = $1 AND product = 'run'
          AND unit = 'usd_micros' AND period_start = $3), 0)
          AS run_micros,
+       COALESCE((SELECT SUM(used) FROM product_usage WHERE user_id = $1 AND product = 'chat'
+         AND unit = 'units' AND period_start = $3), 0) AS chat_units,
+       COALESCE((SELECT SUM(used) FROM product_usage WHERE user_id = $1 AND product = 'flixa'
+         AND unit = 'units' AND period_start = $3), 0) AS flixa_units,
+       COALESCE((SELECT SUM(used) FROM product_usage WHERE user_id = $1 AND product = 'run'
+         AND unit = 'units' AND period_start = $3), 0) AS run_units,
        EXISTS (SELECT 1 FROM signup_risk WHERE user_id = $1) AS flagged`,
     [userId, period.end, period.start],
   );
@@ -105,6 +136,11 @@ async function getPoolUsage(userId: string, period: UsageWindow): Promise<PoolUs
   return {
     quota: { basic: Number(row?.basic ?? 0), premium: Number(row?.premium ?? 0) },
     run: Math.round(Number(row?.run_micros ?? 0) * USAGE_UNITS_PER_USD_MICRO),
+    ledger: {
+      chat: Number(row?.chat_units ?? 0),
+      flixa: Number(row?.flixa_units ?? 0),
+      runQuota: Number(row?.run_units ?? 0),
+    },
     signupFlagged: Boolean(row?.flagged),
   };
 }
@@ -476,6 +512,11 @@ export async function getDeniUsageInfo(userId: string): Promise<DeniUsageInfo> {
       used: totalUsed,
       remaining: Math.max(poolLimit - totalUsed, 0),
       periodEnd: defaultPeriodEnd,
+      products: splitPoolUsage(
+        quotaUsed("basic") + quotaUsed("premium"),
+        poolUsage.ledger,
+        poolUsage.run,
+      ),
     },
   };
 }
