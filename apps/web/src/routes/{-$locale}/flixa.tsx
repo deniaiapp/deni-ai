@@ -3,6 +3,7 @@ import { useExtracted, useLocale } from "use-intl";
 import { createFileRoute } from "@tanstack/react-router";
 import { getExtracted } from "@deniai/i18n/extracted";
 import { Button } from "@deniai/ui/components/button";
+import { localizedPath } from "@/lib/locale-path";
 import { pageHead } from "@/lib/seo";
 import { supportUrl } from "@/lib/support-url";
 
@@ -159,6 +160,15 @@ function FlixaPage() {
           ))}
         </ul>
         <p className="mt-6 text-sm text-muted-foreground">
+          {t("Want a desktop app for coding agents?")}{" "}
+          <Link
+            href={localizedPath("/flixa-app", locale)}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {t("Download Flixa App (beta)")}
+          </Link>
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
           {t("Using Claude Code, Codex, Zed, or opencode?")}{" "}
           <Link
             href={supportUrl(locale, "/flixa/external-tools")}

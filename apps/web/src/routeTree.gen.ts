@@ -29,6 +29,7 @@ import { Route as Char123LocaleChar125ContactRouteImport } from './routes/{-$loc
 import { Route as Char123LocaleChar125DesktopRouteImport } from './routes/{-$locale}/desktop'
 import { Route as Char123LocaleChar125FaqRouteImport } from './routes/{-$locale}/faq'
 import { Route as Char123LocaleChar125FlixaRouteImport } from './routes/{-$locale}/flixa'
+import { Route as Char123LocaleChar125FlixaAppRouteImport } from './routes/{-$locale}/flixa-app'
 import { Route as Char123LocaleChar125HomeRouteImport } from './routes/{-$locale}/home'
 import { Route as AppAccountPathRouteImport } from './routes/_app/account/$path'
 import { Route as AppChatIndexRouteImport } from './routes/_app/chat/index'
@@ -197,6 +198,12 @@ const Char123LocaleChar125FlixaRoute =
   Char123LocaleChar125FlixaRouteImport.update({
     id: '/flixa',
     path: '/flixa',
+    getParentRoute: () => Char123LocaleChar125RouteRoute,
+  } as any)
+const Char123LocaleChar125FlixaAppRoute =
+  Char123LocaleChar125FlixaAppRouteImport.update({
+    id: '/flixa-app',
+    path: '/flixa-app',
     getParentRoute: () => Char123LocaleChar125RouteRoute,
   } as any)
 const Char123LocaleChar125HomeRoute =
@@ -554,6 +561,7 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/desktop': typeof Char123LocaleChar125DesktopRoute
   '/{-$locale}/faq': typeof Char123LocaleChar125FaqRoute
   '/{-$locale}/flixa': typeof Char123LocaleChar125FlixaRoute
+  '/{-$locale}/flixa-app': typeof Char123LocaleChar125FlixaAppRoute
   '/{-$locale}/home': typeof Char123LocaleChar125HomeRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/account/$path': typeof AppAccountPathRoute
@@ -637,6 +645,7 @@ export interface FileRoutesByTo {
   '/{-$locale}/desktop': typeof Char123LocaleChar125DesktopRoute
   '/{-$locale}/faq': typeof Char123LocaleChar125FaqRoute
   '/{-$locale}/flixa': typeof Char123LocaleChar125FlixaRoute
+  '/{-$locale}/flixa-app': typeof Char123LocaleChar125FlixaAppRoute
   '/{-$locale}/home': typeof Char123LocaleChar125HomeRoute
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/account/$path': typeof AppAccountPathRoute
@@ -723,6 +732,7 @@ export interface FileRoutesById {
   '/{-$locale}/desktop': typeof Char123LocaleChar125DesktopRoute
   '/{-$locale}/faq': typeof Char123LocaleChar125FaqRoute
   '/{-$locale}/flixa': typeof Char123LocaleChar125FlixaRoute
+  '/{-$locale}/flixa-app': typeof Char123LocaleChar125FlixaAppRoute
   '/{-$locale}/home': typeof Char123LocaleChar125HomeRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/_app/account/$path': typeof AppAccountPathRoute
@@ -810,6 +820,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/desktop'
     | '/{-$locale}/faq'
     | '/{-$locale}/flixa'
+    | '/{-$locale}/flixa-app'
     | '/{-$locale}/home'
     | '/{-$locale}/'
     | '/account/$path'
@@ -893,6 +904,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/desktop'
     | '/{-$locale}/faq'
     | '/{-$locale}/flixa'
+    | '/{-$locale}/flixa-app'
     | '/{-$locale}/home'
     | '/{-$locale}'
     | '/account/$path'
@@ -978,6 +990,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/desktop'
     | '/{-$locale}/faq'
     | '/{-$locale}/flixa'
+    | '/{-$locale}/flixa-app'
     | '/{-$locale}/home'
     | '/{-$locale}/'
     | '/_app/account/$path'
@@ -1221,6 +1234,13 @@ declare module '@tanstack/react-router' {
       path: '/flixa'
       fullPath: '/{-$locale}/flixa'
       preLoaderRoute: typeof Char123LocaleChar125FlixaRouteImport
+      parentRoute: typeof Char123LocaleChar125RouteRoute
+    }
+    '/{-$locale}/flixa-app': {
+      id: '/{-$locale}/flixa-app'
+      path: '/flixa-app'
+      fullPath: '/{-$locale}/flixa-app'
+      preLoaderRoute: typeof Char123LocaleChar125FlixaAppRouteImport
       parentRoute: typeof Char123LocaleChar125RouteRoute
     }
     '/{-$locale}/home': {
@@ -1806,6 +1826,7 @@ interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125DesktopRoute: typeof Char123LocaleChar125DesktopRoute
   Char123LocaleChar125FaqRoute: typeof Char123LocaleChar125FaqRoute
   Char123LocaleChar125FlixaRoute: typeof Char123LocaleChar125FlixaRoute
+  Char123LocaleChar125FlixaAppRoute: typeof Char123LocaleChar125FlixaAppRoute
   Char123LocaleChar125HomeRoute: typeof Char123LocaleChar125HomeRoute
   Char123LocaleChar125IndexRoute: typeof Char123LocaleChar125IndexRoute
   Char123LocaleChar125LegalPrivacyPolicyRoute: typeof Char123LocaleChar125LegalPrivacyPolicyRoute
@@ -1820,6 +1841,7 @@ const Char123LocaleChar125RouteRouteChildren: Char123LocaleChar125RouteRouteChil
     Char123LocaleChar125DesktopRoute: Char123LocaleChar125DesktopRoute,
     Char123LocaleChar125FaqRoute: Char123LocaleChar125FaqRoute,
     Char123LocaleChar125FlixaRoute: Char123LocaleChar125FlixaRoute,
+    Char123LocaleChar125FlixaAppRoute: Char123LocaleChar125FlixaAppRoute,
     Char123LocaleChar125HomeRoute: Char123LocaleChar125HomeRoute,
     Char123LocaleChar125IndexRoute: Char123LocaleChar125IndexRoute,
     Char123LocaleChar125LegalPrivacyPolicyRoute:
