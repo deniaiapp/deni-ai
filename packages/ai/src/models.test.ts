@@ -41,10 +41,10 @@ describe("model access", () => {
   });
 
   test("paid-only models require Plus or higher", () => {
-    assert.equal(isModelAllowedForAccount("gpt-6-astra", "free", true), false);
-    assert.equal(isModelAllowedForAccount("gpt-6-astra", "free"), false);
-    assert.equal(isModelAllowedForAccount("gpt-6-astra", "go"), false);
-    assert.equal(isModelAllowedForAccount("gpt-6-astra", "plus"), true);
+    assert.equal(isModelAllowedForAccount("gpt-6.2-astra", "free", true), false);
+    assert.equal(isModelAllowedForAccount("gpt-6.2-astra", "free"), false);
+    assert.equal(isModelAllowedForAccount("gpt-6.2-astra", "go"), false);
+    assert.equal(isModelAllowedForAccount("gpt-6.2-astra", "plus"), true);
     assert.deepEqual(
       getModelsForPlanTier("plus"),
       models.filter((model) => !model.proOnly),
@@ -65,6 +65,36 @@ describe("model access", () => {
         false,
       );
     }
+  });
+
+  test("GPT-6.2 Astra / Sol and GPT-6.1 Terra replace the GPT-6 models they supersede", () => {
+    for (const value of ["gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol"]) {
+      assert.equal(
+        models.some((model) => model.value === value),
+        false,
+      );
+    }
+    // Tiers follow API cost: Astra ($8) 16x like Claude Fable 5.2, Sol ($2) 4x, Terra ($1) 2x.
+    assert.equal(
+      getModelTokenMultiplier("gpt-6.2-astra"),
+      getModelTokenMultiplier("claude-fable-5.2"),
+    );
+    assert.equal(getModelTokenMultiplier("gpt-6.2-astra"), 16);
+    assert.equal(getModelTokenMultiplier("gpt-6.2-sol"), 4);
+    assert.equal(getModelTokenMultiplier("gpt-6.1-terra"), 2);
+    // Astra and Sol reject `none`; Terra accepts it.
+    for (const value of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+      const efforts = models.find((model) => model.value === value)?.efforts;
+      assert.deepEqual(efforts, ["low", "medium", "high", "xhigh", "max"]);
+    }
+    assert.deepEqual(models.find((model) => model.value === "gpt-6.1-terra")?.efforts, [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+    ]);
   });
 
   test("pro mode requires Plus or higher", () => {

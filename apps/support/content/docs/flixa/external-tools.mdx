@@ -39,7 +39,7 @@ Authenticate with an `Authorization: Bearer deni_...` or `x-api-key: deni_...` h
 
 ### Models
 
-Model IDs look like `openai/gpt-6-sol` or `anthropic/claude-sonnet-5.5` (`provider/model`).
+Model IDs look like `openai/gpt-6.2-sol` or `anthropic/claude-sonnet-5.5` (`provider/model`).
 The model list API returns the current models. A model whose `tier` is `free` works on the free plan; `plus` and `pro` models need that plan or higher.
 `curl` counts as another tool, so this command needs Plus or higher.
 
@@ -115,7 +115,7 @@ Add this to `config.toml`. Put `model_provider` at the top of the file, before a
 
 ```toml
 model_provider = "flixa"
-model = "openai/gpt-6-sol"
+model = "openai/gpt-6.2-sol"
 
 [model_providers.flixa]
 name = "flixa"
@@ -226,7 +226,7 @@ This includes your own scripts and direct calls from tools like `curl`. To build
 
 - Base URL: `https://flixa-api.deniai.app/v1/agent`
 - API key: `deni_...`
-- Model: a Flixa model ID such as `openai/gpt-6-sol`
+- Model: a Flixa model ID such as `openai/gpt-6.2-sol`
 
 | Plan | Tools you can use |
 | --- | --- |

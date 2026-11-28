@@ -14,7 +14,7 @@ app.post("/responses/compact", validateResponsesCompactRequest, (c) =>
 );
 
 const OPENROUTER_MODEL = "anthropic/claude-sonnet-5.5";
-const DENI_MODEL = "openai/gpt-6-sol";
+const DENI_MODEL = "openai/gpt-6.2-sol";
 
 async function send(path: string, body: Record<string, unknown>) {
   const response = await app.request(path, {
@@ -36,11 +36,11 @@ const functionTool = {
 };
 
 const blockedEverywhere = [
-  { type: "openrouter:advisor", parameters: { model: "openai/gpt-6-sol" } },
+  { type: "openrouter:advisor", parameters: { model: "openai/gpt-6.2-sol" } },
   { type: "openrouter:advisor" },
   { type: "OpenRouter:advisor" },
-  { type: "openrouter:subagent", parameters: { model: "openai/gpt-6-sol" } },
-  { type: "openrouter:fusion", parameters: { analysis_models: ["openai/gpt-6-sol"] } },
+  { type: "openrouter:subagent", parameters: { model: "openai/gpt-6.2-sol" } },
+  { type: "openrouter:fusion", parameters: { analysis_models: ["openai/gpt-6.2-sol"] } },
   { type: "openrouter:image_generation", parameters: { model: "openai/gpt-image-1" } },
   { type: "openrouter:some_future_tool" },
   { type: "openrouter:bash" },
@@ -55,8 +55,8 @@ const blockedOnOpenRouterOnly = [
   { type: "image_generation" },
   { type: "code_interpreter", container: { type: "auto" } },
   { type: "some_future_tool" },
-  { type: "openrouter:web_search", parameters: { model: "openai/gpt-6-sol" } },
-  { type: "web_search", model: "openai/gpt-6-sol" },
+  { type: "openrouter:web_search", parameters: { model: "openai/gpt-6.2-sol" } },
+  { type: "web_search", model: "openai/gpt-6.2-sol" },
 ];
 
 const allowedOnOpenRouter = [
@@ -82,7 +82,7 @@ describe("responses server tool policy", () => {
 
   for (const tool of blockedEverywhere) {
     test(format("rejects %j on OpenRouter and Deni routes", tool), async () => {
-      for (const model of [OPENROUTER_MODEL, DENI_MODEL, "gpt-6-sol"]) {
+      for (const model of [OPENROUTER_MODEL, DENI_MODEL, "gpt-6.2-sol"]) {
         const { status, body } = await responses(model, { tools: [functionTool, tool] });
 
         assert.equal(status, 400);

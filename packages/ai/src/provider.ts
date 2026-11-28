@@ -39,7 +39,7 @@ export function getCatalogModelProviderId(model: ModelDefinition): string {
   return model.provider ?? model.author;
 }
 
-/** The model's id on the Deni AI API: author-prefixed (e.g. `openai/gpt-6-sol`). */
+/** The model's id on the Deni AI API: author-prefixed (e.g. `openai/gpt-6.2-sol`). */
 export function getDeniApiModelId(model: ModelDefinition): string {
   return model.value.includes("/") ? model.value : `${model.author}/${model.value}`;
 }

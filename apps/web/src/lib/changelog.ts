@@ -22,6 +22,45 @@ export function localizeChangelogEntry(entry: ChangelogEntry, locale: string): C
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    version: "8.0.1",
+    codename: appCodename,
+    date: "2026-11-25",
+    summary:
+      "New GPT-6.2 and GPT-6.1 models, and usage tiers rebuilt around what each model costs to run.",
+    highlights: [
+      {
+        title: "New models",
+        body: "Added GPT-6.2 Astra, GPT-6.2 Sol and GPT-6.1 Terra. GPT-6.1 Terra is included in the Free plan. GPT-6 Astra, GPT-6 Sol and GPT-6.1 Sol were retired.",
+      },
+      {
+        title: "Five usage tiers instead of ten",
+        body: "Each token now counts 1× on Tier 1, 2× on Tier 2, 4× on Tier 3, 8× on Tier 4 and 16× on Tier 5. Tiers follow what each model costs to run, and a model has the same tier in chat, Flixa and Deni Run.",
+      },
+      {
+        title: "What each model counts now",
+        body: "Most larger models use more of your pool per token than before. Claude Haiku 5.5, GPT-6 Luna and Gemini 3.5 Flash Lite count 1×. GPT-6.1 Terra and Gemini 3.8 Flash count 2×. Claude Sonnet 5.5, Claude Sonnet 5 and GPT-6.2 Sol count 4×. Claude Opus 5.5 and Claude Opus 5 count 8×. Claude Fable 5.2, Claude Fable 5.1, Claude Fable 5 and GPT-6.2 Astra count 16×. The launch discounts on Claude Opus 5.5 and Claude Fable 5.2 still apply until December 1.",
+      },
+    ],
+    ja: {
+      summary:
+        "GPT-6.2 と GPT-6.1 の新しいモデルを追加し、使用量のティアを各モデルの実行コストに合わせて作り直しました。",
+      highlights: [
+        {
+          title: "新しいモデル",
+          body: "GPT-6.2 Astra、GPT-6.2 Sol、GPT-6.1 Terra を追加しました。GPT-6.1 Terra は Free プランでもご利用いただけます。GPT-6 Astra、GPT-6 Sol、GPT-6.1 Sol は提供を終了しました。",
+        },
+        {
+          title: "ティアを 10 段階から 5 段階に",
+          body: "1 トークンのカウントは、ティア 1 が 1 倍、ティア 2 が 2 倍、ティア 3 が 4 倍、ティア 4 が 8 倍、ティア 5 が 16 倍です。ティアは各モデルの実行コストに合わせており、同じモデルはチャット、Flixa、Deni Run で同じティアになります。",
+        },
+        {
+          title: "各モデルのカウント",
+          body: "大きなモデルの多くは、これまでより 1 トークンあたりの利用枠を多く使います。Claude Haiku 5.5、GPT-6 Luna、Gemini 3.5 Flash Lite は 1 倍です。GPT-6.1 Terra と Gemini 3.8 Flash は 2 倍です。Claude Sonnet 5.5、Claude Sonnet 5、GPT-6.2 Sol は 4 倍です。Claude Opus 5.5 と Claude Opus 5 は 8 倍です。Claude Fable 5.2、Claude Fable 5.1、Claude Fable 5、GPT-6.2 Astra は 16 倍です。Claude Opus 5.5 と Claude Fable 5.2 のリリース記念割引は、12 月 1 日まで引き続き適用されます。",
+        },
+      ],
+    },
+  },
+  {
     version: "8.0",
     codename: appCodename,
     date: appDate,

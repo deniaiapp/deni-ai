@@ -10,7 +10,7 @@ export { getUsageTierMultiplier, USAGE_TIER_MULTIPLIERS, type UsageTier } from "
  * Older clients get a `premium` flag for this tier and above. Usage itself is no
  * longer split into basic and premium.
  */
-export const PREMIUM_USAGE_TIER = 5;
+export const PREMIUM_USAGE_TIER = 4;
 
 export function isPremiumUsageTier(tier: UsageTier | undefined): boolean {
   return (tier ?? 1) >= PREMIUM_USAGE_TIER;

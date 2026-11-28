@@ -56,7 +56,7 @@ All endpoints support streaming (`"stream": true`, Server-Sent Events).
 
 ## Models
 
-Model IDs look like `provider/model`, for example `openai/gpt-6-sol` or `anthropic/claude-sonnet-5.5`.
+Model IDs look like `provider/model`, for example `openai/gpt-6.2-sol` or `anthropic/claude-sonnet-5.5`.
 Get the current list from the model list API:
 
 ```bash
@@ -78,7 +78,7 @@ curl https://flixa-api.deniai.app/v1/agent/chat/completions \
   -H "Authorization: Bearer $FLIXA_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "openai/gpt-6-sol",
+    "model": "openai/gpt-6.2-sol",
     "messages": [{ "role": "user", "content": "Hello!" }]
   }'
 ```
@@ -94,7 +94,7 @@ const client = new OpenAI({
 });
 
 const response = await client.responses.create({
-  model: 'openai/gpt-6-sol',
+  model: 'openai/gpt-6.2-sol',
   input: 'Write a haiku about the sea.',
 });
 

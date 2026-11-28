@@ -140,27 +140,24 @@ export function formatModelDeprecationDate(date: string, locale: string): string
   }).format(parsedDate);
 }
 
-// Usage tiers follow the mean standard input/output price per 1M tokens:
-// < $5 = Tier 1 (1x), < $10 = Tier 2 (1.5x), < $20 = Tier 3 (2x), < $40 = Tier 4 (3x),
-// < $60 = Tier 5 (4x), < $80 = Tier 6 (5x), otherwise Tier 7 (6x); Tiers 8-10 (8x, 10x,
-// 12x) continue the ladder. Models that used the premium quota before usage was merged
-// into one pool are rated at twice their price tier's multiplier (premium usage was
-// worth about twice as much): 1.5x -> Tier 4 (3x), 2x -> Tier 5 (4x), 3x -> Tier 7 (6x).
-// Exception: Claude Sonnet 5.5 stays Tier 2 (1.5x).
-// Rates checked 2026-09-23 against:
+// Usage tiers follow API cost (see USAGE_TIER_MULTIPLIERS): a model breaks even at a
+// multiplier of twice its standard input price per 1M tokens, and takes the tier at or
+// just under that value: up to $0.50 = Tier 1 (1x), $1 = Tier 2 (2x), $2 = Tier 3 (4x),
+// $4 = Tier 4 (8x), $8 = Tier 5 (16x). Chat and Flixa use the same tier for a model.
+// Slightly under cost: Claude Opus 5 ($5 at 8x), Claude Fable 5 / 5.1 ($10 at 16x).
+// Gemini 3.8 Flash is $0.75 through 2026-12-31 and $1.50 after: move it to Tier 3 then.
+// Rates checked 2026-11-25 against:
 // https://developers.openai.com/api/docs/pricing
 // https://platform.claude.com/docs/en/about-claude/pricing
 // https://ai.google.dev/gemini-api/docs/pricing
 // https://console.groq.com/docs/models
 // https://openrouter.ai/api/v1/models (routed model variants)
 // Pro/Fast mode and long-context multipliers are applied separately.
-// Exception: Sol models are rated Tier 4 (3x), above their price tier, because they carry
-// most basic usage (GPT-6.x Sol: about $0.67 per 1M quota units).
 const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Claude Opus 5.5",
     value: "claude-opus-5.5",
-    usageTier: 5,
+    usageTier: 4,
     author: "anthropic",
     description: "Anthropic's flagship for agentic coding, computer use, and knowledge work.",
     featured: true,
@@ -170,7 +167,7 @@ const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Claude Fable 5.2",
     value: "claude-fable-5.2",
-    usageTier: 6,
+    usageTier: 5,
     author: "anthropic",
     description:
       "Anthropic's most capable model for demanding reasoning and long-horizon agentic work.",
@@ -182,7 +179,7 @@ const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Claude Fable 5.1",
     value: "claude-fable-5.1",
-    usageTier: 7,
+    usageTier: 5,
     author: "anthropic",
     description:
       "Successor to Claude Fable 5 for long-running agentic coding, knowledge work, and research.",
@@ -193,7 +190,7 @@ const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Claude Fable 5",
     value: "claude-fable-5",
-    usageTier: 7,
+    usageTier: 5,
     author: "anthropic",
     description: "Anthropic's most capable model for long-horizon agentic work.",
     paidOnly: true,
@@ -203,7 +200,7 @@ const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Claude Opus 5",
     value: "claude-opus-5",
-    usageTier: 5,
+    usageTier: 4,
     author: "anthropic",
     description: "For complex agentic coding and enterprise work.",
     efforts: ["low", "medium", "high", "max"],
@@ -212,7 +209,7 @@ const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Claude Sonnet 5.5",
     value: "claude-sonnet-5.5",
-    usageTier: 2,
+    usageTier: 3,
     author: "anthropic",
     description: "Fast, balanced model for coding, agents, and everyday knowledge work.",
     featured: true,
@@ -222,7 +219,7 @@ const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Claude Sonnet 5",
     value: "claude-sonnet-5",
-    usageTier: 4,
+    usageTier: 3,
     author: "anthropic",
     description: "Balanced Claude 5 model for coding, writing, and everyday agentic work.",
     efforts: ["low", "medium", "high", "max"],
@@ -238,39 +235,43 @@ const catalogModels: readonly ModelDefinition[] = [
     efforts: ["low", "medium", "high", "xhigh", "max"],
     contextWindow: 1_000_000,
   },
+  // GPT-6.2 Astra / Sol and GPT-6.1 Terra standard rates verified 2026-11-25:
+  // Astra $8 / $40, Sol $2 / $10, Terra $1 / $5 per 1M input / output tokens; 1.05M
+  // context. Astra and Sol reject `reasoning.effort: "none"`; none of the three lists a
+  // Pro reasoning mode. Astra is Tier 5, Sol Tier 3, Terra Tier 2.
+  // https://developers.openai.com/api/docs/pricing
+  // https://developers.openai.com/api/docs/models
   {
-    name: "GPT-6 Astra",
-    value: "gpt-6-astra",
-    supportsProMode: true,
+    name: "GPT-6.2 Astra",
+    value: "gpt-6.2-astra",
     supportsFastMode: true,
-    usageTier: 7,
+    usageTier: 5,
     author: "openai",
     description: "OpenAI flagship for complex reasoning, coding, and agentic work.",
     paidOnly: true,
     featured: true,
-    efforts: ["low", "medium", "high", "max"],
-    contextWindow: 1_000_000,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    contextWindow: 1_050_000,
   },
   {
-    name: "GPT-6 Sol",
-    value: "gpt-6-sol",
-    usageTier: 4,
+    name: "GPT-6.2 Sol",
+    value: "gpt-6.2-sol",
+    usageTier: 3,
     author: "openai",
-    description: "High-end GPT-6 model for demanding reasoning, coding, and agentic work.",
-    efforts: ["none", "low", "medium", "high", "xhigh", "max"],
-    supportsProMode: true,
+    description: "High-end GPT-6.2 model for demanding reasoning, coding, and agentic work.",
+    featured: true,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
     supportsFastMode: true,
     contextWindow: 1_050_000,
   },
   {
-    name: "GPT-6.1 Sol",
-    value: "gpt-6.1-sol",
-    usageTier: 4,
+    name: "GPT-6.1 Terra",
+    value: "gpt-6.1-terra",
+    usageTier: 2,
     author: "openai",
-    description: "High-end GPT-6.1 model for demanding reasoning, coding, and agentic work.",
+    description: "Balanced GPT-6.1 model for everyday coding, agents, and knowledge work.",
     featured: true,
-    efforts: ["low", "medium", "high", "xhigh", "max"],
-    supportsProMode: true,
+    efforts: ["none", "low", "medium", "high", "xhigh", "max"],
     supportsFastMode: true,
     contextWindow: 1_050_000,
   },
@@ -289,7 +290,7 @@ const catalogModels: readonly ModelDefinition[] = [
   {
     name: "Gemini 3.8 Flash",
     value: "gemini-3.8-flash",
-    usageTier: 1,
+    usageTier: 2,
     author: "google",
     description: "Best for coding and agentic tasks",
     featured: true,
@@ -370,6 +371,7 @@ export const defaultModel = models.find((model) => model.value === "claude-haiku
  */
 export const FREE_PLAN_MODEL_VALUES = [
   "gpt-6-luna",
+  "gpt-6.1-terra",
   "claude-haiku-5.5",
   "gemini-3.8-flash",
 ] as const;

@@ -12,11 +12,11 @@ export function useModelDescriptionCopy() {
     "OpenAI flagship for complex reasoning, coding, and agentic work.": t(
       "OpenAI flagship for complex reasoning, coding, and agentic work.",
     ),
-    "High-end GPT-6 model for demanding reasoning, coding, and agentic work.": t(
-      "High-end GPT-6 model for demanding reasoning, coding, and agentic work.",
+    "High-end GPT-6.2 model for demanding reasoning, coding, and agentic work.": t(
+      "High-end GPT-6.2 model for demanding reasoning, coding, and agentic work.",
     ),
-    "High-end GPT-6.1 model for demanding reasoning, coding, and agentic work.": t(
-      "High-end GPT-6.1 model for demanding reasoning, coding, and agentic work.",
+    "Balanced GPT-6.1 model for everyday coding, agents, and knowledge work.": t(
+      "Balanced GPT-6.1 model for everyday coding, agents, and knowledge work.",
     ),
     "Fast, cost-efficient GPT-6 model for high-volume tasks.": t(
       "Fast, cost-efficient GPT-6 model for high-volume tasks.",

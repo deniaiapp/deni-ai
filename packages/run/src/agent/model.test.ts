@@ -12,7 +12,10 @@ describe("run mode", () => {
   it("is a chat catalog model and a reasoning effort", () => {
     // The chat default model, at its preferred effort.
     expect(DEFAULT_RUN_MODE).toBe("claude-haiku-5.5@high");
-    expect(splitRunMode("gpt-6-sol@high")).toEqual({ model: "gpt-6-sol", reasoningEffort: "high" });
+    expect(splitRunMode("gpt-6.2-sol@high")).toEqual({
+      model: "gpt-6.2-sol",
+      reasoningEffort: "high",
+    });
     expect(runModeLabel("claude-opus-5.5@max")).toBe("Claude Opus 5.5 (max)");
   });
 
