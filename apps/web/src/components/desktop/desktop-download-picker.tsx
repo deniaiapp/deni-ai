@@ -62,13 +62,19 @@ function detectPreferredPlatform(): {
     os = "linux";
   }
 
-  return {
-    os,
-    arch: normalizeArchitecture(architectureSource),
-  };
+  // Every Mac's browser says "Intel" in its user agent, Apple silicon ones too. Unless the
+  // browser reports the processor itself, leave it open: the Apple silicon build is listed
+  // first and is what most Macs need.
+  const arch =
+    os === "macos" && !userAgentData?.architecture
+      ? null
+      : normalizeArchitecture(architectureSource);
+
+  return { os, arch };
 }
 
-function parseDownloadOptions(assets: DesktopRelease["assets"]): DownloadOption[] {
+/** The installers among a release's files, each with the system and processor it is for. */
+export function parseDownloadOptions(assets: DesktopRelease["assets"]): DownloadOption[] {
   return assets
     .flatMap((asset) => {
       const { name, browser_download_url: href } = asset;
@@ -77,12 +83,14 @@ function parseDownloadOptions(assets: DesktopRelease["assets"]): DownloadOption[
         return [];
       }
 
+      // Deni AI Desktop names its files `…_windows_x64-setup.exe`; Flixa App
+      // `Flixa-App-<version>-win-x64.exe`.
       let os: DownloadOption["os"] | null = null;
-      if (/_windows_/i.test(name)) {
+      if (/[_-]win(?:dows)?[_-]/i.test(name)) {
         os = "windows";
-      } else if (/_darwin_/i.test(name)) {
+      } else if (/[_-](?:darwin|mac)[_-]/i.test(name)) {
         os = "macos";
-      } else if (/_linux_/i.test(name)) {
+      } else if (/[_-]linux[_-]/i.test(name)) {
         os = "linux";
       }
 
@@ -90,7 +98,7 @@ function parseDownloadOptions(assets: DesktopRelease["assets"]): DownloadOption[
         return [];
       }
 
-      const archMatch = name.match(/_(aarch64|arm64|x64|x86_64|amd64)(?=[._-])/i);
+      const archMatch = name.match(/[_-](aarch64|arm64|x64|x86_64|amd64)(?=[._-])/i);
       const arch = normalizeArchitecture(archMatch?.[1] ?? "");
 
       if (!arch) {
@@ -98,7 +106,7 @@ function parseDownloadOptions(assets: DesktopRelease["assets"]): DownloadOption[
       }
 
       let format = "";
-      if (/setup\.exe$/i.test(name)) {
+      if (/\.exe$/i.test(name)) {
         format = ".exe";
       } else if (/\.msi$/i.test(name)) {
         format = ".msi";
@@ -281,7 +289,8 @@ export function DesktopDownloadPicker({ downloads }: { downloads: DesktopDownloa
         {t("Download")}
       </h2>
       <div className="mt-4 flex flex-col items-start gap-4">
-        {hasPrerelease ? (
+        {/* With no stable release the pre-release is what is offered: nothing to choose. */}
+        {hasPrerelease && latestOptions.length > 0 ? (
           <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
             <Checkbox
               checked={includePrerelease}
