@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, it } from "vitest";
+import { getAnthropicModelId } from "@deniai/ai/deni-api";
 import { configureRunForTest, createRunTestDb, seedTestUser, type RunTestDb } from "../src/testing";
 import type { UIMessage } from "ai";
 import type { HistoryRequest } from "../src/agent/history";
@@ -34,18 +35,20 @@ it("conversationHistory summarizes, searches and opens hidden history", async ()
   const replies: string[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (!String(input).includes("/chat/completions")) return realFetch(input, init);
+    if (!String(input).endsWith("/messages")) return realFetch(input, init);
     const body = String(init?.body ?? "");
     calls.push({ model: JSON.parse(body).model, body });
     const content = replies.shift();
     if (content === undefined) throw new Error("summary model called more often than expected");
     return Response.json({
-      id: "gen-1",
-      object: "chat.completion",
-      created: 0,
+      id: "msg-1",
+      type: "message",
+      role: "assistant",
       model: SUMMARY_MODEL_ID,
-      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 1_000, completion_tokens: 200, total_tokens: 1_200, cost: 0.0042 },
+      content: [{ type: "text", text: content }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 1_000, output_tokens: 200 },
     });
   }) as typeof fetch;
 
@@ -126,7 +129,10 @@ it("conversationHistory summarizes, searches and opens hidden history", async ()
     first.summary === "- Invoice INV-4471 was discussed." && calls.length === 1,
     `first summary: ${JSON.stringify(first)}`,
   );
-  assert(calls[0].model === SUMMARY_MODEL_ID, `summary model: ${calls[0].model}`);
+  assert(
+    calls[0].model === getAnthropicModelId(SUMMARY_MODEL_ID),
+    `summary model: ${calls[0].model}`,
+  );
   assert(
     calls[0].body.includes("INV-4471") && !calls[0].body.includes("ZEBRA"),
     "summary input must be the hidden part only",

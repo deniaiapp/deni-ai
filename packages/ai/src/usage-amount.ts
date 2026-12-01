@@ -47,7 +47,7 @@ export function breakdownFromLanguageModelUsage(
     const cacheWrite = nonNegative(details?.cacheWriteTokens);
     const noCache = details?.noCacheTokens;
     let input = nonNegative(noCache);
-    // OpenRouter reports noCache as `prompt - cacheRead`, leaving cache writes
+    // A provider may report noCache as `prompt - cacheRead`, leaving cache writes
     // inside it. Never count more uncached input than the reported total leaves.
     if (typeof usage.inputTokens === "number" && Number.isFinite(usage.inputTokens)) {
       const uncachedFromTotal = Math.max(0, usage.inputTokens - cacheRead - cacheWrite);

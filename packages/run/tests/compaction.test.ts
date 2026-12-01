@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, it } from "vitest";
+import { getAnthropicModelId } from "@deniai/ai/deni-api";
 import { configureRunForTest, createRunTestDb, seedTestUser, type RunTestDb } from "../src/testing";
 import type { UIMessage } from "ai";
 
@@ -32,7 +33,7 @@ it("compaction summarizes long threads once and shares parallel compactions", as
   let failing = false;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (!String(input).includes("/chat/completions")) return realFetch(input, init);
+    if (!String(input).endsWith("/messages")) return realFetch(input, init);
     const body = String(init?.body ?? "");
     calls.push({ model: JSON.parse(body).model, body });
     // Let parallel callers pile up before answering, as a real request would.
@@ -40,12 +41,14 @@ it("compaction summarizes long threads once and shares parallel compactions", as
     if (failing) return new Response("unavailable", { status: 503 });
     const content = `- ${body.includes("10 active") || body.includes("TEN_ACTIVE") ? "TEN_ACTIVE" : "other work"} (summary ${calls.length})`;
     return Response.json({
-      id: "gen-1",
-      object: "chat.completion",
-      created: 0,
+      id: "msg-1",
+      type: "message",
+      role: "assistant",
       model: SUMMARY_MODEL_ID,
-      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 1_000, completion_tokens: 200, total_tokens: 1_200, cost: 0.0042 },
+      content: [{ type: "text", text: content }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 1_000, output_tokens: 200 },
     });
   }) as typeof fetch;
 
@@ -102,7 +105,7 @@ it("compaction summarizes long threads once and shares parallel compactions", as
   await store.saveMessages(userId, threadId, [...turns(3, 45), ask("q1")]);
   const compacted = await compact(await load());
   assert(
-    calls.length > 1 && calls.every((call) => call.model === SUMMARY_MODEL_ID),
+    calls.length > 1 && calls.every((call) => call.model === getAnthropicModelId(SUMMARY_MODEL_ID)),
     `summary calls: ${calls.map((call) => call.model)}`,
   );
   assert(

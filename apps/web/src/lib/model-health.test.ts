@@ -7,7 +7,6 @@ import {
 } from "./model-health";
 
 vi.mock("@/env", () => ({ env: {} }));
-vi.mock("@deniai/ai/openrouter", () => ({ createDeniOpenRouter: vi.fn() }));
 
 beforeEach(() => {
   delete (globalThis as { modelHealthResults?: unknown }).modelHealthResults;
@@ -24,12 +23,12 @@ const result = (model: string, available = true) => ({
 test("keeps the latest result per probed model in probe order", () => {
   const first = new Date("2026-01-01T00:00:00Z");
   const second = new Date("2026-01-01T00:05:00Z");
-  recordModelHealth(result("gemini-3.5-flash-lite"), first);
+  recordModelHealth(result("claude-haiku-5.5"), first);
   recordModelHealth(result("gpt-6-luna"), first);
   recordModelHealth(result("gpt-6-luna", false), second);
   expect(getModelHealth()).toMatchObject([
     { ...result("gpt-6-luna", false), checkedAt: second },
-    { ...result("gemini-3.5-flash-lite"), checkedAt: first },
+    { ...result("claude-haiku-5.5"), checkedAt: first },
   ]);
 });
 
@@ -45,29 +44,20 @@ const GOOGLE_DAILY_QUOTA_ERROR =
   "* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash\n" +
   "Please retry in 22h4m22.550447606s.";
 
-test("probes Gemini 3.5 Flash-Lite every 30 minutes and the other models every 5 minutes", () => {
+test("probes every model every 5 minutes", () => {
   const checkedAt = new Date("2026-01-01T00:00:00Z");
-  for (const model of ["gpt-6-luna", "gemini-3.5-flash-lite", "claude-haiku-5.5"]) {
+  for (const model of ["gpt-6-luna", "claude-haiku-5.5"]) {
     recordModelHealth(result(model), checkedAt);
   }
   const at = (ms: number) => checkedAt.getTime() + ms;
   expect(dueHealthCheckModels(at(4 * MINUTE))).toEqual([]);
   expect(dueHealthCheckModels(at(5 * MINUTE))).toEqual(["gpt-6-luna", "claude-haiku-5.5"]);
-  expect(dueHealthCheckModels(at(30 * MINUTE))).toEqual([
-    "gpt-6-luna",
-    "gemini-3.5-flash-lite",
-    "claude-haiku-5.5",
-  ]);
   // A result stays shown until 15 minutes after its next probe was due.
-  expect(getModelHealth()[1]?.staleAt).toEqual(new Date(at(45 * MINUTE)));
+  expect(getModelHealth()[1]?.staleAt).toEqual(new Date(at(20 * MINUTE)));
 });
 
 test("probes every model that has no result yet", () => {
-  expect(dueHealthCheckModels()).toEqual([
-    "gpt-6-luna",
-    "gemini-3.5-flash-lite",
-    "claude-haiku-5.5",
-  ]);
+  expect(dueHealthCheckModels()).toEqual(["gpt-6-luna", "claude-haiku-5.5"]);
 });
 
 test("waits for the retry time a quota refusal names before probing again", () => {

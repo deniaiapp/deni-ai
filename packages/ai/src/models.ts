@@ -145,13 +145,10 @@ export function formatModelDeprecationDate(date: string, locale: string): string
 // just under that value: up to $0.50 = Tier 1 (1x), $1 = Tier 2 (2x), $2 = Tier 3 (4x),
 // $4 = Tier 4 (8x), $8 = Tier 5 (16x). Chat and Flixa use the same tier for a model.
 // Slightly under cost: Claude Opus 5 ($5 at 8x), Claude Fable 5 / 5.1 ($10 at 16x).
-// Gemini 3.8 Flash is $0.75 through 2026-12-31 and $1.50 after: move it to Tier 3 then.
 // Rates checked 2026-11-25 against:
 // https://developers.openai.com/api/docs/pricing
 // https://platform.claude.com/docs/en/about-claude/pricing
-// https://ai.google.dev/gemini-api/docs/pricing
 // https://console.groq.com/docs/models
-// https://openrouter.ai/api/v1/models (routed model variants)
 // Pro/Fast mode and long-context multipliers are applied separately.
 const catalogModels: readonly ModelDefinition[] = [
   {
@@ -287,25 +284,6 @@ const catalogModels: readonly ModelDefinition[] = [
     supportsFastMode: true,
     contextWindow: 1_050_000,
   },
-  {
-    name: "Gemini 3.8 Flash",
-    value: "gemini-3.8-flash",
-    usageTier: 2,
-    author: "google",
-    description: "Best for coding and agentic tasks",
-    featured: true,
-    efforts: ["low", "medium", "high"],
-    contextWindow: 1_000_000,
-  },
-  {
-    name: "Gemini 3.5 Flash Lite",
-    value: "gemini-3.5-flash-lite",
-    usageTier: 1,
-    author: "google",
-    description: "Best for high volume tasks",
-    efforts: ["minimal", "low", "medium", "high"],
-    contextWindow: 1_000_000,
-  },
   // {
   //   name: "Grok 4.5",
   //   value: "grok-4.5",
@@ -350,9 +328,8 @@ const catalogModels: readonly ModelDefinition[] = [
 ];
 
 /**
- * Routes every model through the Deni AI API. Pro and Fast modes depend on
- * OpenRouter (`*-pro` slugs, `service_tier`), so they are not offered on the
- * Deni route.
+ * Routes every model through the Deni AI API, which does not offer Pro and Fast
+ * modes (`*-pro` models, `service_tier`).
  */
 function withDeniRouting(model: ModelDefinition): ModelDefinition {
   const { supportsProMode: _pro, supportsFastMode: _fast, ...rest } = model;
@@ -369,12 +346,7 @@ export const defaultModel = models.find((model) => model.value === "claude-haiku
  * models; Plus unlocks everything except `proOnly` models, and Pro / Team unlock
  * everything.
  */
-export const FREE_PLAN_MODEL_VALUES = [
-  "gpt-6-luna",
-  "gpt-6.1-terra",
-  "claude-haiku-5.5",
-  "gemini-3.8-flash",
-] as const;
+export const FREE_PLAN_MODEL_VALUES = ["gpt-6-luna", "gpt-6.1-terra", "claude-haiku-5.5"] as const;
 
 const freePlanModelSet = new Set<string>(FREE_PLAN_MODEL_VALUES);
 

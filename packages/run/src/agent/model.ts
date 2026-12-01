@@ -110,7 +110,7 @@ export function runModeForAccount(mode: RunMode, access: RunModelAccess): RunMod
   const { model, reasoningEffort } = splitRunMode(mode);
   const saved = getModelDefinition(model);
   if (saved && usable(saved, access)) return parseRunMode(mode);
-  const preferred = [DENI_MODEL_ID, "gpt-6-luna", "gemini-3.8-flash"]
+  const preferred = [DENI_MODEL_ID, "gpt-6-luna"]
     .map((id) => getModelDefinition(id))
     .filter((item): item is ModelDefinition => Boolean(item));
   const fallback = [...preferred, ...models].find((item) => usable(item, access));

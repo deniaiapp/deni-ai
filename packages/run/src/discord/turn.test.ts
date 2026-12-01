@@ -8,7 +8,7 @@ import {
   type RunTestDb,
 } from "../testing";
 
-// The model, tools and computer are mocked: no OpenRouter, E2B or Steel. The store, the job
+// The model, tools and computer are mocked: no Deni AI API, E2B or Steel. The store, the job
 // queue, notifications and usage run for real on PGlite.
 const calls = vi.hoisted(() => ({ prompts: [] as unknown[], tools: [] as string[] }));
 

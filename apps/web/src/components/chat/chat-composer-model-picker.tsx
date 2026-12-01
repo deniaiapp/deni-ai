@@ -147,7 +147,7 @@ function useModelDeprecationCopy(deprecation: ModelOption["deprecation"]) {
   };
 }
 
-/** Models share the availability of the route (OpenRouter provider or Deni AI API) they run on. */
+/** Models share the availability of the route (the Deni AI API) they run on. */
 function getModelProvider(model: ModelOption): string {
   return model.provider ?? model.author;
 }

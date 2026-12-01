@@ -1,4 +1,4 @@
-import { createDeniApi, DENI_API_UTILITY_MODEL_ID } from "@deniai/ai/deni-api";
+import { createDeniUtilityModel } from "@deniai/ai/deni-api";
 import { generateText, Output, type UIMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -39,9 +39,7 @@ const defaultProfile: PersonalizationProfile = {
 // Memory extraction runs on the utility model (Claude Haiku 5.5) through the Deni AI API.
 const deniApiKey = env.DENI_API_KEY?.trim();
 const memoryModel = deniApiKey
-  ? createDeniApi({ apiKey: deniApiKey, baseURL: env.DENI_API_BASE_URL }).chat(
-      DENI_API_UTILITY_MODEL_ID,
-    )
+  ? createDeniUtilityModel({ apiKey: deniApiKey, baseURL: env.DENI_API_BASE_URL })
   : null;
 
 export async function getUserMemoryState(userId: string) {

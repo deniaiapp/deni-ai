@@ -117,7 +117,6 @@ vi.mock("@/server/http/chat/_lib/model", async () => {
   class ChatRouteError extends Error {}
   return {
     ChatRouteError,
-    addOpenRouterCacheControl: vi.fn(),
     resolveChatModelContext: async () => ({
       model: {
         specificationVersion: "v4",
@@ -131,7 +130,6 @@ vi.mock("@/server/http/chat/_lib/model", async () => {
       },
       providerOptions: {},
       usageCategory: "basic",
-      usesOpenRouter: false,
     }),
   };
 });

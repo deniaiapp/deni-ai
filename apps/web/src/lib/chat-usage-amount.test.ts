@@ -47,7 +47,7 @@ test("Pro and Fast mode multipliers are preserved", () => {
   );
 });
 
-test("an OpenRouter cache write is charged once and sized by the reported prompt", () => {
+test("a cache write left inside noCache is charged once and sized by the reported prompt", () => {
   const usage = {
     inputTokens: 100_000,
     outputTokens: 0,
