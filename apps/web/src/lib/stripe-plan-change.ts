@@ -14,8 +14,8 @@ import { isMaxPlanQuantity, type UpgradeBilling } from "@deniai/billing";
  * A downgrade waits for the end of the paid period in a Stripe subscription schedule:
  * the current phase keeps the subscription as it is until the period ends, the next
  * phase carries the new price, and the schedule then releases the subscription.
- * Stripe is the only place the pending change is stored, so v7, the webhook and the
- * agent API keep seeing the plan that is still paid for until the phase changes.
+ * Stripe is the only place the pending change is stored, so v7, the webhook and
+ * Flixa keep seeing the plan that is still paid for until the phase changes.
  */
 
 /**

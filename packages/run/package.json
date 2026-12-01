@@ -23,7 +23,6 @@
     "@deniai/ai": "workspace:*",
     "@deniai/billing": "workspace:*",
     "@deniai/db": "workspace:*",
-    "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.0.172",
     "discord.js": "^14.28.1",
     "e2b": "^2.63.0",

@@ -9,7 +9,7 @@ overrides:
   "@tanstack/query-core": 5.107.1
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
 
-# Union of the build-script allowlists of apps/web, apps/support and services/agent-api.
+# Union of the build-script allowlists of the workspace packages.
 allowBuilds:
   "@parcel/watcher": true
   "@swc/core": true

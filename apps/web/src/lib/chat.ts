@@ -10,7 +10,7 @@ import {
   syncChatMessageRows,
   syncLastChatMessageRow,
 } from "@/lib/chat-message-rows";
-import { createDeniApi, DENI_API_UTILITY_MODEL_ID } from "@deniai/ai/deni-api";
+import { createDeniUtilityModel } from "@deniai/ai/deni-api";
 
 type ChatUpdateFields = Partial<typeof chats.$inferInsert>;
 
@@ -36,9 +36,7 @@ export async function generateTitle(messages: UIMessage[]): Promise<string> {
   }
 
   const { text } = await generateText({
-    model: createDeniApi({ apiKey, baseURL: env.DENI_API_BASE_URL }).chat(
-      DENI_API_UTILITY_MODEL_ID,
-    ),
+    model: createDeniUtilityModel({ apiKey, baseURL: env.DENI_API_BASE_URL }),
     system:
       "You are a title generator. Generate a short, concise title (max 50 characters) for the conversation based on the user's first message. Output only the title, nothing else. No quotes, no explanation.",
     prompt: textParts.slice(0, 500),

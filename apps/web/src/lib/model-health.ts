@@ -1,6 +1,6 @@
 import { generateText, type LanguageModel } from "ai";
 import { env } from "@/env";
-import { createDeniApi } from "@deniai/ai/deni-api";
+import { createDeniAnthropic, createDeniApi, getAnthropicModelId } from "@deniai/ai/deni-api";
 import { models } from "@deniai/ai/models";
 
 const PROBE_TIMEOUT_MS = 30_000;
@@ -16,17 +16,11 @@ type HealthCheckModel = { value: string; intervalMs?: number };
 
 /**
  * Catalog models probed by the scheduler, all on the Deni AI API (one per author, since
- * each author has its own upstream there). Every probe is a real generation request, so it spends the
- * provider's quota. Google AI Studio counts its free-tier quota per model, and
- * Gemini 3.8 Flash gets only 20 requests a day there, shared with users' chats:
- * probing it every 5 minutes used the day's quota soon after each reset. So
- * Gemini 3.5 Flash-Lite stands in for the Google route; models not probed
- * themselves, 3.8 Flash among them, show their generation's result (`gemini-3`),
- * and a Flash-Lite probe every 30 minutes keeps its own quota for users.
+ * each author has its own upstream there). Every probe is a real generation request, so it
+ * spends the provider's quota. A model can set a longer `intervalMs` to spend less of it.
  */
 export const HEALTH_CHECK_MODELS = [
   { value: "gpt-6-luna" },
-  { value: "gemini-3.5-flash-lite", intervalMs: 30 * 60 * 1000 },
   { value: "claude-haiku-5.5" },
 ] as const satisfies readonly HealthCheckModel[];
 
@@ -69,16 +63,17 @@ export function quotaRetryDelayMs(message: string): number | null {
 function getProbeProvider(value: string) {
   const definition = models.find((candidate) => candidate.value === value);
   if (!definition) throw new Error(`Unknown model: ${value}`);
-  return {
-    provider: definition.provider ?? definition.author,
-    modelId: `${definition.author}/${definition.value}`,
-  };
+  return { provider: definition.provider ?? definition.author, definition };
 }
 
-function createProbeModel(_provider: string, modelId: string): LanguageModel {
+/** The model as chat calls it: Anthropic models on Messages, the others on Chat Completions. */
+function createProbeModel(definition: (typeof models)[number]): LanguageModel {
   const apiKey = env.DENI_API_KEY?.trim();
   if (!apiKey) throw new Error("Deni AI API is not configured");
-  return createDeniApi({ apiKey, baseURL: env.DENI_API_BASE_URL }).chat(modelId);
+  const settings = { apiKey, baseURL: env.DENI_API_BASE_URL };
+  return definition.author === "anthropic"
+    ? createDeniAnthropic(settings).messages(getAnthropicModelId(definition.value))
+    : createDeniApi(settings).chat(`${definition.author}/${definition.value}`);
 }
 
 function describeError(error: unknown): string {
@@ -93,7 +88,7 @@ export async function probeModel(value: string): Promise<ModelHealthResult> {
     const probe = getProbeProvider(value);
     provider = probe.provider;
     await generateText({
-      model: createProbeModel(probe.provider, probe.modelId),
+      model: createProbeModel(probe.definition),
       prompt: "ping",
       maxOutputTokens: 1,
       maxRetries: 0,

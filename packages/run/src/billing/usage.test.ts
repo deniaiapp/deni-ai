@@ -89,7 +89,7 @@ describe("run usage through the shared engine", () => {
     await expect(assertCanUseTokens(USER)).rejects.toBeInstanceOf(UsageLimitError);
   });
 
-  it("charges an id with an OpenRouter author prefix as its catalog model", async () => {
+  it("charges an author-prefixed id (the Deni AI API's) as its catalog model", async () => {
     // Haiku 5.5 is Tier 1: 200K units = $0.10.
     await recordModelSteps(
       USER,

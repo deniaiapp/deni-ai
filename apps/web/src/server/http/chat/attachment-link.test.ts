@@ -49,7 +49,6 @@ vi.mock("@/lib/platform-capabilities.server", () => ({
 vi.mock("./_lib/model", () => ({
   resolveChatModelContext: mocks.resolveModel,
   ChatRouteError: class ChatRouteError extends Error {},
-  addOpenRouterCacheControl: vi.fn(),
 }));
 
 import { POST } from "./route";
@@ -71,7 +70,6 @@ beforeEach(() => {
     model: {},
     providerOptions: {},
     usageCategory: "basic",
-    usesOpenRouter: false,
   });
   mocks.getChat.mockResolvedValue({ title: "Chat", projectId: null, messages: [] });
   mocks.updateChat.mockResolvedValue({ stopRequestedAt: null });

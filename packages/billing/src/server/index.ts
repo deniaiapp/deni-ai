@@ -1,6 +1,6 @@
 /**
- * `@deniai/billing/server`: the usage engine shared by Deni AI chat (apps/web) and
- * Flixa (services/agent-api). Server-only: it imports `drizzle-orm` and the
+ * `@deniai/billing/server`: the usage engine of Deni AI chat (apps/web) and Deni
+ * Run. Server-only: it imports `drizzle-orm` and the
  * `@deniai/db` schema; hosts pass their database and services into
  * {@link createUsageEngine}. See ../../docs/usage-engine.md.
  */
@@ -42,6 +42,5 @@ export {
   type UsageReservationResult,
   type UsageSnapshot,
   type UsageSummary,
-  type UsageSummaryDetails,
   type UsageUnit,
 } from "./usage-engine";

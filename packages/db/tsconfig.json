@@ -6,5 +6,5 @@
     "types": ["node"],
     "isolatedModules": true
   },
-  "include": ["src/**/*.ts", "drizzle.config.ts", "drizzle.flixa.config.ts"]
+  "include": ["src/**/*.ts", "drizzle.config.ts"]
 }

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { generateObject } from "ai";
-import { createDeniOpenRouter } from "@deniai/ai/openrouter";
+import { createDeniAnthropic, createDeniApi, getAnthropicModelId } from "@deniai/ai/deni-api";
 import { z } from "zod";
 
 const DEFAULT_MODEL = "openai/gpt-6-luna";
@@ -42,13 +42,13 @@ Options:
   --commit             Create the git commit after generating the message
   --all                Stage all changes before generating the message
   --no-verify          Pass --no-verify to git commit
-  --model <id>         OpenRouter model to use (default: ${DEFAULT_MODEL})
+  --model <id>         Deni AI API model to use (default: ${DEFAULT_MODEL})
   --prompt <text>      Extra context for the generated commit message
   --description <text> Use this commit body instead of generating one
   --generate-description
                        Generate a short commit body in addition to the subject
   --repo <path>        Repository path (default: current working directory)
-  --max-diff-chars <n> Truncate the staged diff sent to OpenRouter
+  --max-diff-chars <n> Truncate the staged diff sent to the model
   --help               Show this help
 
 Examples:
@@ -253,7 +253,7 @@ function sanitizeCommitMessage(raw: string) {
     .replace(/^["'`]+|["'`]+$/gu, "");
 
   if (!firstLine) {
-    throw new Error("OpenRouter returned an empty commit message");
+    throw new Error("The model returned an empty commit message");
   }
 
   return firstLine.slice(0, 72);
@@ -297,16 +297,19 @@ function fallbackCommit(input: {
 
 async function generateCommit(input: {
   apiKey: string;
+  baseURL?: string;
   model: string;
   prompt: string;
   includeDescription: boolean;
 }) {
-  const openrouter = createDeniOpenRouter({
-    apiKey: input.apiKey,
-  });
+  const settings = { apiKey: input.apiKey, baseURL: input.baseURL };
+  // Anthropic models are served on Messages, the others on Chat Completions.
+  const model = input.model.startsWith("anthropic/")
+    ? createDeniAnthropic(settings).messages(getAnthropicModelId(input.model))
+    : createDeniApi(settings).chat(input.model);
 
   const { object } = await generateObject({
-    model: openrouter(input.model),
+    model,
     schema: createCommitSchema(input.includeDescription),
     system: `You write concise conventional commit messages. Return JSON with a "subject" field${input.includeDescription ? ' and an optional "body" field' : ""}. The subject must be under 72 characters, use imperative mood, and use a suitable type like feat, fix, refactor, chore, docs, test, perf, build, ci, or style. ${input.includeDescription ? "If body is requested, keep it brief, plain text, and at most 3 short lines." : "Do not include a body unless it is requested."}`,
     prompt: input.prompt,
@@ -320,10 +323,10 @@ async function generateCommit(input: {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const apiKey = process.env.OPENROUTER_API_KEY;
+  const apiKey = process.env.DENI_API_KEY?.trim();
 
   if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY is not set");
+    throw new Error("DENI_API_KEY is not set");
   }
 
   const repoRoot = runGit(options.repoPath, ["rev-parse", "--show-toplevel"]);
@@ -370,13 +373,14 @@ async function main() {
   try {
     generatedCommit = await generateCommit({
       apiKey,
+      baseURL: process.env.DENI_API_BASE_URL?.trim() || undefined,
       model: options.model,
       prompt,
       includeDescription: options.generateDescription || Boolean(options.description),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`OpenRouter generation failed, using fallback. ${message}`);
+    console.error(`Generation failed, using fallback. ${message}`);
     generatedCommit = fallbackCommit({
       stagedFiles,
       includeDescription: options.generateDescription || Boolean(options.description),

@@ -347,20 +347,9 @@ export function modelContextMessages(messages: UIMessage[]): UIMessage[] {
   ];
 }
 
-/** Drops reasoning; OpenRouter also reads its signatures from tool call metadata. */
+/** Drops reasoning, and with it the signed thinking of the turn. */
 function withoutReasoning(message: UIMessage): UIMessage {
-  const parts = message.parts.flatMap((part) => {
-    if (part.type === "reasoning") return [];
-    const metadata = (part as { callProviderMetadata?: { openrouter?: Record<string, unknown> } })
-      .callProviderMetadata;
-    if (!isToolPart(part) || !metadata?.openrouter || !("reasoning_details" in metadata.openrouter))
-      return [part];
-    const { reasoning_details: _, ...openrouter } = metadata.openrouter;
-    return [
-      { ...part, callProviderMetadata: { ...metadata, openrouter } } as UIMessage["parts"][number],
-    ];
-  });
-  return { ...message, parts };
+  return { ...message, parts: message.parts.filter((part) => part.type !== "reasoning") };
 }
 
 /**

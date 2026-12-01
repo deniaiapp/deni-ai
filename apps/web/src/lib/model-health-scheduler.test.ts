@@ -9,8 +9,8 @@ vi.mock("@sentry/tanstackstart-react", () => ({
 vi.mock("@/lib/model-health", () => ({ checkModelHealth: vi.fn() }));
 
 const result = (error: string | null) => ({
-  model: "gemini-3.8-flash",
-  provider: "google",
+  model: "claude-haiku-5.5",
+  provider: "deni",
   available: error === null,
   latencyMs: 10,
   error,
@@ -28,7 +28,7 @@ test("logs a probe failure once until its error changes or the model recovers", 
   reportModelHealthChanges([result("Bad request")]);
   reportModelHealthChanges([result("Bad request")]);
   expect(warn).toHaveBeenCalledTimes(1);
-  expect(warn.mock.lastCall?.[0]).toContain("gemini-3.8-flash (google) failed: Bad request");
+  expect(warn.mock.lastCall?.[0]).toContain("claude-haiku-5.5 (deni) failed: Bad request");
   expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
 
   // A different error in the same outage is logged but not reported again.

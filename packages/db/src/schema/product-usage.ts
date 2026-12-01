@@ -15,10 +15,9 @@ import { user } from "./auth-schema";
  * `period_start` is the key of the owner's usage period (`usagePeriodAt` in
  * `@deniai/billing`): one month before the period's end, which is the first of the UTC
  * month without a paid plan and follows the billing cycle with one.
- * Chat and Flixa rows are written when the shared usage engine
- * (`@deniai/billing/server`) settles a reservation; the agent API's legacy path
- * (`FLIXA_USAGE_ENGINE=legacy`/`shadow`) still writes `flixa` rows with raw SQL,
- * so keep the shape stable.
+ * Chat and Run rows are written when the shared usage engine
+ * (`@deniai/billing/server`) settles a reservation; the Flixa backend (flixa
+ * repository) writes `flixa` rows with raw SQL, so keep the shape stable.
  */
 export const productUsage = pgTable(
   "product_usage",

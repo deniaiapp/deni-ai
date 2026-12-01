@@ -21,8 +21,8 @@
  * permits Gmail / Googlemail. Alias checks remain email-registration-only;
  * OAuth mailbox identities are supplied by the verified provider.
  *
- * The educational-domain part is shared with Flixa (services/agent-api) through
- * `@deniai/billing`, because it also grants Go at no charge.
+ * The educational-domain part lives in `@deniai/billing`, because it also grants
+ * Go at no charge (the Flixa backend applies the same rule).
  */
 
 import {

@@ -4,8 +4,6 @@
 # Other workspace members: only their manifests are needed for the frozen install
 apps/*/*
 !apps/*/package.json
-services/agent-api/*
-!services/agent-api/package.json
 legacy
 
 **/node_modules

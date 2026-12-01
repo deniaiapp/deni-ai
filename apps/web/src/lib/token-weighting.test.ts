@@ -48,7 +48,7 @@ test("component weighting rounds up once", () => {
   ).toBe(8);
 });
 
-test("cache writes left inside OpenRouter's noCache count once", () => {
+test("cache writes a provider leaves inside noCache count once", () => {
   const { breakdown, weighted } = computeWeightedUsageFromLanguageModelUsage({
     inputTokens: 100,
     outputTokens: 0,

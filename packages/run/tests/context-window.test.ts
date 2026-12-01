@@ -228,7 +228,7 @@ it("context window behaves as in Deni Run", async () => {
 
   // Saved signed thinking is dropped: Anthropic rejects it once the prefix before it changes.
   const signed = {
-    openrouter: { reasoning_details: [{ type: "reasoning.text", text: "plan", signature: "sig" }] },
+    anthropic: { signature: "sig" },
   };
   const thinkingTurn = (id: string, steps: number): UIMessage =>
     ({
@@ -243,7 +243,6 @@ it("context window behaves as in Deni Run", async () => {
           state: "output-available",
           input: {},
           output: { ok: true },
-          callProviderMetadata: signed,
         },
       ]).flat(),
     }) as unknown as UIMessage;

@@ -549,10 +549,6 @@ export function useLocalizeError() {
         ...mapKeys(t("JSON content type required"), "JSON content type required"),
         ...mapKeys(t("No conversations found to import"), "No conversations found to import"),
         ...mapKeys(
-          t("OpenRouter is not configured in the current environment."),
-          "OpenRouter is not configured in the current environment.",
-        ),
-        ...mapKeys(
           t("This model is not configured in the current environment."),
           "This model is not configured in the current environment.",
         ),

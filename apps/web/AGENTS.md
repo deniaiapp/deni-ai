@@ -60,8 +60,8 @@ Read these when relevant rather than loading the whole project:
   `@deniai/billing`; the usage engine `@deniai/billing/server` (reserve, settle,
   recover, summary, team usage policy, Max Mode credit spending, product ledger),
   which `src/lib/usage.ts` binds to this app's database, billing switch, Stripe
-  auto top-up and recovery job. Flixa (services/agent-api) uses the same engine,
-  so change usage rules in `packages/billing`, not in `src/lib/usage.ts`.
+  auto top-up and recovery job. Deni Run uses the same engine, so change usage
+  rules in `packages/billing`, not in `src/lib/usage.ts`.
 - Task-specific workflows: `.agents/skills/`; load only the applicable skill and
   references.
 

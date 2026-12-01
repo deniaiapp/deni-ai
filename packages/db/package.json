@@ -2,11 +2,10 @@
   "name": "@deniai/db",
   "version": "0.0.1",
   "private": true,
-  "description": "Drizzle schema and migrations for the Deni AI database (public and flixa schemas)",
+  "description": "Drizzle schema and migrations of the Deni AI database (public schema)",
   "type": "module",
   "exports": {
     ".": "./src/schema/index.ts",
-    "./flixa": "./src/flixa/schema.ts",
     "./paths": "./src/paths.ts",
     "./type-registry": "./src/type-registry.ts"
   },
@@ -19,9 +18,7 @@
     "db:migrate": "node --env-file=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs migrate",
     "db:migrate:canary": "node --env-file=../../apps/web/.env.canary ./node_modules/drizzle-kit/bin.cjs migrate",
     "db:migrate:dev": "node --env-file=../../apps/web/.env.local ./node_modules/drizzle-kit/bin.cjs migrate",
-    "db:push": "node --env-file-if-exists=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs push",
-    "db:generate:flixa": "drizzle-kit generate --config drizzle.flixa.config.ts",
-    "db:migrate:flixa": "node --env-file-if-exists=../../services/agent-api/.env ./node_modules/drizzle-kit/bin.cjs migrate --config drizzle.flixa.config.ts"
+    "db:push": "node --env-file-if-exists=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs push"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

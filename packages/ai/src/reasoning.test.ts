@@ -2,13 +2,7 @@ import { convertToModelMessages, type ModelMessage, type UIMessage } from "ai";
 import { expect, test } from "vitest";
 import { stripEarlierTurnReasoning } from "./reasoning";
 
-const signed = (signature: string) => ({
-  openrouter: {
-    reasoning_details: [
-      { type: "reasoning.text", text: "thinking", signature, format: "anthropic-claude-v1" },
-    ],
-  },
-});
+const signed = (signature: string) => ({ anthropic: { signature } });
 
 const user = (text: string): ModelMessage => ({ role: "user", content: text });
 
@@ -24,7 +18,6 @@ test("drops signed reasoning from turns before the last user message", () => {
           toolCallId: "c1",
           toolName: "search",
           input: { query: "x" },
-          providerOptions: { openrouter: { ...signed("old").openrouter, other: true } },
         },
       ],
     },
@@ -59,7 +52,6 @@ test("drops signed reasoning from turns before the last user message", () => {
           toolCallId: "c1",
           toolName: "search",
           input: { query: "x" },
-          providerOptions: { openrouter: { other: true } },
         },
       ],
     },
@@ -79,7 +71,6 @@ test("keeps the reasoning of the turn being continued", () => {
         toolCallId: "q1",
         toolName: "questionnaire",
         input: {},
-        providerOptions: signed("current"),
       },
     ],
   };

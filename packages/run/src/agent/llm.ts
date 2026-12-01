@@ -1,8 +1,9 @@
-import { createDeniApi } from "@deniai/ai/deni-api";
+import { createDeniUtilityModel } from "@deniai/ai/deni-api";
 import { getModelDefinition } from "@deniai/ai/models";
 import {
   createCatalogLanguageModel,
   isCatalogProviderUnavailableError,
+  type CatalogAnthropicOptions,
   type CatalogProviderKeys,
 } from "@deniai/ai/provider";
 import {
@@ -53,13 +54,12 @@ export async function effectiveRunMode(userId: string, runMode?: RunMode): Promi
 }
 
 /** Run's own request options for Anthropic models, tuned for long tool loops. */
-const ANTHROPIC_EXTRA_BODY = {
+const ANTHROPIC_OPTIONS: CatalogAnthropicOptions = {
   // A signed thinking block whose earlier conversation changed (trimming, slimmed tool output)
-  // is dropped by Anthropic instead of failing the whole request. The Deni AI API passes the
-  // field and the beta header below on to Anthropic.
-  thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+  // is dropped by Anthropic instead of failing the whole request. The AI SDK adds the beta
+  // header it needs, and the Deni AI API passes both on to Anthropic as they are.
+  thinking: { type: "adaptive", blockBinding: { prefixMismatchBehavior: "drop_block" } },
 };
-const ANTHROPIC_HEADERS = { "anthropic-beta": "thinking-binding-controls-2026-08-01" };
 
 /**
  * The language model of a Run turn. `modelId` is the catalog id usage is charged for. Models
@@ -75,14 +75,12 @@ export async function getDeniModel(userId: string, runMode?: RunMode) {
     return { model: override(modelId), modelId, runMode: mode, providerOptions: undefined };
   }
   if (!definition) throw new LlmUnconfiguredError();
-  const anthropic = definition.author === "anthropic";
   try {
     const resolved = createCatalogLanguageModel({
       model: definition,
       reasoningEffort,
       keys: providerKeys(),
-      extraBody: anthropic ? ANTHROPIC_EXTRA_BODY : undefined,
-      headers: anthropic ? ANTHROPIC_HEADERS : undefined,
+      anthropicOptions: ANTHROPIC_OPTIONS,
     });
     return {
       model: resolved.model,
@@ -103,13 +101,11 @@ export async function getSummaryModel(_userId: string) {
   const { deniApiKey, deniApiBaseUrl } = providerKeys();
   if (!deniApiKey) throw new LlmUnconfiguredError();
   return {
-    // Haiku 5.5 thinks by default, and thinking counts against maxOutputTokens: a short limit cut
-    // answers off mid-sentence. Housekeeping needs little of it.
-    model: createDeniApi({
-      apiKey: deniApiKey,
-      baseURL: deniApiBaseUrl,
-      extraBody: { reasoning_effort: "low" },
-    }).chat(SUMMARY_MODEL_ID),
+    // Housekeeping needs little thinking, which counts against maxOutputTokens.
+    model: createDeniUtilityModel(
+      { apiKey: deniApiKey, baseURL: deniApiBaseUrl },
+      { effort: "low" },
+    ),
     modelId: SUMMARY_MODEL_ID,
   };
 }

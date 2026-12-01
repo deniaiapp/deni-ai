@@ -15,8 +15,8 @@
  *
  * Caller multiplies by the model-specific `tokenUsageMultiplier`.
  *
- * The weights, their env overrides and the weighted sum are shared with Flixa
- * (services/agent-api) through `@deniai/billing`; reading a model's usage into the
+ * The weights, their env overrides and the weighted sum come from
+ * `@deniai/billing`; reading a model's usage into the
  * breakdown is shared with Deni Run through `@deniai/ai/usage-amount`.
  */
 

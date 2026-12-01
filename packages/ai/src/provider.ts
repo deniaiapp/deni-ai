@@ -1,11 +1,18 @@
+import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import type { LanguageModel, streamText } from "ai";
-import { createDeniApi } from "./deni-api";
+import {
+  createDeniAnthropic,
+  createDeniApi,
+  getAnthropicModelId,
+  toAnthropicEffort,
+} from "./deni-api";
 import type { ModelDefinition, ReasoningEffort } from "./models";
 
 /**
  * How a catalog model is called, shared by Deni AI chat and Deni Run: every model goes
- * through the Deni AI API, under its author-prefixed id, with its reasoning effort and the
- * request options of its author. The key is passed in by the caller; plan access and usage
+ * through the Deni AI API in its author's own API format (OpenAI models on Chat Completions,
+ * Anthropic models on Messages), with its reasoning effort and the request options of its
+ * author. The key is passed in by the caller; plan access and usage
  * checks stay with the caller too.
  */
 
@@ -14,6 +21,9 @@ const openaiEffortOptions = ["none", "minimal", "low", "medium", "high", "xhigh"
 export type CatalogProviderOptions = NonNullable<
   Parameters<typeof streamText>[0]["providerOptions"]
 >;
+
+/** Anthropic request options (`providerOptions.anthropic`). */
+export type CatalogAnthropicOptions = AnthropicLanguageModelOptions;
 
 export type CatalogProviderKeys = {
   deniApiKey?: string | null;
@@ -53,49 +63,45 @@ export function createCatalogLanguageModel({
   model: selectedModel,
   reasoningEffort,
   keys,
-  extraBody,
+  anthropicOptions,
   headers,
 }: {
   model: ModelDefinition;
   /** Already resolved against the model's `efforts` (and any caller cap). */
   reasoningEffort?: ReasoningEffort;
   keys: CatalogProviderKeys;
-  /** More request body fields for the model's provider (merged over the defaults here). */
-  extraBody?: Record<string, unknown>;
+  /** More Anthropic request options (merged over the defaults here). */
+  anthropicOptions?: CatalogAnthropicOptions;
   headers?: Record<string, string>;
 }): CatalogLanguageModel {
   const apiKey = keys.deniApiKey?.trim();
   if (!apiKey) throw new CatalogProviderUnavailableError();
+  const settings = { apiKey, baseURL: keys.deniApiBaseUrl, headers };
 
-  const isOpenAIModel = selectedModel.author === "openai";
+  if (selectedModel.author === "anthropic") {
+    const effort = toAnthropicEffort(reasoningEffort);
+    const options: CatalogAnthropicOptions = {
+      // Automatic prompt caching: the breakpoint follows the growing conversation.
+      cacheControl: { type: "ephemeral" },
+      ...(effort ? { effort, thinking: { type: "adaptive" } } : {}),
+      ...anthropicOptions,
+    };
+    return {
+      model: createDeniAnthropic(settings).messages(getAnthropicModelId(selectedModel.value)),
+      providerOptions: { anthropic: options } as CatalogProviderOptions,
+    };
+  }
+
   const openaiReasoningEffort =
-    isOpenAIModel &&
-    reasoningEffort &&
-    (openaiEffortOptions as readonly string[]).includes(reasoningEffort)
+    reasoningEffort && (openaiEffortOptions as readonly string[]).includes(reasoningEffort)
       ? reasoningEffort
       : undefined;
-
-  const body: Record<string, unknown> = {
-    // Other authors take the effort as the OpenAI-compatible field, which the AI SDK only
-    // sends for OpenAI's own reasoning models.
-    ...(!isOpenAIModel && reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
-    // Anthropic automatic prompt caching: the breakpoint follows the growing conversation.
-    ...(selectedModel.author === "anthropic" ? { cache_control: { type: "ephemeral" } } : {}),
-    ...extraBody,
+  // Chat Completions has no reasoning summary option (the AI SDK warns on every request if
+  // it is set).
+  return {
+    model: createDeniApi(settings).chat(getDeniApiModelId(selectedModel)),
+    providerOptions: (openaiReasoningEffort
+      ? { openai: { reasoningEffort: openaiReasoningEffort } }
+      : {}) as CatalogProviderOptions,
   };
-
-  const model = createDeniApi({
-    apiKey,
-    baseURL: keys.deniApiBaseUrl,
-    extraBody: body,
-    headers,
-  }).chat(getDeniApiModelId(selectedModel));
-
-  // The Deni AI API is called through Chat Completions, which has no reasoning
-  // summary option (the AI SDK warns on every request if it is set).
-  const providerOptions = (
-    openaiReasoningEffort ? { openai: { reasoningEffort: openaiReasoningEffort } } : {}
-  ) as CatalogProviderOptions;
-
-  return { model, providerOptions };
 }

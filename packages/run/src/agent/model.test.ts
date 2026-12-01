@@ -32,8 +32,8 @@ describe("run mode", () => {
   });
 
   it("keeps the effort only when the model supports it", () => {
-    // Gemini 3.8 Flash has no xhigh: the model's preferred effort is used instead.
-    expect(joinRunMode("gemini-3.8-flash", "xhigh")).toBe("gemini-3.8-flash@high");
+    // Claude Opus 5.5 has no xhigh: the model's preferred effort is used instead.
+    expect(joinRunMode("claude-opus-5.5", "xhigh")).toBe("claude-opus-5.5@high");
     expect(parseRunMode("claude-sonnet-5.5@nonsense")).toBe("claude-sonnet-5.5@high");
   });
 
