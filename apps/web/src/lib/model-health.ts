@@ -22,6 +22,7 @@ type HealthCheckModel = { value: string; intervalMs?: number };
 export const HEALTH_CHECK_MODELS = [
   { value: "gpt-6-luna" },
   { value: "claude-haiku-5.5" },
+  { value: "deepseek-v4.1-flash" },
 ] as const satisfies readonly HealthCheckModel[];
 
 export const HEALTH_CHECK_MODEL_VALUES = HEALTH_CHECK_MODELS.map((model) => model.value);

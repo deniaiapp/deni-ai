@@ -46,18 +46,22 @@ const GOOGLE_DAILY_QUOTA_ERROR =
 
 test("probes every model every 5 minutes", () => {
   const checkedAt = new Date("2026-01-01T00:00:00Z");
-  for (const model of ["gpt-6-luna", "claude-haiku-5.5"]) {
+  for (const model of ["gpt-6-luna", "claude-haiku-5.5", "deepseek-v4.1-flash"]) {
     recordModelHealth(result(model), checkedAt);
   }
   const at = (ms: number) => checkedAt.getTime() + ms;
   expect(dueHealthCheckModels(at(4 * MINUTE))).toEqual([]);
-  expect(dueHealthCheckModels(at(5 * MINUTE))).toEqual(["gpt-6-luna", "claude-haiku-5.5"]);
+  expect(dueHealthCheckModels(at(5 * MINUTE))).toEqual([
+    "gpt-6-luna",
+    "claude-haiku-5.5",
+    "deepseek-v4.1-flash",
+  ]);
   // A result stays shown until 15 minutes after its next probe was due.
   expect(getModelHealth()[1]?.staleAt).toEqual(new Date(at(20 * MINUTE)));
 });
 
 test("probes every model that has no result yet", () => {
-  expect(dueHealthCheckModels()).toEqual(["gpt-6-luna", "claude-haiku-5.5"]);
+  expect(dueHealthCheckModels()).toEqual(["gpt-6-luna", "claude-haiku-5.5", "deepseek-v4.1-flash"]);
 });
 
 test("waits for the retry time a quota refusal names before probing again", () => {

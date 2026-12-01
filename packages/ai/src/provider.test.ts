@@ -59,7 +59,7 @@ describe("getAnthropicModelId", () => {
   test("names a catalog model the way Anthropic does", () => {
     expect(getAnthropicModelId("anthropic/claude-haiku-5.5")).toBe("claude-haiku-5-5");
     expect(getAnthropicModelId("claude-fable-5.2")).toBe("claude-fable-5-2");
-    expect(getAnthropicModelId("claude-opus-5")).toBe("claude-opus-5");
+    expect(getAnthropicModelId("claude-opus-5.5")).toBe("claude-opus-5-5");
   });
 });
 
@@ -121,6 +121,19 @@ describe("createCatalogLanguageModel", () => {
     expect(sent[0]!.body.reasoning_effort).toBe("medium");
     expect(sent[0]!.body).not.toHaveProperty("cache_control");
     expect(sent[0]!.body).not.toHaveProperty("thinking");
+  });
+
+  test("sends DeepSeek on Chat Completions under its author's id, with its effort", async () => {
+    const sent = mockDeniApi();
+    const { model, providerOptions } = createCatalogLanguageModel({
+      model: catalogModel("deepseek-v4.1-flash"),
+      reasoningEffort: "max",
+      keys,
+    });
+    await generateText({ model, providerOptions, prompt: "hi" });
+    expect(sent[0]!.body.model).toBe("deepseek/deepseek-v4.1-flash");
+    expect(sent[0]!.body.reasoning_effort).toBe("max");
+    expect(sent[0]!.body).not.toHaveProperty("cache_control");
   });
 
   test("fails with a recognizable error without the Deni AI API key", () => {
