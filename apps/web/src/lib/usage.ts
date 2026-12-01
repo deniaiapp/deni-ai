@@ -10,8 +10,7 @@ import { requestUsageAndMeterCheck } from "./usage-and-meter-schedule";
 
 /**
  * The usage engine (reserve, settle, recover, summary, team policy, Max Mode, product
- * ledger) lives in `@deniai/billing/server` and is shared with Flixa
- * (services/agent-api). This module binds it to this app's database, billing switch,
+ * ledger) lives in `@deniai/billing/server` and is shared with Deni Run. This module binds it to this app's database, billing switch,
  * Max Mode credits and recovery job. Max Mode credits are no longer sold: the engine
  * gets no `autoTopUp` hook, so nothing charges a card off-session; credits bought
  * before the end of sales are spent until they expire.

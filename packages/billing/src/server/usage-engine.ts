@@ -191,15 +191,6 @@ export type UsageSummary = {
   signupLimited: boolean;
 };
 
-/** A summary plus the billing row behind it, for callers that report more than the web app. */
-export type UsageSummaryDetails = {
-  summary: UsageSummary;
-  /** The billing row whose plan applies (the team's canonical row on team plans). */
-  billingId: string | null;
-  /** The organization of a team plan; null on personal plans and Free. */
-  organizationId: string | null;
-};
-
 /**
  * Everything the usage engine needs from its host app. Methods are declared as
  * methods so hosts can pass their own (narrower-typed) implementations.
@@ -430,7 +421,7 @@ async function reservationTotals(
 }
 
 /**
- * The usage engine shared by Deni AI chat (apps/web) and Flixa (services/agent-api):
+ * The usage engine of Deni AI chat (apps/web) and Deni Run:
  * reservation, settlement, recovery and the usage summary over `usage_quota`,
  * `usage_reservation`, `product_usage` and the Max Mode credit lots. See
  * packages/billing/docs/usage-engine.md.
@@ -1315,19 +1306,6 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     return (await summarize(options)).summary;
   }
 
-  /** {@link getUsageSummary} plus the billing row behind it (the agent API reports both). */
-  async function getUsageSummaryDetails(options: {
-    userId: string;
-    now?: Date;
-  }): Promise<UsageSummaryDetails> {
-    const { summary, tierInfo } = await summarize(options);
-    return {
-      summary,
-      billingId: tierInfo.billingId,
-      organizationId: tierInfo.creditOwner?.organizationId ?? null,
-    };
-  }
-
   /**
    * The shared pool as Deni Run sees it, in USD: Deni AI chat, Flixa and Deni Run all
    * spend it. Run checks it before starting work and stops once `remainingUsd` is 0.
@@ -1427,7 +1405,6 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     recordObservedUsage,
     recoverUsageReservations,
     getUsageSummary,
-    getUsageSummaryDetails,
     getRunBudget,
     recordRunCost,
     getUsagePeriod,

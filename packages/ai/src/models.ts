@@ -73,8 +73,7 @@ export type ModelDeprecation = {
 };
 
 /**
- * Usage tiers and the quota multiplier of each, shared with Flixa
- * (services/agent-api) through `@deniai/billing`.
+ * Usage tiers and the quota multiplier of each, from `@deniai/billing`.
  */
 export { getUsageTierMultiplier, USAGE_TIER_MULTIPLIERS, type UsageTier };
 

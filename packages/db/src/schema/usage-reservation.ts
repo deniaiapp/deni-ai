@@ -11,8 +11,8 @@ export const usageReservation = pgTable(
     category: text("category", { enum: ["basic", "premium"] }).notNull(),
     /**
      * The product whose `product_usage` row the settled amount is recorded in:
-     * Deni AI chat, Flixa (services/agent-api through the shared usage engine) or the
-     * model calls of Deni Run.
+     * Deni AI chat, Flixa (no longer written: the Flixa backend keeps its own
+     * receipts) or the model calls of Deni Run.
      */
     product: text("product", { enum: ["chat", "flixa", "run"] })
       .notNull()

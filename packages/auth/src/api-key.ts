@@ -4,8 +4,7 @@
  * first 13 characters for display.
  *
  * WebCrypto only, so this module runs in the web app (server and browser) and
- * in Node. Node services that hash on a hot path synchronously use
- * `@deniai/auth/api-key/node`, which produces the same digest.
+ * in Node.
  */
 
 export const API_KEY_PREFIX = "deni_";

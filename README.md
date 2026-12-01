@@ -4,9 +4,11 @@ Trial monorepo for the Deni AI platform.
 
 - `apps/web` — Deni AI web app
 - `apps/support` — help center
-- `services/agent-api` — Flixa agent API
-- `packages/*` — shared workspace packages (db, billing, flixa-contract, ui,
-  emails, i18n, ai, auth, disposable-email-domains)
+- `services/run-worker` — Deni Run worker
+- `packages/*` — shared workspace packages (db, billing, client-contract, ui,
+  emails, i18n, ai, auth, run, disposable-email-domains)
+
+Flixa (and its backend) lives in its own repository.
 
 ```bash
 pnpm install

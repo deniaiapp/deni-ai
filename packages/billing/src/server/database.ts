@@ -1,7 +1,7 @@
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 /**
- * Any Drizzle Postgres database: postgres.js (web), node-postgres (agent API) or
+ * Any Drizzle Postgres database: postgres.js (web), node-postgres or
  * PGlite (tests). The engine only uses the query builder, `execute` and
  * `transaction`, and passes `@deniai/db` tables explicitly, so the schema
  * generic does not matter.

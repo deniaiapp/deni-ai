@@ -1,8 +1,7 @@
 # @deniai/billing
 
-Billing rules shared by Deni AI chat (`apps/web`) and Flixa
-(`services/agent-api`): the pure rules both apps (and Deni Run) compute with, and
-the one usage engine that writes `usage_quota`.
+Billing rules of Deni AI chat (`apps/web`) and Deni Run: the pure rules they compute
+with, and the usage engine that writes `usage_quota`.
 
 | Export                    | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,27 +13,26 @@ the one usage engine that writes `usage_quota`.
 
 `createUsageEngine(deps)` returns `consumeUsage` (reserve; `dryRun` rolls it
 back), `settleUsage`, `recordObservedUsage` (heartbeat / recovery lease),
-`recoverUsageReservations`, `getUsageSummary`, `getUsageSummaryDetails`,
+`recoverUsageReservations`, `getUsageSummary`,
 `getSubscriptionTier`, `hasEducationGo`, `isFreeAdViewer` and `canCompareModels`.
 It covers the shared monthly pool, guests, team usage policy, Max Mode credits,
 reservation recovery and the per-product ledger (`product_usage`, product `chat`
-or `flixa` from the reservation).
+or `run` from the reservation).
 
 The package never imports an app. `deps` carries what differs per host:
 
-| Dep                                                                                              | apps/web                                                       | services/agent-api                     |
-| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- | -------------------------------------- |
-| `db`                                                                                             | postgres.js Drizzle (`@/db/drizzle`)                           | node-postgres Drizzle on the `pg` pool |
-| `billingDisabled`                                                                                | `platformCapabilities` billing switch                          | `false`                                |
-| `scheduleRecovery(at)`                                                                           | `requestUsageAndMeterCheck` (usage and meter job)              | in-process timer running recovery      |
-| `autoTopUp(owner, now)`                                                                          | Stripe off-session top-up                                      | none (no Stripe client)                |
-| `getPlanTier`, `isMaxModeEligible`, `maxModeUsableStatuses`, `isSignupFlagged`, `maxModeCredits` | its own modules (they re-export this package; tests mock them) | defaults from this package             |
-| `clock`, `logger`                                                                                | defaults                                                       | defaults                               |
+| Dep                                                                                              | apps/web                                                       |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `db`                                                                                             | postgres.js Drizzle (`@/db/drizzle`)                           |
+| `billingDisabled`                                                                                | `platformCapabilities` billing switch                          |
+| `scheduleRecovery(at)`                                                                           | `requestUsageAndMeterCheck` (usage and meter job)              |
+| `autoTopUp(owner, now)`                                                                          | Stripe off-session top-up                                      |
+| `getPlanTier`, `isMaxModeEligible`, `maxModeUsableStatuses`, `isSignupFlagged`, `maxModeCredits` | its own modules (they re-export this package; tests mock them) |
+| `clock`, `logger`                                                                                | defaults                                                       |
 
-`apps/web/src/lib/usage.ts` is the web app's composition root;
-`services/agent-api/utils/deni/usageEngine.ts` the agent API's. The flows, the
-differences from the agent API's legacy path and the `FLIXA_USAGE_ENGINE`
-rollout are in [docs/usage-engine.md](docs/usage-engine.md).
+`apps/web/src/lib/usage.ts` is the web app's composition root. The flows and the
+differences from the Flixa backend's own usage path (flixa repository) are in
+[docs/usage-engine.md](docs/usage-engine.md).
 
 `drizzle-orm` is a peer dependency: hosts must resolve the same copy as
 `@deniai/db` (pnpm does for the workspace today).

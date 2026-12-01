@@ -18,8 +18,8 @@ export default defineConfig({
   schema: "./src/schema/index.ts",
   out: "./migrations",
   dialect: "postgresql",
-  // The `flixa` schema in the same database is migrated separately with
-  // drizzle.flixa.config.ts; keep `db:push` from proposing to drop its tables.
+  // The `flixa` schema in the same database belongs to the Flixa backend (flixa
+  // repository) and is migrated there; keep `db:push` from proposing to drop its tables.
   schemaFilter: ["public"],
   dbCredentials: {
     url: migrationUrl(process.env.DATABASE_URL),

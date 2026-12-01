@@ -2,11 +2,10 @@
   "name": "@deniai/auth",
   "version": "0.0.1",
   "private": true,
-  "description": "Deni AI Better Auth server factory and client, auth route paths, and API key generation and hashing shared by the web app and the agent API",
+  "description": "Deni AI Better Auth server factory and client, auth route paths, and API key generation and hashing",
   "type": "module",
   "exports": {
     "./api-key": "./src/api-key.ts",
-    "./api-key/node": "./src/api-key-node.ts",
     "./client": "./src/client.ts",
     "./dedupe": "./src/dedupe.ts",
     "./oauth": "./src/oauth.ts",

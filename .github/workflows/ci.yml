@@ -1,4 +1,4 @@
-# Workspace checks for every package (apps/web, apps/support, services/agent-api
+# Workspace checks for every package (apps/web, apps/support, services/run-worker
 # and packages/*), plus the apps/web end-to-end tests against Postgres. Each job installs the whole workspace once from the root
 # lockfile and runs the root `pnpm -r` scripts, which skip packages that do not
 # define the script.
@@ -31,8 +31,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
-      # oxfmt runs in the packages that define `format:check` (apps/support and
-      # services/agent-api are not oxfmt-formatted).
+      # oxfmt runs in the packages that define `format:check` (apps/support is
+      # not oxfmt-formatted).
       - run: pnpm format:check
 
   test:
@@ -46,7 +46,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # vitest in apps/web and packages/*, `node --test` (PGlite) in the agent API.
+      # vitest in apps/web and packages/*.
       - run: pnpm test
 
   build:
@@ -128,14 +128,11 @@ jobs:
       - name: Generate public schema migrations (drizzle.config.ts)
         working-directory: packages/db
         run: pnpm exec drizzle-kit generate
-      - name: Generate flixa schema migrations (drizzle.flixa.config.ts)
-        working-directory: packages/db
-        run: pnpm exec drizzle-kit generate --config drizzle.flixa.config.ts
       - name: Fail on pending migrations
         run: |
           changes="$(git status --porcelain -- packages/db)"
           if [ -n "$changes" ]; then
-            echo "::error::Schema changes without a migration. Run pnpm --filter @deniai/db db:generate (and db:generate:flixa) and commit the result."
+            echo "::error::Schema changes without a migration. Run pnpm --filter @deniai/db db:generate and commit the result."
             echo "$changes"
             git diff -- packages/db
             exit 1
