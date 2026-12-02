@@ -62,8 +62,10 @@ async function getFlixaAppDownloads(): Promise<{ ok: boolean; downloads: Desktop
     const releases = ((await response.json()) as GitHubRelease[]).filter(
       (release) => !release.draft && release.tag_name.startsWith(TAG_PREFIX),
     );
+    // Newest first. A pre-release is offered only while it is newer than the stable release.
+    const newest = releases[0];
     const latest = releases.find((release) => !release.prerelease);
-    const prerelease = releases.find((release) => release.prerelease);
+    const prerelease = newest?.prerelease ? newest : undefined;
     return {
       ok: true,
       downloads: {
@@ -99,7 +101,7 @@ export const Route = createFileRoute("/{-$locale}/flixa-app")({
   head: ({ match }) => {
     const { intl } = match.context;
     const t = getExtracted(intl);
-    const title = t("Flixa App — desktop app for coding agents (beta)");
+    const title = t("Flixa App — desktop app for coding agents");
     const description = t(
       "Download Flixa App for Windows, macOS and Linux: one desktop app for Flixa, Claude Code, Codex and your own API keys. Open source, no telemetry.",
     );
@@ -191,11 +193,15 @@ function FlixaAppPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <h1 className="text-3xl font-semibold text-balance">
-        Flixa App{" "}
-        <span className="align-middle text-sm font-medium text-muted-foreground">
-          {t("Beta")}
-          {version ? ` · ${version}` : ""}
-        </span>
+        Flixa App
+        {version ? (
+          <>
+            {" "}
+            <span className="align-middle text-sm font-medium text-muted-foreground">
+              {version}
+            </span>
+          </>
+        ) : null}
       </h1>
       <p className="mt-4 max-w-[60ch] text-base text-muted-foreground">
         {t(
@@ -211,7 +217,7 @@ function FlixaAppPage() {
         </h2>
         <p className="mt-3 max-w-[65ch] text-sm text-muted-foreground">
           {t(
-            "The beta is not signed with a paid developer certificate, so Windows and macOS ask before they open it the first time. These are the normal steps for an app you chose to trust.",
+            "The app is not signed with a paid developer certificate, so Windows and macOS ask before they open it the first time. These are the normal steps for an app you chose to trust.",
           )}
         </p>
         <div className="mt-6 space-y-8">

@@ -165,7 +165,7 @@ function FlixaPage() {
             href={localizedPath("/flixa-app", locale)}
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            {t("Download Flixa App (beta)")}
+            {t("Download Flixa App")}
           </Link>
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
