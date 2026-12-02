@@ -21,6 +21,9 @@ export function useModelDescriptionCopy() {
     "Fast, cost-efficient GPT-6 model for high-volume tasks.": t(
       "Fast, cost-efficient GPT-6 model for high-volume tasks.",
     ),
+    "Fast, low-cost DeepSeek model for everyday chat, coding, and reasoning.": t(
+      "Fast, low-cost DeepSeek model for everyday chat, coding, and reasoning.",
+    ),
     "For complex coding tasks": t("For complex coding tasks"),
     "A version of GPT-5.1-Codex optimized for long-running tasks.": t(
       "A version of GPT-5.1-Codex optimized for long-running tasks.",
@@ -35,20 +38,8 @@ export function useModelDescriptionCopy() {
     "Anthropic's most capable model for demanding reasoning and long-horizon agentic work.": t(
       "Anthropic's most capable model for demanding reasoning and long-horizon agentic work.",
     ),
-    "Successor to Claude Fable 5 for long-running agentic coding, knowledge work, and research.": t(
-      "Successor to Claude Fable 5 for long-running agentic coding, knowledge work, and research.",
-    ),
-    "Anthropic's most capable model for long-horizon agentic work.": t(
-      "Anthropic's most capable model for long-horizon agentic work.",
-    ),
-    "For complex agentic coding and enterprise work.": t(
-      "For complex agentic coding and enterprise work.",
-    ),
     "Fast, balanced model for coding, agents, and everyday knowledge work.": t(
       "Fast, balanced model for coding, agents, and everyday knowledge work.",
-    ),
-    "Balanced Claude 5 model for coding, writing, and everyday agentic work.": t(
-      "Balanced Claude 5 model for coding, writing, and everyday agentic work.",
     ),
     "Fast, lightweight Claude 5 model for everyday chat and quick reasoning.": t(
       "Fast, lightweight Claude 5 model for everyday chat and quick reasoning.",

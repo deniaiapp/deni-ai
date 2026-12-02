@@ -1,6 +1,6 @@
 import { getUsageTierMultiplier, USAGE_TIER_MULTIPLIERS, type UsageTier } from "@deniai/billing";
 
-export type Author = "openai" | "anthropic" | "google" | "xai";
+export type Author = "openai" | "anthropic" | "google" | "xai" | "deepseek";
 
 export const reasoningEffortValues = [
   "none",
@@ -143,11 +143,12 @@ export function formatModelDeprecationDate(date: string, locale: string): string
 // multiplier of twice its standard input price per 1M tokens, and takes the tier at or
 // just under that value: up to $0.50 = Tier 1 (1x), $1 = Tier 2 (2x), $2 = Tier 3 (4x),
 // $4 = Tier 4 (8x), $8 = Tier 5 (16x). Chat and Flixa use the same tier for a model.
-// Slightly under cost: Claude Opus 5 ($5 at 8x), Claude Fable 5 / 5.1 ($10 at 16x).
+// Only the current model of each line is offered.
 // Rates checked 2026-11-25 against:
 // https://developers.openai.com/api/docs/pricing
 // https://platform.claude.com/docs/en/about-claude/pricing
 // https://console.groq.com/docs/models
+// https://api-docs.deepseek.com/quick_start/pricing (checked 2026-12-01)
 // Pro/Fast mode and long-context multipliers are applied separately.
 const catalogModels: readonly ModelDefinition[] = [
   {
@@ -173,36 +174,6 @@ const catalogModels: readonly ModelDefinition[] = [
     contextWindow: 1_000_000,
   },
   {
-    name: "Claude Fable 5.1",
-    value: "claude-fable-5.1",
-    usageTier: 5,
-    author: "anthropic",
-    description:
-      "Successor to Claude Fable 5 for long-running agentic coding, knowledge work, and research.",
-    paidOnly: true,
-    efforts: ["low", "medium", "high", "max"],
-    contextWindow: 1_000_000,
-  },
-  {
-    name: "Claude Fable 5",
-    value: "claude-fable-5",
-    usageTier: 5,
-    author: "anthropic",
-    description: "Anthropic's most capable model for long-horizon agentic work.",
-    paidOnly: true,
-    efforts: ["low", "medium", "high", "max"],
-    contextWindow: 1_000_000,
-  },
-  {
-    name: "Claude Opus 5",
-    value: "claude-opus-5",
-    usageTier: 4,
-    author: "anthropic",
-    description: "For complex agentic coding and enterprise work.",
-    efforts: ["low", "medium", "high", "max"],
-    contextWindow: 1_000_000,
-  },
-  {
     name: "Claude Sonnet 5.5",
     value: "claude-sonnet-5.5",
     usageTier: 3,
@@ -210,15 +181,6 @@ const catalogModels: readonly ModelDefinition[] = [
     description: "Fast, balanced model for coding, agents, and everyday knowledge work.",
     featured: true,
     efforts: ["low", "medium", "high", "xhigh", "max"],
-    contextWindow: 1_000_000,
-  },
-  {
-    name: "Claude Sonnet 5",
-    value: "claude-sonnet-5",
-    usageTier: 3,
-    author: "anthropic",
-    description: "Balanced Claude 5 model for coding, writing, and everyday agentic work.",
-    efforts: ["low", "medium", "high", "max"],
     contextWindow: 1_000_000,
   },
   {
@@ -283,6 +245,21 @@ const catalogModels: readonly ModelDefinition[] = [
     supportsFastMode: true,
     contextWindow: 1_050_000,
   },
+  // DeepSeek V4.1 Flash standard (peak) rates verified 2026-12-01: $0.30 / $1.20 per 1M
+  // input / output tokens (half of that off-peak), 1M context: Tier 1. Thinking is on by
+  // default and its effort is low, high or max (the API maps the other values onto these).
+  // The Deni AI API serves it through AgentRouter.
+  // https://api-docs.deepseek.com/quick_start/pricing
+  // https://api-docs.deepseek.com/guides/thinking_mode
+  {
+    name: "DeepSeek V4.1 Flash",
+    value: "deepseek-v4.1-flash",
+    usageTier: 1,
+    author: "deepseek",
+    description: "Fast, low-cost DeepSeek model for everyday chat, coding, and reasoning.",
+    efforts: ["low", "high", "max"],
+    contextWindow: 1_000_000,
+  },
   // {
   //   name: "Grok 4.5",
   //   value: "grok-4.5",
@@ -345,7 +322,12 @@ export const defaultModel = models.find((model) => model.value === "claude-haiku
  * models; Plus unlocks everything except `proOnly` models, and Pro / Team unlock
  * everything.
  */
-export const FREE_PLAN_MODEL_VALUES = ["gpt-6-luna", "gpt-6.1-terra", "claude-haiku-5.5"] as const;
+export const FREE_PLAN_MODEL_VALUES = [
+  "gpt-6-luna",
+  "gpt-6.1-terra",
+  "claude-haiku-5.5",
+  "deepseek-v4.1-flash",
+] as const;
 
 const freePlanModelSet = new Set<string>(FREE_PLAN_MODEL_VALUES);
 

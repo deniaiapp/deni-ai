@@ -22,6 +22,45 @@ export function localizeChangelogEntry(entry: ChangelogEntry, locale: string): C
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    version: "8.0.3",
+    codename: appCodename,
+    date: "2026-12-02",
+    summary:
+      "DeepSeek V4.1 Flash on every plan, a model list with only the current model of each line, and Flixa App out of beta.",
+    highlights: [
+      {
+        title: "DeepSeek V4.1 Flash",
+        body: "Added DeepSeek V4.1 Flash, a Tier 1 model: each token counts 1×. It is included in the Free plan, has a context of 1M tokens and the reasoning efforts low, high and max, and is available in chat, Flixa and Deni Run.",
+      },
+      {
+        title: "Only the current model of each line",
+        body: "Claude Fable 5.1, Claude Fable 5, Claude Opus 5, Claude Sonnet 5, Gemini 3.8 Flash and Gemini 3.5 Flash Lite were retired. A chat or a Deni Run that was set to one of them now uses the default model. Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5 and Claude Haiku 5.5 stay, as do the GPT models.",
+      },
+      {
+        title: "Flixa App 0.11.0",
+        body: "Flixa App, the desktop app for coding agents, is no longer a beta. Version 0.11.0 connects your MCP servers, lets Flixa's agent search the web and ask you questions, and can sandbox the agent's shell commands on Windows. Download it for Windows, macOS and Linux at deniai.app/flixa-app.",
+      },
+    ],
+    ja: {
+      summary:
+        "DeepSeek V4.1 Flash をすべてのプランに追加しました。モデルは各系列の最新のものだけになり、Flixa App はベータ版ではなくなりました。",
+      highlights: [
+        {
+          title: "DeepSeek V4.1 Flash",
+          body: "DeepSeek V4.1 Flash を追加しました。ティア 1 のモデルで、1 トークンのカウントは 1 倍です。Free プランでもご利用いただけます。コンテキストは 100 万トークンで、推論の強さは low、high、max から選べます。チャット、Flixa、Deni Run で使えます。",
+        },
+        {
+          title: "各系列の最新モデルだけに",
+          body: "Claude Fable 5.1、Claude Fable 5、Claude Opus 5、Claude Sonnet 5、Gemini 3.8 Flash、Gemini 3.5 Flash Lite は提供を終了しました。チャットや Deni Run でこれらを選んでいた場合は、既定のモデルに切り替わります。Claude Fable 5.2、Claude Opus 5.5、Claude Sonnet 5.5、Claude Haiku 5.5 と GPT の各モデルは、引き続きご利用いただけます。",
+        },
+        {
+          title: "Flixa App 0.11.0",
+          body: "コーディングエージェント用のデスクトップアプリ Flixa App は、ベータ版ではなくなりました。バージョン 0.11.0 では、MCP サーバーに接続できるようになり、Flixa のエージェントがウェブを検索したり、ユーザーに質問したりできるようになりました。Windows では、エージェントのシェルコマンドをサンドボックスの中で実行できます。Windows、macOS、Linux 版を deniai.app/flixa-app からダウンロードできます。",
+        },
+      ],
+    },
+  },
+  {
     version: "8.0.2",
     codename: appCodename,
     date: "2026-11-28",

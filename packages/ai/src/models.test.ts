@@ -97,6 +97,35 @@ describe("model access", () => {
     ]);
   });
 
+  test("DeepSeek V4.1 Flash is a Tier 1 model of the Free plan", () => {
+    const model = models.find((candidate) => candidate.value === "deepseek-v4.1-flash");
+    assert.equal(model?.author, "deepseek");
+    assert.equal(model?.provider, "deni");
+    // $0.30 per 1M input tokens: 1x, like GPT-6 Luna and Claude Haiku 5.5.
+    assert.equal(getModelTokenMultiplier("deepseek-v4.1-flash"), 1);
+    assert.deepEqual(model?.efforts, ["low", "high", "max"]);
+    assert.equal(isModelAllowedForAccount("deepseek-v4.1-flash", "free"), true);
+    // The long-context surcharge is OpenAI's.
+    assert.equal(getEffectiveTokenMultiplier("deepseek-v4.1-flash", 500_000), 1);
+  });
+
+  test("offers only the current model of each line", () => {
+    assert.deepEqual(
+      models.map((model) => model.value),
+      [
+        "claude-opus-5.5",
+        "claude-fable-5.2",
+        "claude-sonnet-5.5",
+        "claude-haiku-5.5",
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna",
+        "deepseek-v4.1-flash",
+      ],
+    );
+  });
+
   test("pro mode requires Plus or higher", () => {
     assert.equal(isProModeAllowedForAccount("free"), false);
     assert.equal(isProModeAllowedForAccount(null), false);
@@ -140,7 +169,7 @@ describe("usage promotions", () => {
         getModelTokenMultiplier(model),
       );
     }
-    for (const model of ["claude-fable-5.1", "claude-sonnet-5.5", "gpt-6-luna"]) {
+    for (const model of ["claude-haiku-5.5", "claude-sonnet-5.5", "gpt-6-luna"]) {
       assert.equal(getUsagePromotion(model, during), null);
     }
   });
