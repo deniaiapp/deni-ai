@@ -1,0 +1,117 @@
+---
+title: Flixa を外部のコーディングツールで使う
+description: Claude Code、Codex、opencode、Zed などのツールを Deni AI のプランで使うための設定方法です。
+---
+
+Flixa は Claude Code、Codex、opencode、Zed などのツールからご利用いただけます。
+各ツールの接続先を Flixa に変えるだけで、そのツールを Deni AI のプランの使用量でご利用いただけます。
+
+<Callout title="プランによって使えるツールが変わります">
+  Free と Go プランでご利用いただけるのは、Claude Code、Codex、Zed、opencode と Flixa（VS Code 拡張機能・CLI）だけです。
+  それ以外のツールは Plus 以上のプランでご利用いただけます。設定の手順は[その他のツール](/ja/flixa/external-tools/other)にあります。
+</Callout>
+
+## ツールを選ぶ
+
+ツールごとに手順のページがあります。
+
+| ツール | 設定方法 | 手順 |
+| --- | --- | --- |
+| Claude Code | サインインを使い、コマンド 1 つかボタン 1 つで設定 | [Claude Code](/ja/flixa/external-tools/claude-code) |
+| Codex | サインインを使い、コマンド 1 つかボタン 1 つで設定 | [Codex](/ja/flixa/external-tools/codex) |
+| opencode | サインインを使い、コマンド 1 つかボタン 1 つで設定 | [opencode](/ja/flixa/external-tools/opencode) |
+| Zed | Zed の設定ファイルと API キー | [Zed](/ja/flixa/external-tools/zed) |
+| そのほかのツール | Flixa の接続先と API キー。Plus 以上のプランが必要です。 | [その他のツール](/ja/flixa/external-tools/other) |
+
+## サインインで設定する
+
+Claude Code、Codex、opencode は、API キーを作成せずに設定できます。Flixa CLI か Flixa App を用意してから、各ツールの手順に進んでください。
+
+### Flixa CLI
+
+```bash
+npm install -g @deniai/flixa
+```
+
+```bash
+flixa login
+```
+
+`flixa login` を実行すると、ブラウザでサインインします。CLI は [設定 › API キー](https://deniai.app/settings/api-keys) の **接続済みアプリ** に表示され、5 つまでの API キーの枠は使いません。
+あとは `flixa claude-code`、`flixa codex`、`flixa opencode` のコマンド 1 つで、それぞれのツールを設定できます。
+
+### Flixa App
+
+[Flixa App](/ja/flixa/app) 0.12.0 以降を使うと、ターミナルを使わずに同じ設定ができます。
+**Settings › Providers › Deni AI Flixa** を開き、**Use Flixa in other tools** で Claude Code、Codex、OpenCode の横にある **Set up** をクリックします。
+**Remove** で元に戻せます。詳しくは [Claude Code、Codex、OpenCode で Flixa を使う](/ja/flixa/app#claude-codecodexopencode-で-flixa-を使う)をご覧ください。
+
+## 手動で設定する
+
+Zed やそのほかのツールを使う場合、またはツールの設定を自分で書きたい場合は、API キーと Flixa の接続先が必要です。
+
+### API キー
+
+[設定 › API キー](https://deniai.app/settings/api-keys) でキーを作成します。キーは `deni_` で始まる文字列で、作成時に一度しか表示されないので、その場でコピーしてください。
+キーは 5 個まで作成できます。ゲストアカウントでは API キーを作成できないので、サインインしてから作成してください。
+
+### 接続先
+
+| 用途 | URL |
+| --- | --- |
+| ベース URL | `https://flixa-api.deniai.app/v1/agent` |
+| OpenAI Chat Completions | `https://flixa-api.deniai.app/v1/agent/chat/completions` |
+| OpenAI Responses | `https://flixa-api.deniai.app/v1/agent/responses` |
+| Anthropic Messages | `https://flixa-api.deniai.app/v1/agent/v1/messages` |
+| モデル一覧 | `https://flixa-api.deniai.app/v1/agent/models` |
+
+認証には `Authorization: Bearer deni_...` または `x-api-key: deni_...` ヘッダーを使います。
+
+Responses はすべてのモデルに対応しています。Claude モデル（`anthropic/…`）に対応しているのは Responses と Anthropic Messages で、Chat Completions では使えません。
+
+### モデル
+
+モデル ID は `openai/gpt-6-luna` や `anthropic/claude-sonnet-5.5` のように `提供元/モデル名` の形式です。
+最新の一覧はモデル一覧 API でご確認いただけます。各モデルの `tier` が `free` なら無料プランで、`plus` や `pro` ならそのプラン以上でご利用いただけます。
+各モデルには、上限（`contextWindow`、`maxOutputTokens`）、対応している推論の強さ（`efforts`）、画像に対応しているか（`images`）も載っています。
+次の `curl` も「その他のツール」として扱われるため、実行には Plus 以上のプランが必要です。
+
+```bash
+curl https://flixa-api.deniai.app/v1/agent/models -H "Authorization: Bearer $FLIXA_API_KEY"
+```
+
+## プラン
+
+| プラン | 使えるツール |
+| --- | --- |
+| Free / Go | Claude Code、Codex、Zed、opencode、Flixa（VS Code 拡張機能・CLI） |
+| Plus / Pro | 上記に加えて、対応している任意のツール |
+
+Free と Go プランでそれ以外のツールを使うと、「This app is not available on your plan」というエラーになります。
+
+## うまくいかないとき
+
+**「Authentication required」と表示される**
+
+API キーがツールから送られていません。
+
+- 環境変数でキーを渡している場合は、ツールを起動したターミナルやプロセスで変数が設定されているかご確認ください。
+- 設定を変えたあとはツールを再起動してください。
+
+**ゲストアカウントのエラーが出る**
+
+ゲストアカウントでは Flixa をご利用いただけません。サインインして新しい API キーを作成してください。
+
+**「This app is not available on your plan」と表示される**
+
+そのツールは Free と Go プランではご利用いただけません。Claude Code、Codex、Zed、opencode、Flixa のどれかを使うか、Plus 以上のプランにアップグレードしてください。
+
+**モデルが使えない**
+
+一部のモデルは有料プランでのみご利用いただけます。モデルの `tier` を見て、今のプランで使えるモデルかご確認ください。
+
+**使用量を確認したい**
+
+```bash
+flixa usage
+```

@@ -1,0 +1,230 @@
+---
+title: opencode
+description: Add Flixa and its models to opencode with the Flixa CLI, Flixa App, or by hand.
+---
+
+There are three ways to add Flixa to [opencode](https://opencode.ai). The first two need no API key: they use your sign-in.
+
+| Way | When to use it |
+| --- | --- |
+| [Flixa CLI](#with-the-flixa-cli) | You use the terminal. Needs Flixa CLI 0.12.0 or later. |
+| [Flixa App](#with-flixa-app) | You use Flixa App 0.12.0 or later. One click, no terminal. |
+| [Manual setup](#manual-setup) | You want to write the settings yourself, or your settings file has comments. |
+
+Both opencode 1 and opencode 2 work. The CLI and the app write the settings format of the version you have installed.
+opencode works with Flixa on every plan, Free included.
+
+## With the Flixa CLI
+
+Install the Flixa CLI and sign in once (see [Set up with your sign-in](/en/flixa/external-tools#set-up-with-your-sign-in)), then run:
+
+```bash
+flixa opencode
+```
+
+`flixa opencode` changes two files:
+
+- `~/.config/opencode/opencode.json`: a `flixa` provider with the models Flixa has now. The original is kept next to it as `*.bak`.
+- `~/.flixa/opencode-api-key`: the key from `flixa login`. The opencode settings only point to this file.
+
+Run `flixa opencode` again after you sign in again with `flixa login`, or when Flixa adds models.
+
+To preview the changes without writing anything, add `--dry-run`.
+
+```bash
+flixa opencode --dry-run
+```
+
+If the command isn't found, update the CLI: `npm install -g @deniai/flixa`.
+
+## With Flixa App
+
+1. Sign in to Deni AI Flixa in [Flixa App](/en/flixa/app).
+2. Open **Settings › Providers › Deni AI Flixa**.
+3. Under **Use Flixa in other tools**, click **Set up** next to OpenCode.
+
+The app changes the same two files as the CLI, with the app's sign-in. The original settings file is kept next to it as `*.bak`. Click **Set up** again when Flixa adds models, and **Remove** to undo it.
+
+## Use Flixa in opencode
+
+Start opencode. If it was already running, restart it. Pick a Flixa model with `/models`: Flixa's models are listed as `flixa/…`.
+
+```bash
+opencode
+```
+
+You can also start it with a model:
+
+```bash
+opencode -m flixa/openai/gpt-6-luna
+```
+
+Add `#` and a reasoning effort to start the model at that effort:
+
+```bash
+opencode -m flixa/anthropic/claude-sonnet-5.5#high
+```
+
+To make a Flixa model the default, set `model` in `opencode.json`:
+
+```json
+{
+  "model": "flixa/openai/gpt-6-luna"
+}
+```
+
+opencode talks to Flixa's Responses endpoint, which serves every Flixa model, so Claude models such as `flixa/anthropic/claude-sonnet-5.5` work too.
+
+The usage counts toward your Deni AI plan. A model that needs a higher plan than yours answers with an error; pick a model your plan includes.
+In Flixa App, the **OpenCode** provider lists the same `flixa/…` models, so a thread there runs OpenCode on Flixa too.
+
+## Manual setup
+
+1. Create a key in [Settings › API Keys](https://deniai.app/settings/api-keys) and set it as the `FLIXA_API_KEY` environment variable.
+
+2. Add the `flixa` provider to your project's `opencode.json` (or `~/.config/opencode/opencode.json` to use it everywhere). The format depends on your opencode version (`opencode --version`).
+
+   opencode 2:
+
+   ```json
+   {
+     "$schema": "https://opencode.ai/config.json",
+     "providers": {
+       "flixa": {
+         "name": "Flixa",
+         "env": ["FLIXA_API_KEY"],
+         "package": "@opencode/ai/providers/openai",
+         "settings": {
+           "baseURL": "https://flixa-api.deniai.app/v1/agent"
+         },
+         "models": {
+           "openai/gpt-6-luna": {
+             "name": "GPT-6 Luna",
+             "limit": { "context": 1050000, "output": 128000 },
+             "capabilities": {
+               "tools": true,
+               "input": ["text", "image"],
+               "output": ["text"],
+               "reasoning": { "supported": true, "effort": ["none", "low", "medium", "high", "xhigh", "max"] }
+             }
+           },
+           "anthropic/claude-sonnet-5.5": {
+             "name": "Claude Sonnet 5.5",
+             "limit": { "context": 1000000, "output": 128000 },
+             "capabilities": {
+               "tools": true,
+               "input": ["text", "image"],
+               "output": ["text"],
+               "reasoning": { "supported": true, "effort": ["low", "medium", "high", "xhigh", "max"] }
+             }
+           },
+           "deepseek/deepseek-v4.1-flash": {
+             "name": "DeepSeek V4.1 Flash",
+             "limit": { "context": 1000000, "output": 384000 },
+             "capabilities": {
+               "tools": true,
+               "input": ["text", "image"],
+               "output": ["text"],
+               "reasoning": { "supported": true, "effort": ["low", "high", "max"] }
+             }
+           }
+         }
+       }
+     }
+   }
+   ```
+
+   opencode 1:
+
+   ```json
+   {
+     "$schema": "https://opencode.ai/config.json",
+     "provider": {
+       "flixa": {
+         "name": "Flixa",
+         "env": ["FLIXA_API_KEY"],
+         "npm": "@ai-sdk/openai",
+         "options": {
+           "baseURL": "https://flixa-api.deniai.app/v1/agent"
+         },
+         "models": {
+           "openai/gpt-6-luna": {
+             "name": "GPT-6 Luna",
+             "limit": { "context": 1050000, "output": 128000 },
+             "tool_call": true,
+             "attachment": true,
+             "modalities": { "input": ["text", "image"], "output": ["text"] },
+             "reasoning": true,
+             "variants": {
+               "low": { "reasoningEffort": "low", "reasoningSummary": "auto" },
+               "medium": { "reasoningEffort": "medium", "reasoningSummary": "auto" },
+               "high": { "reasoningEffort": "high", "reasoningSummary": "auto" },
+               "xhigh": { "reasoningEffort": "xhigh", "reasoningSummary": "auto" },
+               "max": { "reasoningEffort": "max", "reasoningSummary": "auto" }
+             }
+           },
+           "anthropic/claude-sonnet-5.5": {
+             "name": "Claude Sonnet 5.5",
+             "limit": { "context": 1000000, "output": 128000 },
+             "tool_call": true,
+             "attachment": true,
+             "modalities": { "input": ["text", "image"], "output": ["text"] },
+             "reasoning": true,
+             "variants": {
+               "low": { "reasoningEffort": "low", "reasoningSummary": "auto" },
+               "medium": { "reasoningEffort": "medium", "reasoningSummary": "auto" },
+               "high": { "reasoningEffort": "high", "reasoningSummary": "auto" },
+               "xhigh": { "reasoningEffort": "xhigh", "reasoningSummary": "auto" },
+               "max": { "reasoningEffort": "max", "reasoningSummary": "auto" }
+             }
+           },
+           "deepseek/deepseek-v4.1-flash": {
+             "name": "DeepSeek V4.1 Flash",
+             "limit": { "context": 1000000, "output": 384000 },
+             "tool_call": true,
+             "attachment": true,
+             "modalities": { "input": ["text", "image"], "output": ["text"] },
+             "reasoning": true,
+             "variants": {
+               "low": { "reasoningEffort": "low", "reasoningSummary": "auto" },
+               "high": { "reasoningEffort": "high", "reasoningSummary": "auto" },
+               "max": { "reasoningEffort": "max", "reasoningSummary": "auto" }
+             }
+           }
+         }
+       }
+     }
+   }
+   ```
+
+3. Start opencode and pick a Flixa model with `/models`.
+
+What each part does:
+
+| Setting | Why it's there |
+| --- | --- |
+| `env` | opencode reads the key from `FLIXA_API_KEY`, so the key isn't in the file. |
+| `package` / `npm` | The OpenAI package calls Flixa's Responses endpoint, which serves every model. The OpenAI-compatible package calls Chat Completions, where a Claude model answers with an `unsupported_endpoint` error. |
+| `limit` | The model's context window and longest reply. opencode sizes its context meter and its summaries from them. |
+| `tools` / `tool_call` | The model can call tools. Every Flixa model can. |
+| `input` / `attachment`, `modalities` | What a message may hold. `image` means you can attach images. |
+| `reasoning`, `variants` | The reasoning efforts the model takes. You can then start a model at one, such as `opencode -m flixa/anthropic/claude-sonnet-5.5#high`. |
+
+The example lists three models. Add an entry for each model you want, with the limits and efforts the [model list](/en/flixa/external-tools#models) gives (`contextWindow`, `maxOutputTokens`, `efforts`, `images`).
+`flixa opencode` and Flixa App write every model for you, and keep the list current when you run them again.
+
+## Undo
+
+```bash
+flixa opencode unset
+```
+
+This removes the `flixa` provider and the key file that `flixa opencode` wrote. In Flixa App, **Remove** does the same. A provider you added by hand stays.
+
+`flixa logout`, or signing out of Flixa App, doesn't undo the opencode settings.
+
+## Related
+
+- [Use Flixa with external coding tools](/en/flixa/external-tools)
+- [Use Flixa App](/en/flixa/app)
+- [Use the Flixa CLI](/en/flixa/cli)

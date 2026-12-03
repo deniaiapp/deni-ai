@@ -3,6 +3,8 @@ import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { user } from "./auth-schema";
 
+export type ApiKeyKind = "manual" | "device";
+
 export const apiKey = pgTable(
   "api_key",
   {
@@ -13,6 +15,10 @@ export const apiKey = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    // "manual": created in Settings, at most MAX_API_KEYS per account.
+    // "device": issued by a browser sign-in of an app (device authorization);
+    // not part of that quota, see apps/web/src/lib/api-key-quota.ts.
+    kind: text("kind").$type<ApiKeyKind>().notNull().default("manual"),
     keyHash: text("key_hash").notNull().unique(),
     keyPrefix: text("key_prefix").notNull(),
     lastUsedAt: timestamp("last_used_at"),

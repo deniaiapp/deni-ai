@@ -1,0 +1,46 @@
+---
+title: Other tools
+description: Use Flixa from any tool that speaks the OpenAI or Anthropic API. Needs Plus or higher.
+---
+
+There is one way to add Flixa to a tool that has no guide of its own: by hand, with Flixa's address and an API key.
+
+| Way | When to use it |
+| --- | --- |
+| [Manual setup](#manual-setup) | The tool lets you set a base URL and an API key for the OpenAI API (Chat Completions or Responses) or the Anthropic Messages API. |
+
+<Callout title="Requires Plus or higher">
+  On the Free and Go plans, only Claude Code, Codex, Zed, opencode, and Flixa can use Flixa. Any other tool gets the error "This app is not available on your plan". See [Plans](/en/flixa/external-tools#plans).
+</Callout>
+
+This includes your own scripts and direct calls from tools like `curl`. To build your own app on Flixa, see [Flixa API for developers](/en/flixa/api).
+
+## Manual setup
+
+1. Create a key in [Settings › API Keys](https://deniai.app/settings/api-keys).
+
+2. In the tool's settings, enter:
+
+   - Base URL: `https://flixa-api.deniai.app/v1/agent`
+   - API key: `deni_...`
+   - Model: a Flixa model ID such as `openai/gpt-6-luna`
+
+3. If the tool asks which API to use, pick the one it supports from [Endpoints](/en/flixa/external-tools#endpoints). Responses works for every model.
+
+## Use Flixa in your tool
+
+Pick a Flixa model in the tool. Model IDs look like `openai/gpt-6-luna` (`provider/model`); the [model list](/en/flixa/external-tools#models) has the current ones.
+
+Claude models (`anthropic/…`) are served on the Responses and Anthropic Messages endpoints, not on Chat Completions. A tool that only speaks Chat Completions can use the other models.
+
+The usage counts toward your Deni AI plan. A model that needs a higher plan than yours answers with an error; pick a model your plan includes.
+
+## Undo
+
+Remove Flixa's base URL and key from the tool's settings.
+To stop the key from working anywhere, revoke it in [Settings › API Keys](https://deniai.app/settings/api-keys).
+
+## Related
+
+- [Use Flixa with external coding tools](/en/flixa/external-tools)
+- [Flixa API for developers](/en/flixa/api)

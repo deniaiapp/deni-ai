@@ -23,7 +23,7 @@ vi.mock("@/lib/rate-limit", () => ({
 const { apiKeysRouter } = await import("@/server/api/routers/api-keys");
 const { POST } = await import("@/server/http/device-auth/route");
 const dialect = new PgDialect();
-type Key = { id: string; userId: string; name: string };
+type Key = { id: string; userId: string; name: string; kind?: "manual" | "device" };
 type Device = {
   id: string;
   deviceCode: string;
@@ -47,19 +47,23 @@ function database() {
         const { params } = dialect.sqlToQuery(condition);
         const rows =
           getTableName(table) === "api_key"
-            ? keys.filter((key) => params.includes(key.userId))
+            ? keys.filter(
+                (key) =>
+                  params.includes(key.userId) &&
+                  (!params.includes("device") || key.kind === "device"),
+              )
             : devices.filter((device) =>
                 params.some((value) =>
                   [device.id, device.deviceCode, device.userCode].includes(String(value)),
                 ),
               );
-        return {
+        return Object.assign(Promise.resolve(rows), {
           orderBy: async () => rows,
           limit: () =>
             Object.assign(Promise.resolve(rows.map((row) => ({ ...row }))), {
               for: async () => rows.map((row) => ({ ...row })),
             }),
-        };
+        });
       },
     }),
   });
@@ -84,7 +88,8 @@ function database() {
           }
           expect(snapshot, "key insertion must follow the account row lock").toBeDefined();
           expect(sql).toContain("INSERT INTO api_key");
-          if (keys.length >= 5) return [];
+          expect(sql).toContain("kind = 'manual'");
+          if (keys.filter((key) => key.kind !== "device").length >= 5) return [];
           const key = {
             id: `key-${keys.length}`,
             userId: String(params[0]),
@@ -219,25 +224,37 @@ test("concurrent tRPC creates stop at five and all acquire the account lock", as
   expect(lockCount).toBe(8);
 });
 
-test("device polling and tRPC creation share the same account quota lock", async () => {
-  const results = await Promise.allSettled([
+test("device sign-ins take the account lock but no slot of the manual quota", async () => {
+  const results = await Promise.all([
     caller().create({ name: "Concurrent" }),
     deviceRequest("poll", { deviceCode: "first" }),
     deviceRequest("poll", { deviceCode: "second" }),
   ]);
-  expect(keys).toHaveLength(5);
   expect(lockCount).toBe(3);
-  let issued = 0;
   for (const result of results) {
-    if (result.status === "fulfilled") {
-      if (result.value instanceof Response) {
-        const body = await result.value.json();
-        if (body.apiKey) issued++;
-        else expect(body.code).toBe("API_KEY_LIMIT_REACHED");
-      } else issued++;
-    }
+    if (result instanceof Response) expect((await result.json()).apiKey).toBeTruthy();
   }
-  expect(issued).toBe(1);
+  // The fifth manual key and both sign-ins exist; a sixth manual key is still refused.
+  expect(keys.filter((key) => key.kind !== "device")).toHaveLength(5);
+  expect(keys.filter((key) => key.kind === "device")).toHaveLength(2);
+  await expect(caller().create({ name: "Sixth" })).rejects.toThrow("Maximum of 5 API keys");
+});
+
+test("an app can sign in while the manual quota is full", async () => {
+  keys.push({ id: "fifth", userId: "current-user", name: "Existing" });
+  devices[0].approved = false;
+
+  const approval = await deviceRequest("approve", { userCode: "first" });
+  expect(approval.status).toBe(200);
+  expect(devices[0].approved).toBe(true);
+  // Approving issues nothing and revokes nothing, so it needs no account lock.
+  expect(lockCount).toBe(0);
+  expect(keys).toHaveLength(5);
+
+  const body = await (await deviceRequest("poll", { deviceCode: "first" })).json();
+  expect(body.apiKey).toBeTruthy();
+  expect(keys).toHaveLength(6);
+  expect(keys.at(-1)).toMatchObject({ kind: "device", name: "Flixa" });
 });
 
 test("repeated polling issues one key and redelivers it at most once", async () => {
@@ -264,14 +281,11 @@ test("a failed device update rolls back the inserted key", async () => {
   expect(devices[0].issuedApiKeyId).toBeNull();
 });
 
-test("failed approval rolls back key revocation", async () => {
+test("a failed approval leaves the code unapproved and the keys alone", async () => {
   keys.push({ id: "fifth", userId: "current-user", name: "Existing" });
   devices[0].approved = false;
   failDeviceUpdate = true;
-  await expect(
-    deviceRequest("approve", { userCode: "first", revokeKeyId: "fifth" }),
-  ).rejects.toThrow("Simulated");
+  await expect(deviceRequest("approve", { userCode: "first" })).rejects.toThrow("Simulated");
   expect(keys).toHaveLength(5);
-  expect(keys.some((key) => key.id === "fifth")).toBe(true);
   expect(devices[0].approved).toBe(false);
 });

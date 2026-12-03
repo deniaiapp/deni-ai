@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, expect, test, vi } from "vitest";
 import { apiKey, deviceAuthCode } from "@/db/schema";
 
@@ -12,6 +14,7 @@ type Query = Promise<unknown[]> & {
 const state = vi.hoisted(() => ({
   code: {} as Row,
   keys: [] as Row[],
+  deleted: [] as unknown[],
 }));
 
 vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BETTER_AUTH_URL: "http://localhost:3000" } }));
@@ -32,6 +35,7 @@ vi.mock("@/lib/api-key-quota", async () => {
   const { db } = await import("@/db/drizzle");
   return {
     MAX_API_KEYS: 5,
+    MAX_DEVICE_KEYS: 3,
     withApiKeyLock: (_database: unknown, _userId: string, run: (tx: unknown) => unknown) => run(db),
   };
 });
@@ -69,7 +73,16 @@ vi.mock("@/db/drizzle", () => {
           },
         }),
       }),
-      delete: () => ({ where: () => ({ returning: async () => [] }) }),
+      delete: (table: unknown) => ({
+        where: (condition: SQL) => {
+          if (table === apiKey) {
+            const { params } = new PgDialect().sqlToQuery(condition);
+            state.deleted.push(...params);
+            state.keys = state.keys.filter((key) => !params.includes(key.id));
+          }
+          return Object.assign(Promise.resolve(), { returning: async () => [] });
+        },
+      }),
       execute: async () => [],
       transaction: async (run: (tx: unknown) => unknown) => {
         const { db } = await import("@/db/drizzle");
@@ -81,10 +94,11 @@ vi.mock("@/db/drizzle", () => {
 
 const { POST } = await import("./route");
 
-function poll() {
+function poll(headers: Record<string, string> = {}) {
   return POST(
     new Request("http://localhost/api/device-auth", {
       method: "POST",
+      headers,
       body: JSON.stringify({ action: "poll", deviceCode: "a".repeat(64) }),
     }),
   );
@@ -92,6 +106,7 @@ function poll() {
 
 beforeEach(() => {
   state.keys = [];
+  state.deleted = [];
   state.code = {
     id: "code-1",
     deviceCode: "a".repeat(64),
@@ -133,4 +148,25 @@ test("a key the user already revoked is not handed out again", async () => {
   const retry = await (await poll()).json();
   expect(retry).toEqual({ approved: true, apiKeyUnavailable: true });
   expect(state.code.issuedApiKeyEnc).toBeNull();
+});
+
+test("the key is a sign-in named after the app that polls", async () => {
+  await poll({ "x-client": "flixa-cli" });
+  expect(state.keys).toEqual([
+    expect.objectContaining({ id: "key-1", kind: "device", name: "Flixa CLI" }),
+  ]);
+});
+
+test("past the cap, the sign-in unused the longest makes room instead of an error", async () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 0, n));
+  state.keys = [
+    { id: "recent", lastUsedAt: day(20), createdAt: day(1) },
+    { id: "stale", lastUsedAt: day(3), createdAt: day(2) },
+    { id: "unused", lastUsedAt: null, createdAt: day(10) },
+  ];
+
+  const body = await (await poll()).json();
+  expect(body).toMatchObject({ approved: true, apiKey: "deni_rawkey" });
+  expect(state.deleted).toContain("stale");
+  expect(state.keys.map((key) => key.id)).toEqual(["recent", "unused", "key-1"]);
 });

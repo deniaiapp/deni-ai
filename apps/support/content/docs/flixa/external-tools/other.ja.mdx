@@ -1,0 +1,46 @@
+---
+title: その他のツール
+description: OpenAI か Anthropic の API に対応したツールから Flixa を使う方法です。Plus 以上のプランが必要です。
+---
+
+専用の手順がないツールに Flixa を追加する方法は 1 つで、Flixa の接続先と API キーを使って手動で設定します。
+
+| 方法 | こんなときに |
+| --- | --- |
+| [手動で設定する](#手動で設定する) | OpenAI の API（Chat Completions または Responses）か Anthropic Messages API について、ベース URL と API キーを設定できるツールの場合。 |
+
+<Callout title="Plus 以上のプランが必要です">
+  Free と Go プランで Flixa を使えるのは、Claude Code、Codex、Zed、opencode と Flixa だけです。それ以外のツールを使うと、「This app is not available on your plan」というエラーになります。[プラン](/ja/flixa/external-tools#プラン)をご覧ください。
+</Callout>
+
+ご自身で書いたスクリプトや、`curl` などからの直接の呼び出しもここに含まれます。自作のアプリから使う方法は[開発者向け Flixa API](/ja/flixa/api)をご覧ください。
+
+## 手動で設定する
+
+1. [設定 › API キー](https://deniai.app/settings/api-keys) でキーを作成します。
+
+2. ツールの設定に、次を入力します。
+
+   - ベース URL: `https://flixa-api.deniai.app/v1/agent`
+   - API キー: `deni_...`
+   - モデル: `openai/gpt-6-luna` などの Flixa のモデル ID
+
+3. 使う API を選ぶ必要がある場合は、[接続先](/ja/flixa/external-tools#接続先)の中からツールが対応しているものを選びます。Responses はすべてのモデルに対応しています。
+
+## ツールで Flixa を使う
+
+ツールで Flixa のモデルを選びます。モデル ID は `openai/gpt-6-luna` のように `提供元/モデル名` の形式です。現在のモデルは[モデル一覧](/ja/flixa/external-tools#モデル)でご確認いただけます。
+
+Claude モデル（`anthropic/…`）に対応しているのは Responses と Anthropic Messages のエンドポイントで、Chat Completions では使えません。Chat Completions にしか対応していないツールでは、それ以外のモデルをご利用ください。
+
+使用量は Deni AI のプランから消費されます。今のプランより上位のプランが必要なモデルを選ぶとエラーになるので、プランに含まれるモデルを選んでください。
+
+## 元に戻す
+
+ツールの設定から、Flixa のベース URL とキーを削除します。
+キー自体を使えなくするには、[設定 › API キー](https://deniai.app/settings/api-keys) で取り消してください。
+
+## 関連記事
+
+- [Flixa を外部のコーディングツールで使う](/ja/flixa/external-tools)
+- [開発者向け Flixa API](/ja/flixa/api)

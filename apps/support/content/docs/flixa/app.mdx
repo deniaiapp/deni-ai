@@ -1,0 +1,156 @@
+---
+title: Use Flixa App
+description: Install the desktop app, sign in, start a thread, run other agents such as OpenCode, and set Flixa up in other tools.
+---
+
+Flixa App is Deni AI's desktop app for coding agents, for Windows, macOS, and Linux.
+Open a project folder, start a thread, and an agent reads your code, edits files, and runs commands, asking you first before risky steps.
+
+Each thread uses one provider:
+
+- **Deni AI Flixa**: Flixa's own agent, on the usage included in your Deni AI plan.
+- **Agents on your computer**: Codex, Claude Code, Antigravity, OpenCode, Grok Build, Pi, and other ACP agents, each with its own sign-in.
+- **API keys**: Anthropic, OpenAI, Google Gemini, OpenRouter, or an OpenAI-compatible server, with your own key.
+
+The app is open source and collects nothing: no analytics, crash reports, or automatic update checks.
+
+<Callout title="Sign in with a Deni AI account">
+  Deni AI Flixa works on every plan, but guest accounts can't use it. Sign in with a permanent account first.
+  The other providers need no Deni AI account.
+</Callout>
+
+## Install
+
+Download the app from [deniai.app/flixa-app](https://deniai.app/flixa-app).
+The builds aren't signed with a paid developer certificate, so Windows and macOS ask before the first start.
+
+| Your computer | What to do |
+| --- | --- |
+| Windows | Run the `.exe` installer. When "Windows protected your PC" appears, click **More info**, then **Run anyway**. |
+| macOS | Open the `.dmg` and drag the app into **Applications**. Open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. |
+| Linux | Make the AppImage executable (`chmod +x Flixa-App-*.AppImage`) and run it. |
+
+The app doesn't update itself. **Settings › About › Check for updates** looks for a newer release when you click it; install the new release over the one you have. Your threads, projects, and settings stay.
+
+## Sign in
+
+1. Open **Settings › Providers › Deni AI Flixa** and click **Sign in**.
+2. Your browser opens the Flixa authorization page on deniai.app. Sign in if asked.
+3. Check that the code on the page matches the code the app shows.
+4. Click **Approve**. The app connects on its own; you can close the page.
+
+Signing in adds Flixa App to **Connected apps** in [Settings › API Keys](https://deniai.app/settings/api-keys), where you can disconnect it at any time.
+It doesn't use one of your 5 API keys.
+
+## Start a thread
+
+1. Click **Add project** in the sidebar and pick a folder. A thread can also start without a project.
+2. Click **New thread**.
+3. Pick a provider and a model in the model menu under the message box. Some models also let you choose a reasoning effort.
+4. Describe the task and send it.
+5. When the agent needs permission, an approval card appears. Allow or deny it.
+6. **Changes** under a reply shows what that turn changed. To undo a turn, hover one of your messages and choose **Rewind to this message**: the thread and its files go back to that point.
+
+Messages you send while the agent is working are queued and sent when it finishes.
+
+## Choose an approval mode
+
+The approval mode decides which actions need your OK. Set it under the message box; **Settings › General** sets the mode new threads start with.
+
+| Mode | What Deni AI Flixa does |
+| --- | --- |
+| Ask every time | Every tool call asks |
+| Ask for commands | Reads and edits run; shell commands and network access ask |
+| Auto (AI review) | Shell commands are checked by an AI safety review |
+| Full access | Everything runs without asking |
+
+Other agents map these modes to their own permission settings. Pi doesn't ask before it runs a tool, so the mode doesn't apply to it.
+
+## Plans and usage
+
+Threads on **Deni AI Flixa** run on the usage included in your Deni AI plan, Free included.
+With a Flixa thread open, the meter in the top bar shows how much of your plan you have used.
+Each model has a usage tier that sets how fast it uses your quota, and some models need a higher plan; the model menu shows both.
+
+Threads on other providers don't use your Deni AI usage. They run on that agent's own account or on your API key.
+
+## Run OpenCode, Grok Build, and Pi
+
+Flixa App 0.12.0 and later can run these agents beside Codex, Claude Code, and Antigravity.
+Install the agent on your computer, then open **Settings › Providers**. An agent that is installed and signed in has its own page there; for the others, click **Add provider**.
+
+| Agent | What you need | Sign-in |
+| --- | --- | --- |
+| OpenCode | [opencode](https://opencode.ai) on your `PATH` | The providers you set up in OpenCode (`opencode auth login`) |
+| Grok Build | Grok Build (`grok`), from xAI's installer | **Sign in with Grok** on its page, or `grok login` in a terminal |
+| Pi | `pi` and its adapter: `npm install -g @earendil-works/pi-coding-agent pi-acp` | `/login` inside Pi |
+
+Then start a thread and pick the agent and one of its models in the model menu.
+The agent uses its own tools, sign-in, and models; the app shows the conversation and asks you for its permission requests.
+
+If the app can't find an agent, set the path to its program on the agent's page.
+
+## Use Flixa in Claude Code, Codex, and OpenCode
+
+From version 0.12.0, the app can point these tools at Flixa for you, so they run on your Deni AI plan in a terminal too.
+It makes the same changes as `flixa claude-code`, `flixa codex`, and `flixa opencode` in the [Flixa CLI](/en/flixa/cli).
+
+1. Sign in to Deni AI Flixa in the app.
+2. Open **Settings › Providers › Deni AI Flixa** and scroll to **Use Flixa in other tools**.
+3. Click **Set up** next to Claude Code, Codex, or OpenCode.
+
+The app writes Flixa's address and your sign-in's key into the tool's own settings, in place of the provider the tool uses now. Each file it replaces is kept beside it as a `.bak` copy.
+
+| Tool | Files that change |
+| --- | --- |
+| Claude Code | `~/.claude.json`, `~/.claude/settings.json` |
+| Codex | `~/.codex/config.toml` |
+| OpenCode | `~/.config/opencode/opencode.json`, `~/.flixa/opencode-api-key` |
+
+**Remove** takes Flixa out again. A key or provider you added yourself stays.
+
+Setting a tool up also changes that tool's provider inside Flixa App: after **Set up** for Claude Code, a Claude Code thread in the app runs on Flixa too.
+
+### OpenCode with Flixa's models
+
+After **Set up** for OpenCode, Flixa's models are in OpenCode's model list, named `flixa/…`:
+
+- **In a terminal**: run `opencode` and pick a Flixa model with `/models`, or start it with one: `opencode -m flixa/openai/gpt-6-luna`.
+- **In Flixa App**: start a thread, pick **OpenCode** in the model menu, and choose a `flixa/…` model.
+
+Either way the usage counts toward your Deni AI plan. OpenCode is one of the tools the Free and Go plans can use with Flixa.
+Click **Set up** again after Flixa adds models, to refresh the list.
+
+See [opencode](/en/flixa/external-tools/opencode) for the other ways to set OpenCode up.
+
+## Troubleshooting
+
+**Windows or macOS won't open the app**
+
+The builds aren't signed with a paid certificate. Follow the steps under [Install](#install).
+
+**The authorization page says "Sign in required"**
+
+You're using a guest account. Sign in with a permanent account, then approve again.
+
+**An agent's page says "Unavailable"**
+
+The app didn't find the agent's program. Install it, or set its path on the page. For Pi, both `pi` and `pi-acp` must be installed.
+
+**An agent's page says "Not set up"**
+
+The agent is installed but not signed in. Use the sign-in button on its page, or sign in with the agent's own command in a terminal.
+
+**"Set up" says the file could not be read as plain JSON**
+
+OpenCode's settings file has comments or trailing commas, which the app can't keep when it rewrites the file. Add the Flixa provider by hand: see [Manual setup](/en/flixa/external-tools/opencode#manual-setup).
+
+**"Set up" is greyed out**
+
+Sign in to Deni AI Flixa first, on the same page.
+
+## Related
+
+- [Get started with Flixa in VS Code](/en/flixa/vscode)
+- [Use the Flixa CLI](/en/flixa/cli)
+- [Use Flixa with external coding tools](/en/flixa/external-tools)

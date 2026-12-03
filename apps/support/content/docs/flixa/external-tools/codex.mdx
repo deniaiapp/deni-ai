@@ -1,0 +1,107 @@
+---
+title: Codex
+description: Run Codex on your Deni AI plan with the Flixa CLI, Flixa App, or by hand.
+---
+
+There are three ways to point Codex at Flixa. The first two need no API key: they use your sign-in.
+
+| Way | When to use it |
+| --- | --- |
+| [Flixa CLI](#with-the-flixa-cli) | You use the terminal. |
+| [Flixa App](#with-flixa-app) | You use Flixa App 0.12.0 or later. One click, no terminal. |
+| [Manual setup](#manual-setup) | You want to write the settings yourself. |
+
+Codex works with Flixa on every plan, Free included.
+
+## With the Flixa CLI
+
+Install the Flixa CLI and sign in once (see [Set up with your sign-in](/en/flixa/external-tools#set-up-with-your-sign-in)), then run:
+
+```bash
+flixa codex
+```
+
+`flixa codex` changes one file:
+
+- `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows): a `flixa` provider with the key from `flixa login`, and `model_provider = "flixa"`.
+
+Run `flixa codex` again after you sign in again with `flixa login`.
+
+## With Flixa App
+
+1. Sign in to Deni AI Flixa in [Flixa App](/en/flixa/app).
+2. Open **Settings › Providers › Deni AI Flixa**.
+3. Under **Use Flixa in other tools**, click **Set up** next to Codex.
+
+The app changes the same file as the CLI, with the app's sign-in. The original is kept next to it as `config.toml.bak`. Click **Remove** to undo it.
+
+## Use Flixa in Codex
+
+Start Codex with a Flixa model. If Codex was already running, restart it.
+
+```bash
+codex -m openai/gpt-6-luna
+```
+
+To make a Flixa model the default, set `model` at the top of `config.toml`, before any section that starts with `[`:
+
+```toml
+model = "openai/gpt-6-luna"
+```
+
+Codex talks to Flixa's Responses endpoint, which serves every Flixa model, so Claude models such as `anthropic/claude-sonnet-5.5` work too. The [model list](/en/flixa/external-tools#models) has the current model IDs.
+
+The usage counts toward your Deni AI plan. A model that needs a higher plan than yours answers with an error; pick a model your plan includes.
+In Flixa App, the **Codex** provider reads the same file, so a thread there runs Codex on Flixa too.
+
+## Manual setup
+
+1. Add this to `~/.codex/config.toml`. Put `model_provider` and `model` at the top of the file, before any section that starts with `[`.
+
+   ```toml
+   model_provider = "flixa"
+   model = "openai/gpt-6-luna"
+
+   [model_providers.flixa]
+   name = "flixa"
+   base_url = "https://flixa-api.deniai.app/v1/agent"
+   wire_api = "responses"
+   requires_openai_auth = false
+   env_key = "FLIXA_API_KEY"
+   ```
+
+2. Create a key in [Settings › API Keys](https://deniai.app/settings/api-keys) and set it as the `FLIXA_API_KEY` environment variable, in the environment Codex starts from.
+
+   To write the key into the file instead, replace the `env_key` line with:
+
+   ```toml
+   [model_providers.flixa.http_headers]
+   Authorization = "Bearer deni_..."
+   ```
+
+3. Start Codex.
+
+## Undo
+
+```bash
+flixa codex unset
+```
+
+This removes `model_provider = "flixa"` from `config.toml`. The `[model_providers.flixa]` section stays; delete it by hand if you don't need it.
+In Flixa App, **Remove** takes out both, the section with the key included.
+
+`flixa logout`, or signing out of Flixa App, doesn't undo the Codex settings.
+
+## Troubleshooting
+
+**"Authentication required" on Windows**
+
+Codex started from the Start menu or a shortcut can't see a `$env:` variable set in another PowerShell window. Set `FLIXA_API_KEY` as a system environment variable, or put the key in `http_headers`.
+
+For other errors, see [Troubleshooting](/en/flixa/external-tools#troubleshooting).
+
+## Related
+
+- [Use Flixa with external coding tools](/en/flixa/external-tools)
+- [Use Flixa App](/en/flixa/app)
+- [Use the Flixa CLI](/en/flixa/cli)

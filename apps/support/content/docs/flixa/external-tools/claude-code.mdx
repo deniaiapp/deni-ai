@@ -1,0 +1,103 @@
+---
+title: Claude Code
+description: Run Claude Code on your Deni AI plan with the Flixa CLI, Flixa App, or by hand.
+---
+
+There are three ways to point Claude Code at Flixa. The first two need no API key: they use your sign-in.
+
+| Way | When to use it |
+| --- | --- |
+| [Flixa CLI](#with-the-flixa-cli) | You use the terminal. |
+| [Flixa App](#with-flixa-app) | You use Flixa App 0.12.0 or later. One click, no terminal. |
+| [Manual setup](#manual-setup) | You want to write the settings yourself. |
+
+Claude Code works with Flixa on every plan, Free included.
+
+## With the Flixa CLI
+
+Install the Flixa CLI and sign in once (see [Set up with your sign-in](/en/flixa/external-tools#set-up-with-your-sign-in)), then run:
+
+```bash
+flixa claude-code
+```
+
+`flixa claude-code` changes two files. The originals are kept next to them as `*.bak`.
+
+- `~/.claude.json`: `hasCompletedOnboarding`, `primaryApiKey`
+- `~/.claude/settings.json`: `env.ANTHROPIC_BASE_URL`, `env.ANTHROPIC_API_KEY`
+
+Run `flixa claude-code` again after you sign in again with `flixa login`.
+
+To preview the changes without writing anything, add `--dry-run`.
+
+```bash
+flixa claude-code --dry-run
+```
+
+## With Flixa App
+
+1. Sign in to Deni AI Flixa in [Flixa App](/en/flixa/app).
+2. Open **Settings › Providers › Deni AI Flixa**.
+3. Under **Use Flixa in other tools**, click **Set up** next to Claude Code.
+
+The app changes the same two files as the CLI, with the app's sign-in. The originals are kept next to them as `*.bak`. Click **Remove** to undo it.
+
+## Use Flixa in Claude Code
+
+Start Claude Code. If it was already running, restart it. Pick a model with `/model`.
+
+```bash
+claude
+```
+
+You can also start it with a model:
+
+```bash
+claude --model claude-sonnet-5-5
+```
+
+To make a model the default, set `model` in `~/.claude/settings.json`:
+
+```json
+{
+  "model": "claude-sonnet-5-5"
+}
+```
+
+Claude Code uses Flixa's Claude models, under Claude Code's own model names. Claude Sonnet 5.5 and Claude Haiku 5.5 are on every plan; Claude Opus 5.5 and Claude Fable 5.2 need Plus or higher.
+
+The usage counts toward your Deni AI plan. A model that needs a higher plan than yours answers with an error; pick a model your plan includes.
+In Flixa App, the **Claude Code** provider reads the same settings, so a thread there runs Claude Code on Flixa too.
+
+## Manual setup
+
+1. Add this to `~/.claude/settings.json`:
+
+   ```json
+   {
+     "env": {
+       "ANTHROPIC_BASE_URL": "https://flixa-api.deniai.app",
+       "ANTHROPIC_API_KEY": "deni_..."
+     }
+   }
+   ```
+
+2. Create a key in [Settings › API Keys](https://deniai.app/settings/api-keys) and put it in place of `deni_...`.
+
+3. Start Claude Code and pick a model with `/model`.
+
+## Undo
+
+```bash
+flixa claude-code unset
+```
+
+This removes Flixa's address and key from the two files. In Flixa App, **Remove** does the same. A key of your own stays.
+
+`flixa logout`, or signing out of Flixa App, doesn't undo the Claude Code settings.
+
+## Related
+
+- [Use Flixa with external coding tools](/en/flixa/external-tools)
+- [Use Flixa App](/en/flixa/app)
+- [Use the Flixa CLI](/en/flixa/cli)

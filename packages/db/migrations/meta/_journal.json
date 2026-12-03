@@ -603,6 +603,13 @@
       "when": 1795868826795,
       "tag": "0085_disable_max_mode_auto_top_up",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796294828791,
+      "tag": "0086_api_key_kind",
+      "breakpoints": true
     }
   ]
 }

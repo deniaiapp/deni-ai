@@ -1,0 +1,103 @@
+---
+title: Claude Code
+description: Flixa CLI、Flixa App、または手動で、Claude Code を Deni AI のプランで使えるようにする手順です。
+---
+
+Claude Code の接続先を Flixa にする方法は 3 つあります。最初の 2 つはサインインを使うので、API キーは必要ありません。
+
+| 方法 | こんなときに |
+| --- | --- |
+| [Flixa CLI](#flixa-cli-で設定する) | ターミナルを使う場合。 |
+| [Flixa App](#flixa-app-で設定する) | Flixa App 0.12.0 以降を使っている場合。ターミナルを使わず、ボタン 1 つで設定できます。 |
+| [手動で設定する](#手動で設定する) | 設定を自分で書きたい場合。 |
+
+Claude Code は、Free を含むすべてのプランで Flixa と一緒にご利用いただけます。
+
+## Flixa CLI で設定する
+
+Flixa CLI をインストールしてサインインしてから（[サインインで設定する](/ja/flixa/external-tools#サインインで設定する)）、次のコマンドを実行します。
+
+```bash
+flixa claude-code
+```
+
+`flixa claude-code` は次の 2 つのファイルを書き換えます。元のファイルは同じ場所に `*.bak` として残ります。
+
+- `~/.claude.json`: `hasCompletedOnboarding`、`primaryApiKey`
+- `~/.claude/settings.json`: `env.ANTHROPIC_BASE_URL`、`env.ANTHROPIC_API_KEY`
+
+`flixa login` でログインし直したときは、もう一度 `flixa claude-code` を実行してください。
+
+ファイルを書き換えずに変更内容だけを確認したいときは、`--dry-run` を付けます。
+
+```bash
+flixa claude-code --dry-run
+```
+
+## Flixa App で設定する
+
+1. [Flixa App](/ja/flixa/app) で Deni AI Flixa にサインインします。
+2. **Settings › Providers › Deni AI Flixa** を開きます。
+3. **Use Flixa in other tools** で、Claude Code の横にある **Set up** をクリックします。
+
+アプリは、アプリのサインインを使って CLI と同じ 2 つのファイルを書き換えます。元のファイルは同じ場所に `*.bak` として残ります。元に戻すときは **Remove** をクリックします。
+
+## Claude Code で Flixa を使う
+
+Claude Code を起動します。すでに起動していた場合は、再起動してください。`/model` でモデルを選びます。
+
+```bash
+claude
+```
+
+モデルを指定して起動することもできます。
+
+```bash
+claude --model claude-sonnet-5-5
+```
+
+モデルを既定にするには、`~/.claude/settings.json` の `model` に設定します。
+
+```json
+{
+  "model": "claude-sonnet-5-5"
+}
+```
+
+Claude Code では、Flixa の Claude モデルを Claude Code でのモデル名のまま使います。Claude Sonnet 5.5 と Claude Haiku 5.5 はすべてのプランで、Claude Opus 5.5 と Claude Fable 5.2 は Plus 以上のプランでご利用いただけます。
+
+使用量は Deni AI のプランから消費されます。今のプランより上位のプランが必要なモデルを選ぶとエラーになるので、プランに含まれるモデルを選んでください。
+Flixa App の **Claude Code** プロバイダーも同じ設定を読むので、アプリのスレッドでも Claude Code が Flixa で動きます。
+
+## 手動で設定する
+
+1. `~/.claude/settings.json` に次を追加します。
+
+   ```json
+   {
+     "env": {
+       "ANTHROPIC_BASE_URL": "https://flixa-api.deniai.app",
+       "ANTHROPIC_API_KEY": "deni_..."
+     }
+   }
+   ```
+
+2. [設定 › API キー](https://deniai.app/settings/api-keys) でキーを作成し、`deni_...` の部分に入れます。
+
+3. Claude Code を起動し、`/model` でモデルを選びます。
+
+## 元に戻す
+
+```bash
+flixa claude-code unset
+```
+
+2 つのファイルから Flixa の接続先とキーを取り除きます。Flixa App では **Remove** が同じことを行います。ご自身で設定したキーは残ります。
+
+`flixa logout` や Flixa App からのサインアウトでは、Claude Code の設定は元に戻りません。
+
+## 関連記事
+
+- [Flixa を外部のコーディングツールで使う](/ja/flixa/external-tools)
+- [Flixa App を使う](/ja/flixa/app)
+- [Flixa CLI を使う](/ja/flixa/cli)

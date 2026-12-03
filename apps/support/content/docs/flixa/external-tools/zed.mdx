@@ -1,0 +1,70 @@
+---
+title: Zed
+description: Add Flixa and its models to Zed's agent by hand.
+---
+
+There is one way to add Flixa to Zed: by hand, with an API key. The Flixa CLI and Flixa App don't set Zed up.
+
+| Way | When to use it |
+| --- | --- |
+| [Manual setup](#manual-setup) | Always. You add Flixa to Zed's settings as an OpenAI-compatible provider. |
+
+Zed works with Flixa on every plan, Free included.
+
+## Manual setup
+
+1. Run `zed: open settings` from the command palette and add this to `settings.json`:
+
+   ```json
+   {
+     "language_models": {
+       "openai_compatible": {
+         "Flixa": {
+           "api_url": "https://flixa-api.deniai.app/v1/agent",
+           "available_models": [
+             {
+               "name": "openai/gpt-6-luna",
+               "display_name": "GPT-6 Luna (Flixa)",
+               "max_tokens": 1050000,
+               "max_output_tokens": 128000,
+               "capabilities": { "images": true }
+             },
+             {
+               "name": "anthropic/claude-sonnet-5.5",
+               "display_name": "Claude Sonnet 5.5 (Flixa)",
+               "max_tokens": 1000000,
+               "max_output_tokens": 128000,
+               "capabilities": { "images": true, "chat_completions": false }
+             }
+           ]
+         }
+       }
+     }
+   }
+   ```
+
+   `"images": true` lets you attach images to a model that takes them (`images` in the model list).
+   A Claude model also needs `"chat_completions": false`: Zed then calls Flixa's Responses endpoint, the one that serves Claude models. Without it, a Claude model answers with an `unsupported_endpoint` error.
+
+2. Create a key in [Settings › API Keys](https://deniai.app/settings/api-keys) and add it in one of these ways:
+   - Run `agent: open settings`, pick Flixa under LLM Providers, and enter the key (it's stored in your system keychain).
+   - Set the `FLIXA_API_KEY` environment variable.
+
+   Don't put the API key in `settings.json`.
+
+## Use Flixa in Zed
+
+Open the Agent panel and pick a Flixa model in the model selector.
+
+Zed lists only the models in `available_models`. To use another Flixa model, add an entry with its ID and limits; the [model list](/en/flixa/external-tools#models) has the current ones.
+
+The usage counts toward your Deni AI plan. A model that needs a higher plan than yours answers with an error; pick a model your plan includes.
+
+## Undo
+
+Remove the `"Flixa"` block from `language_models.openai_compatible` in `settings.json`.
+If you saved the key in Zed, run `agent: open settings` and remove it from the Flixa provider.
+
+## Related
+
+- [Use Flixa with external coding tools](/en/flixa/external-tools)

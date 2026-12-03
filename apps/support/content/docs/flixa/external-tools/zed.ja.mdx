@@ -1,0 +1,70 @@
+---
+title: Zed
+description: Zed のエージェントに、Flixa とそのモデルを手動で追加する手順です。
+---
+
+Zed に Flixa を追加する方法は 1 つで、API キーを使って手動で設定します。Flixa CLI と Flixa App からは設定できません。
+
+| 方法 | こんなときに |
+| --- | --- |
+| [手動で設定する](#手動で設定する) | 常にこの方法です。Zed の設定に、Flixa を OpenAI 互換プロバイダーとして追加します。 |
+
+Zed は、Free を含むすべてのプランで Flixa と一緒にご利用いただけます。
+
+## 手動で設定する
+
+1. コマンドパレットから `zed: open settings` を実行し、`settings.json` に次を追加します。
+
+   ```json
+   {
+     "language_models": {
+       "openai_compatible": {
+         "Flixa": {
+           "api_url": "https://flixa-api.deniai.app/v1/agent",
+           "available_models": [
+             {
+               "name": "openai/gpt-6-luna",
+               "display_name": "GPT-6 Luna (Flixa)",
+               "max_tokens": 1050000,
+               "max_output_tokens": 128000,
+               "capabilities": { "images": true }
+             },
+             {
+               "name": "anthropic/claude-sonnet-5.5",
+               "display_name": "Claude Sonnet 5.5 (Flixa)",
+               "max_tokens": 1000000,
+               "max_output_tokens": 128000,
+               "capabilities": { "images": true, "chat_completions": false }
+             }
+           ]
+         }
+       }
+     }
+   }
+   ```
+
+   `"images": true` を付けると、画像に対応しているモデル（モデル一覧の `images`）に画像を添付できます。
+   Claude モデルには、さらに `"chat_completions": false` が必要です。これを付けると、Zed は Claude モデルに対応している Flixa の Responses エンドポイントに接続します。付けないと、Claude モデルを選んだときに `unsupported_endpoint` のエラーになります。
+
+2. [設定 › API キー](https://deniai.app/settings/api-keys) でキーを作成し、次のどちらかで登録します。
+   - `agent: open settings` を実行し、LLM Providers で Flixa を選んでキーを入力する（キーはシステムのキーチェーンに保存されます）
+   - 環境変数 `FLIXA_API_KEY` を設定する
+
+   API キーは `settings.json` に書かないでください。
+
+## Zed で Flixa を使う
+
+Agent パネルを開き、モデルセレクターで Flixa のモデルを選びます。
+
+Zed に表示されるのは、`available_models` に書いたモデルだけです。ほかの Flixa のモデルを使うには、そのモデルの ID と上限を書いた項目を追加してください。現在のモデルは[モデル一覧](/ja/flixa/external-tools#モデル)でご確認いただけます。
+
+使用量は Deni AI のプランから消費されます。今のプランより上位のプランが必要なモデルを選ぶとエラーになるので、プランに含まれるモデルを選んでください。
+
+## 元に戻す
+
+`settings.json` の `language_models.openai_compatible` から `"Flixa"` のブロックを削除します。
+キーを Zed に保存した場合は、`agent: open settings` を実行し、Flixa のプロバイダーからキーを削除してください。
+
+## 関連記事
+
+- [Flixa を外部のコーディングツールで使う](/ja/flixa/external-tools)
