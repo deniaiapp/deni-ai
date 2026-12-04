@@ -56,6 +56,11 @@ export function TeamBillingPage() {
 
   const teamPlanId = teamBillingQuery.data?.planId ?? "pro_team_monthly";
   const teamPlan = teamPlans.find((plan) => plan.id === teamPlanId) ?? teamPlans[0];
+  // The listed amount is the price of one seat; the team pays it per member.
+  const teamPlanAmount =
+    teamPlan?.amount == null
+      ? null
+      : teamPlan.amount * Math.max(1, teamBillingQuery.data?.memberCount ?? 1);
 
   if (!features.billing) {
     return (
@@ -144,8 +149,8 @@ export function TeamBillingPage() {
           {
             sessionId: activeOrg?.id ?? "team-cancel",
             ...getReceiptCopy(teamPlanId, "/settings/team", t("Home")),
-            amountTotal: teamPlan?.amount ?? 0,
-            amountSubtotal: teamPlan?.amount ?? null,
+            amountTotal: teamPlanAmount ?? 0,
+            amountSubtotal: teamPlanAmount,
             amountTax: null,
             amountDiscount: null,
             currency: teamPlan?.currency ?? "usd",

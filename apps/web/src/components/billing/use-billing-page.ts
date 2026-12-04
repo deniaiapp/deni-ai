@@ -9,7 +9,7 @@ import type { CancellationFeedback } from "@/lib/cancellation-feedback";
 import { formatAppDate } from "@/lib/format-date";
 import { trpc } from "@/lib/trpc/react";
 import { settingsUsageQueryOptions } from "@/lib/usage-query-options";
-import { ACTIVE_STATUSES, getOfferPercentOff, useBillingReceiptCopy } from "./billing-utils";
+import { isLiveBillingStatus, useBillingReceiptCopy } from "./billing-utils";
 import type { SubscriptionReceiptData } from "./subscription-receipt-data";
 
 export function useBillingPage() {
@@ -18,7 +18,7 @@ export function useBillingPage() {
   const localizeError = useLocalizeError();
   const { push } = useRouter();
   const [changeTarget, setChangeTarget] = useState<ClientPlan | null>(null);
-  // null follows the default: yearly while a limited-time offer is running, else monthly.
+  // null follows the default, monthly.
   // One billing interval for every plan in the list (the plans section's toggle).
   const [intervalChoice, setPlanInterval] = useState<"monthly" | "yearly" | null>(null);
   const [hasAgreed, setHasAgreed] = useState(false);
@@ -205,11 +205,7 @@ export function useBillingPage() {
   const statusLabel = statusQuery.data?.status ?? "inactive";
   const rawPlanId = (statusQuery.data?.planId as BillingPlanId) ?? undefined;
   const currentPeriodEnd = statusQuery.data?.currentPeriodEnd;
-  const isSubscribed =
-    ACTIVE_STATUSES.has(statusLabel) ||
-    (statusLabel === "canceled" &&
-      currentPeriodEnd != null &&
-      new Date(currentPeriodEnd).getTime() > Date.now());
+  const isSubscribed = isLiveBillingStatus(statusLabel, currentPeriodEnd);
   const activePlanId = isSubscribed ? rawPlanId : undefined;
   const isOnTeamPlan =
     statusQuery.data?.isTeamPlan === true && rawPlanId ? isTeamPlan(rawPlanId) : false;
@@ -237,10 +233,12 @@ export function useBillingPage() {
   const isSubscription = statusQuery.data?.mode === "subscription";
   const hasActiveSubscription = isSubscribed && isSubscription;
   const cancelAt = statusQuery.data?.cancelAt;
-  const cancelDate =
-    typeof cancelAt === "number" && isSubscription
+  // An ended subscription can still carry its cancel date; only a running one cancels.
+  const cancelDate = !hasActiveSubscription
+    ? null
+    : typeof cancelAt === "number"
       ? cancelAt
-      : statusLabel === "canceled" && isSubscribed && isSubscription && currentPeriodEnd
+      : statusLabel === "canceled" && currentPeriodEnd
         ? Math.floor(new Date(currentPeriodEnd).getTime() / 1000)
         : null;
 
@@ -257,31 +255,7 @@ export function useBillingPage() {
   // The amount paid on Max now; null on every other plan.
   const maxQuantity = isMaxPlan(activePlanId) ? (statusQuery.data?.planQuantity ?? null) : null;
 
-  const offerPercents = allPlans.map(getOfferPercentOff).filter((percent) => percent > 0);
-  const flashOfferLimit = allPlans.find((p) => getOfferPercentOff(p) > 0)?.limitedTimeOffer;
-  const flashOfferEndsAt = flashOfferLimit?.kind === "timer" ? flashOfferLimit.endsAt : null;
-  const flashOffer =
-    flashOfferLimit && !isOnTeamPlan && !hasActiveSubscription
-      ? {
-          limit: flashOfferLimit,
-          percentOff: Math.max(...offerPercents),
-          isUpTo: Math.min(...offerPercents) !== Math.max(...offerPercents),
-        }
-      : null;
-
-  // Refetch when the offer expires so cards drop back to regular prices.
-  useEffect(() => {
-    if (!flashOfferEndsAt) return;
-    const timeout = setTimeout(
-      () => void utils.billing.plans.invalidate(),
-      Math.max(0, new Date(flashOfferEndsAt).getTime() - Date.now()),
-    );
-    return () => clearTimeout(timeout);
-  }, [flashOfferEndsAt, utils]);
-
-  const defaultInterval = flashOffer ? "yearly" : "monthly";
-  const planInterval = intervalChoice ?? defaultInterval;
-  const showYearlyPlans = () => setPlanInterval("yearly");
+  const planInterval = intervalChoice ?? "monthly";
 
   const selectedPlusPlan = planInterval === "monthly" ? plusMonthly : plusYearly;
   const selectedProPlan = planInterval === "monthly" ? proMonthly : proYearly;
@@ -319,7 +293,6 @@ export function useBillingPage() {
     enableMaxMode,
     estimateQuery,
     errored,
-    flashOffer,
     handleChangePlanClick,
     handleCancelClick,
     handleCheckout,
@@ -350,7 +323,6 @@ export function useBillingPage() {
     setHasAgreed,
     setPlanInterval,
     setShredOpen,
-    showYearlyPlans,
     shredOpen,
     statusQuery,
     usageQuery,

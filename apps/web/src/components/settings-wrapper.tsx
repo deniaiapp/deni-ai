@@ -24,6 +24,7 @@ import {
   SettingsNavGroup,
   SettingsNavItem,
 } from "@deniai/ui/components/settings-layout";
+import { isLiveBillingStatus } from "@/components/billing/billing-utils";
 import { CombinedUsageMeter } from "@/components/billing/product-usage";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
 import { authClient } from "@/lib/auth-client";
@@ -63,12 +64,23 @@ function SettingsPlanSummary() {
   const maxModeEnabled = features.billing && (usage?.maxModeEnabled ?? false);
   // Go through a verified educational address has no subscription, so no plan id or renewal.
   const isEducation = usage?.education === true;
+  // An ended subscription keeps its plan id and last period end on the row.
+  const isSubscribed = isLiveBillingStatus(status?.status, status?.currentPeriodEnd);
   const plan = isEducation
     ? t("Go (free for education)")
-    : status?.planId
-        ?.split("_")
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join(" ") || t("Free");
+    : (isSubscribed &&
+        status?.planId
+          ?.split("_")
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join(" ")) ||
+      t("Free");
+  // A plan set to cancel does not renew on its period end: it ends there.
+  const cancelsAt =
+    isSubscribed && typeof status?.cancelAt === "number"
+      ? status.cancelAt * 1000
+      : isSubscribed && status?.status === "canceled"
+        ? status.currentPeriodEnd
+        : null;
 
   return (
     <div className="flex flex-col gap-3 px-3 text-sm">
@@ -79,11 +91,14 @@ function SettingsPlanSummary() {
           <span className="text-xs text-muted-foreground">
             {isEducation
               ? t("Included with your school email")
-              : t("Next update: {date}", {
-                  date: status?.currentPeriodEnd
-                    ? formatAppDate(status.currentPeriodEnd, locale)
-                    : "—",
-                })}
+              : cancelsAt
+                ? t("Cancels {date}", { date: formatAppDate(cancelsAt, locale) })
+                : t("Next update: {date}", {
+                    date:
+                      isSubscribed && status?.currentPeriodEnd
+                        ? formatAppDate(status.currentPeriodEnd, locale)
+                        : "—",
+                  })}
           </span>
         </div>
       ) : null}

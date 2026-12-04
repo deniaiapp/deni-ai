@@ -23,11 +23,14 @@ export async function getTeamBilling(organizationId: string) {
 export async function hasPaidTeamPlan(organizationId: string) {
   if (isBillingDisabled) return true;
   const record = await getTeamBilling(organizationId);
-  return Boolean(
-    record?.stripeSubscriptionId &&
-    isTeamPlan(record.planId) &&
-    ACTIVE_SUB_STATUSES.has(record.status ?? ""),
-  );
+  if (!record?.stripeSubscriptionId || !isTeamPlan(record.planId)) return false;
+  // A team that cancels keeps its plan (and its members their Pro pool) until the
+  // paid period ends, so its features stay until then too.
+  const inPaidPeriodAfterCancel =
+    record.status === "canceled" &&
+    record.currentPeriodEnd != null &&
+    record.currentPeriodEnd > new Date();
+  return ACTIVE_SUB_STATUSES.has(record.status ?? "") || inPaidPeriodAfterCancel;
 }
 
 export async function getOrgMemberCount(
@@ -47,7 +50,8 @@ export async function updateTeamSeatCount(organizationId: string) {
   try {
     await withTeamBillingLock(db, organizationId, async (transaction) => {
       const teamBilling = await findTeamBillingRecord(transaction, organizationId);
-      if (!teamBilling?.stripeSubscriptionId) return;
+      // An ended subscription keeps its id on the row; Stripe refuses to update it.
+      if (!teamBilling?.stripeSubscriptionId || teamBilling.status === "inactive") return;
       // Keep the lock through Stripe's write: otherwise a delayed older count
       // can overwrite the quantity sent by a newer membership change.
       const memberCount = await getOrgMemberCount(organizationId, transaction);
@@ -123,7 +127,9 @@ export async function cancelPersonalSubscription(userId: string, organizationId:
     await db
       .update(billing)
       .set({
-        status: "canceled",
+        // Ended now, not "cancels at period end" (`canceled`).
+        status: "inactive",
+        cancelAt: null,
         currentPeriodEnd: new Date(),
         updatedAt: new Date(),
       })

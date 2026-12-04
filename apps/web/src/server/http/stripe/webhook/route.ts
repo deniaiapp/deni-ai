@@ -9,6 +9,7 @@ import { getBillingFingerprintUpdates } from "@/lib/billing-card-usage";
 import {
   grantsSubscriptionAccess,
   isSettledDispute,
+  resolveSubscriptionCancelAt,
   resolveSubscriptionStatus,
 } from "@/lib/subscription-status";
 import {
@@ -110,7 +111,6 @@ async function saveSubscription(payload: SubscriptionPayload) {
     mode: "subscription" as const,
     currentPeriodEnd: payload.currentPeriodEnd ? new Date(payload.currentPeriodEnd * 1000) : null,
     organizationId,
-    flashOfferEndsAt: organizationId ? undefined : null,
     firstPaidAt:
       organizationId || payload.status === "trialing" || payload.status == null
         ? undefined
@@ -427,7 +427,7 @@ export async function POST(req: Request) {
           priceId,
           quantity: planItemQuantity(subscription),
           status: computedStatus,
-          cancelAt: subscription.cancel_at ?? null,
+          cancelAt: resolveSubscriptionCancelAt(subscription),
           currentPeriodEnd: getSubscriptionPeriodEnd(subscription),
         });
 
@@ -511,7 +511,7 @@ export async function POST(req: Request) {
               priceId: price?.id ?? null,
               quantity: planItemQuantity(subscription),
               status: computedStatus,
-              cancelAt: subscription.cancel_at ?? null,
+              cancelAt: resolveSubscriptionCancelAt(subscription),
               currentPeriodEnd: getSubscriptionPeriodEnd(subscription),
             });
 

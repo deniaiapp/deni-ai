@@ -11,10 +11,7 @@ const state = vi.hoisted(() => ({
   completedSessions: [] as Record<string, unknown>[],
   createdSession: vi.fn(),
   expiredSession: vi.fn(),
-  couponId: null as string | null,
-  couponRedeemed: 0,
   educationGo: false,
-  offerSpots: null as number | null,
   duringUpdate: undefined as (() => void) | undefined,
   duringRetrieve: undefined as (() => void) | undefined,
   duringList: undefined as (() => void) | undefined,
@@ -28,16 +25,6 @@ vi.mock("@/lib/usage", async (importOriginal) => ({
 }));
 // The procedure budgets are covered elsewhere; these tests call checkout more often.
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
-vi.mock("@/lib/billing-offers", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/billing-offers")>();
-  return {
-    ...actual,
-    getFlashOfferCouponId: () => state.couponId,
-    getFlashOfferLimit: (
-      ...[record, timesRedeemed, options]: Parameters<typeof actual.getFlashOfferLimit>
-    ) => actual.getFlashOfferLimit(record, timesRedeemed, { spots: state.offerSpots, ...options }),
-  };
-});
 vi.mock("@/lib/billing-card-usage", () => ({
   claimCardVerification: vi.fn(),
   getBillingFingerprintUpdates: async () => ({ paymentMethodFingerprint: null }),
@@ -54,14 +41,6 @@ vi.mock("@/lib/stripe", () => ({
             recurring: { interval: "month" },
           },
         ],
-      }),
-    },
-    coupons: {
-      retrieve: async (id: string) => ({
-        id,
-        valid: true,
-        percent_off: 25,
-        times_redeemed: state.couponRedeemed,
       }),
     },
     subscriptions: {
@@ -201,7 +180,6 @@ beforeEach(() => {
     status: "active",
     mode: "subscription",
     firstPaidAt: new Date(),
-    flashOfferEndsAt: new Date(),
     checkoutSessionId: null,
   };
   state.subscriptions = [subscription("active", "plus_monthly")];
@@ -209,9 +187,6 @@ beforeEach(() => {
   state.checkoutSession = {};
   state.createdSession.mockResolvedValue({ id: "cs_new", client_secret: "secret" });
   state.expiredSession.mockResolvedValue({});
-  state.couponId = null;
-  state.couponRedeemed = 0;
-  state.offerSpots = null;
   state.duringUpdate = undefined;
   state.duringRetrieve = undefined;
   state.duringList = undefined;
@@ -255,7 +230,6 @@ test("a stored open session is not handed back once a guard refuses checkout", a
   state.checkoutSession = openSession({
     planId: "go_monthly",
     priceId: "price_go_monthly",
-    flashOfferCoupon: "none",
   });
   await expect(caller().createCheckoutSession({ planId: "go_monthly" })).rejects.toThrow(
     "You already have an active subscription",
@@ -279,7 +253,6 @@ test("a matching open session is reused", async () => {
   state.checkoutSession = openSession({
     planId: "plus_yearly",
     priceId: "price_plus_yearly",
-    flashOfferCoupon: "none",
   });
   await expect(caller().createCheckoutSession({ planId: "plus_yearly" })).resolves.toEqual({
     sessionId: "cs_old",
@@ -289,18 +262,13 @@ test("a matching open session is reused", async () => {
   expect(state.expiredSession).not.toHaveBeenCalled();
 });
 
-test.each([
-  ["a flash offer granted after it was opened", "none", "coupon_flash"],
-  ["an ended flash offer", "coupon_flash", null],
-])("an open session from before %s is expired and replaced", async (_, stored, current) => {
-  Object.assign(state.record, freeRecord, { flashOfferEndsAt: new Date(Date.now() + 60_000) });
+test("an open session carrying the removed first-purchase coupon is expired and replaced", async () => {
+  Object.assign(state.record, freeRecord);
   state.subscriptions = [];
-  state.couponId = current;
-  if (!current) state.record.flashOfferEndsAt = new Date(Date.now() - 60_000);
   state.checkoutSession = openSession({
     planId: "plus_yearly",
     priceId: "price_plus_yearly",
-    flashOfferCoupon: stored,
+    flashOfferCoupon: "coupon_flash",
   });
 
   await expect(caller().createCheckoutSession({ planId: "plus_yearly" })).resolves.toMatchObject({
@@ -309,31 +277,9 @@ test.each([
 
   expect(state.expiredSession).toHaveBeenCalledWith("cs_old", {}, expect.anything());
   const [params] = state.createdSession.mock.calls[0];
-  expect(params.discounts).toEqual(current ? [{ coupon: current }] : undefined);
-  expect(params.metadata).toMatchObject({ flashOfferCoupon: current ?? "none" });
+  expect(params.discounts).toBeUndefined();
+  expect(params.allow_promotion_codes).toBe(true);
   expect(state.record.checkoutSessionId).toBe("cs_new");
-});
-
-test.each([
-  ["while spots are open, a never-paid account gets the offer without a timer", 1, null, true],
-  ["once every spot is taken, checkout is full price", 2, null, false],
-  ["an account that paid before gets no spot", 0, new Date(), false],
-])("%s", async (_, redeemed, firstPaidAt, discounted) => {
-  Object.assign(state.record, freeRecord, {
-    checkoutSessionId: null,
-    firstPaidAt,
-    flashOfferEndsAt: new Date(Date.now() - 60_000),
-  });
-  state.subscriptions = [];
-  state.couponId = "coupon_flash";
-  state.offerSpots = 2;
-  state.couponRedeemed = redeemed;
-
-  await caller().createCheckoutSession({ planId: "plus_yearly" });
-
-  const [params] = state.createdSession.mock.calls[0];
-  expect(params.discounts).toEqual(discounted ? [{ coupon: "coupon_flash" }] : undefined);
-  expect(params.allow_promotion_codes).toBe(discounted ? undefined : true);
 });
 
 test("an open session for another plan is expired before a new one is created", async () => {
@@ -342,7 +288,6 @@ test("an open session for another plan is expired before a new one is created", 
   state.checkoutSession = openSession({
     planId: "pro_monthly",
     priceId: "price_pro_monthly",
-    flashOfferCoupon: "none",
   });
   await caller().createCheckoutSession({ planId: "plus_monthly" });
   expect(state.expiredSession).toHaveBeenCalledWith("cs_old", {}, expect.anything());

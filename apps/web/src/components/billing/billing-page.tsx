@@ -5,7 +5,6 @@ import { SettingsPageShell } from "../settings-page-shell";
 import { CardVerificationCard } from "./card-verification-card";
 import { BillingChangePlanDialog } from "./billing-change-plan-dialog";
 import { BillingCurrentPlanCard } from "./billing-current-plan-card";
-import { BillingFlashOfferBanner } from "./billing-flash-offer-banner";
 import { BillingMaxModeCard } from "./billing-max-mode-card";
 import { hasMaxModeCredits } from "./max-mode-credits-panel";
 import { BillingPlansSection } from "./billing-plans-section";
@@ -62,7 +61,6 @@ function BillingPageContent() {
     enableMaxMode,
     estimateQuery,
     errored,
-    flashOffer,
     handleCancelClick,
     handleChangePlanClick,
     handleCheckout,
@@ -93,7 +91,6 @@ function BillingPageContent() {
     setHasAgreed,
     setPlanInterval,
     setShredOpen,
-    showYearlyPlans,
     shredOpen,
     statusQuery,
     usageQuery,
@@ -114,15 +111,6 @@ function BillingPageContent() {
 
   return (
     <SettingsPageShell title={title} width="wide">
-      {flashOffer && (
-        <BillingFlashOfferBanner
-          limit={flashOffer.limit}
-          percentOff={flashOffer.percentOff}
-          isUpTo={flashOffer.isUpTo}
-          onViewOffer={showYearlyPlans}
-        />
-      )}
-
       <PageSection layout="stacked">
         <PageSectionHeader>
           <PageSectionTitle>{t("Overview")}</PageSectionTitle>
@@ -135,11 +123,13 @@ function BillingPageContent() {
             currentPlan={currentPlan}
             activePlanId={activePlanId}
             cancelDate={cancelDate}
-            pendingPlanChange={statusQuery.data?.pendingPlanChange ?? null}
+            pendingPlanChange={
+              hasActiveSubscription ? (statusQuery.data?.pendingPlanChange ?? null) : null
+            }
             maxPlan={maxPlan}
             keepPlanPending={cancelPlanChange.isPending}
             onKeepPlan={() => cancelPlanChange.mutate()}
-            currentPeriodEnd={statusQuery.data?.currentPeriodEnd}
+            currentPeriodEnd={isSubscribed ? statusQuery.data?.currentPeriodEnd : null}
             stripeCustomerId={statusQuery.data?.stripeCustomerId}
             hasActiveSubscription={hasActiveSubscription}
             portalPending={portal.isPending}

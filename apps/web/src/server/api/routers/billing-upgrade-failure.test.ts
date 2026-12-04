@@ -9,7 +9,6 @@ const state = vi.hoisted(() => ({
   subscription: {} as Record<string, unknown>,
   prices: null as Array<{ lookup_key: string; [key: string]: unknown }> | null,
   subscriptions: null as Record<string, unknown>[] | null,
-  flashOfferCouponId: null as string | null,
   update: vi.fn(),
   intent: vi.fn(),
   checkoutSessionsCreate: vi.fn(async () => ({
@@ -17,16 +16,11 @@ const state = vi.hoisted(() => ({
     client_secret: "cs_secret_1",
   })),
   checkoutSessionsRetrieve: vi.fn(),
-  couponsRetrieve: vi.fn(),
   schedules: { create: vi.fn(), retrieve: vi.fn(), update: vi.fn(), release: vi.fn() },
 }));
 vi.mock("@/db/drizzle", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: vi.fn() } } }));
 vi.mock("@/lib/billing-config", () => ({ isBillingDisabled: false }));
-vi.mock("@/lib/billing-offers", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/billing-offers")>();
-  return { ...actual, getFlashOfferCouponId: () => state.flashOfferCouponId };
-});
 vi.mock("@/lib/team-billing", () => ({
   getOrgMemberCount: vi.fn(async () => 2),
   updateTeamSeatCount: vi.fn(),
@@ -35,7 +29,6 @@ vi.mock("@/lib/billing-card-usage", () => ({
   claimCardVerification: vi.fn(),
   getBillingFingerprintUpdates: vi.fn(),
   getCustomerPrimaryCardInfo: vi.fn(),
-  grantCardVerificationFlashOffer: vi.fn(async () => true),
 }));
 vi.mock("@/lib/stripe", () => ({
   stripe: {
@@ -66,9 +59,6 @@ vi.mock("@/lib/stripe", () => ({
         create: state.checkoutSessionsCreate,
         retrieve: state.checkoutSessionsRetrieve,
       },
-    },
-    coupons: {
-      retrieve: state.couponsRetrieve,
     },
     subscriptionSchedules: state.schedules,
     paymentIntents: { retrieve: state.intent },
@@ -127,7 +117,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.prices = null;
   state.subscriptions = null;
-  state.flashOfferCouponId = null;
   state.schedules.release.mockResolvedValue({});
   state.checkoutSessionsCreate.mockResolvedValue({
     id: "cs_team_1",
@@ -387,77 +376,6 @@ test("failed team upgrade restores the replaced pending downgrade schedule", asy
       metadata: { pendingPlanId: "pro_team_monthly" },
     }),
   );
-});
-
-test("plans query does not attach a flash offer badge to JPY plans that are not in the offer", async () => {
-  state.record.firstPaidAt = null;
-  state.record.flashOfferEndsAt = new Date(Date.now() + 3_600_000);
-  state.flashOfferCouponId = "coupon_flash";
-  state.couponsRetrieve.mockResolvedValue({
-    id: "coupon_flash",
-    valid: true,
-    percent_off: 50,
-    times_redeemed: 0,
-  });
-  state.prices = [
-    {
-      id: "price_go",
-      lookup_key: "go_monthly",
-      currency: "usd",
-      unit_amount: 1000,
-      currency_options: { jpy: { unit_amount: 1500 } },
-      recurring: { interval: "month", interval_count: 1 },
-    },
-    {
-      id: "price_plus_m",
-      lookup_key: "plus_monthly",
-      currency: "usd",
-      unit_amount: 1000,
-      currency_options: { jpy: { unit_amount: 1500 } },
-      recurring: { interval: "month", interval_count: 1 },
-    },
-    {
-      id: "price_plus_y",
-      lookup_key: "plus_yearly",
-      currency: "usd",
-      unit_amount: 1000,
-      currency_options: { jpy: { unit_amount: 1500 } },
-      recurring: { interval: "year", interval_count: 1 },
-    },
-    {
-      id: "price_pro_m",
-      lookup_key: "pro_monthly",
-      currency: "usd",
-      unit_amount: 1000,
-      currency_options: { jpy: { unit_amount: 1500 } },
-      recurring: { interval: "month", interval_count: 1 },
-    },
-    {
-      id: "price_pro_y",
-      lookup_key: "pro_yearly",
-      currency: "usd",
-      unit_amount: 1000,
-      currency_options: { jpy: { unit_amount: 1500 } },
-      recurring: { interval: "year", interval_count: 1 },
-    },
-  ];
-
-  const { plans } = await billingRouter.createCaller(context({ country: "JP" })).plans();
-  const proMonthly = plans.find((plan) => plan.id === "pro_monthly");
-  const proYearly = plans.find((plan) => plan.id === "pro_yearly");
-
-  expect(proMonthly).toMatchObject({
-    currency: "jpy",
-    amount: 1500,
-    originalAmount: null,
-    limitedTimeOffer: null,
-  });
-  expect(proYearly).toMatchObject({
-    currency: "jpy",
-    amount: 750,
-    originalAmount: 1500,
-  });
-  expect(proYearly?.limitedTimeOffer).not.toBeNull();
 });
 
 test("createTeamCheckoutSession allows resubscribing after a canceled subscription with cancel_at_period_end and never writes pending status", async () => {

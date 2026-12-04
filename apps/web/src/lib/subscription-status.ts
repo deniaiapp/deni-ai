@@ -22,6 +22,18 @@ export function resolveSubscriptionStatus(
     : subscription.status;
 }
 
+/**
+ * The scheduled cancellation stored for a Stripe subscription. Stripe keeps
+ * `cancel_at` on an ended subscription; storing it would read as a cancellation
+ * still ahead, so it is dropped once the subscription has ended.
+ */
+export function resolveSubscriptionCancelAt(
+  subscription: Pick<Stripe.Subscription, "status" | "cancel_at">,
+) {
+  if (subscription.status === "canceled") return null;
+  return subscription.cancel_at ?? null;
+}
+
 /** Dispute outcomes that leave the funds with the merchant. */
 const SETTLED_DISPUTE_STATUSES = new Set(["won", "warning_closed"]);
 

@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, like, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { z } from "zod";
 import { billing, member, user } from "@/db/schema";
@@ -13,11 +13,7 @@ import {
   isMaxPlan,
   isTeamPlan,
 } from "@/lib/billing";
-import {
-  type CardFunding,
-  claimCardVerification,
-  grantCardVerificationFlashOffer,
-} from "@/lib/billing-card-usage";
+import { type CardFunding, claimCardVerification } from "@/lib/billing-card-usage";
 import { isBillingDisabled } from "@/lib/billing-config";
 import { unchangedBillingSnapshot } from "@/lib/billing-snapshot";
 import {
@@ -27,13 +23,8 @@ import {
 } from "@/lib/cancellation-feedback";
 import { recordCancellationFeedback } from "@/lib/cancellation-feedback-record";
 import { getAccountDeletionStatus, getCardRemovalBlocker } from "@/lib/account-deletion-billing";
-import {
-  createFlashOfferEndAt,
-  getFlashOfferCouponId,
-  getFlashOfferLimit,
-  isFlashOfferPlan,
-} from "@/lib/billing-offers";
-import { resolveSubscriptionStatus } from "@/lib/subscription-status";
+import { resolveSubscriptionCancelAt, resolveSubscriptionStatus } from "@/lib/subscription-status";
+import { canonicalTeamBillingRow } from "@/lib/team-billing-record";
 import {
   disableMaxMode,
   enableMaxMode,
@@ -119,6 +110,16 @@ function resolvePlanQuantity(planId: string, quantity: number | undefined) {
 }
 
 type BillingRecord = typeof billing.$inferSelect;
+
+/**
+ * Whether the synced row has a subscription to act on. An ended subscription keeps
+ * its id on the row (status `inactive`), and Stripe refuses to update it.
+ */
+function hasLiveSubscription<T extends Pick<BillingRecord, "stripeSubscriptionId" | "status">>(
+  record: T,
+): record is T & { stripeSubscriptionId: string } {
+  return Boolean(record.stripeSubscriptionId) && record.status !== "inactive";
+}
 const ACTIVE_SUB_STATUSES = new Set(["trialing", "active", "past_due"]);
 const billingEnabledProcedure = protectedProcedure.use(({ ctx, next }) => {
   // Anonymous guest sessions have placeholder email addresses and must not
@@ -297,63 +298,6 @@ async function restorePendingPlanChange(
   });
 }
 
-async function getFlashOfferCoupon() {
-  const couponId = getFlashOfferCouponId();
-  if (!couponId) {
-    return null;
-  }
-
-  try {
-    // Amount-off coupons list their other currencies' amounts in currency_options.
-    return await stripe.coupons.retrieve(couponId, { expand: ["currency_options"] });
-  } catch (error) {
-    console.warn("Failed to load flash offer coupon", error);
-    return null;
-  }
-}
-
-/** The flash offer coupon and limit a personal billing record can use now, or null. */
-async function resolveFlashOffer(
-  record: Pick<BillingRecord, "firstPaidAt" | "flashOfferEndsAt"> | null | undefined,
-) {
-  // Skip the Stripe read when no offer can apply whatever the coupon's count is.
-  if (!getFlashOfferLimit(record, 0)) {
-    return null;
-  }
-
-  const coupon = await getFlashOfferCoupon();
-  if (!coupon?.valid) {
-    return null;
-  }
-
-  const limit = getFlashOfferLimit(record, coupon.times_redeemed);
-  return limit ? { coupon, limit } : null;
-}
-
-function applyCouponToAmount(
-  amount: number | null | undefined,
-  coupon: Stripe.Coupon | null | undefined,
-  currency: string | null | undefined,
-) {
-  if (amount == null || !coupon || !coupon.valid) {
-    return amount ?? null;
-  }
-
-  if (coupon.percent_off != null) {
-    return Math.max(0, Math.round(amount * (1 - coupon.percent_off / 100)));
-  }
-
-  const amountOff =
-    !coupon.currency || !currency || coupon.currency.toLowerCase() === currency.toLowerCase()
-      ? coupon.amount_off
-      : coupon.currency_options?.[currency.toLowerCase()]?.amount_off;
-  if (amountOff != null) {
-    return Math.max(0, amount - amountOff);
-  }
-
-  return amount;
-}
-
 async function fetchUserProfile(ctx: ProtectedContext, userId: string) {
   const [profile] = await ctx.db
     .select({
@@ -411,14 +355,16 @@ async function ensureBillingRecord(ctx: ProtectedContext, userId: string) {
       code: "PRECONDITION_FAILED",
       message: "Account deletion is in progress.",
     });
-  if (initial && (initial.firstPaidAt || initial.flashOfferEndsAt)) return initial;
+  if (initial) return initial;
 
   // Release pooled reads before Stripe I/O. The account idempotency key keeps
   // concurrent creators on one customer; the transaction below rechecks the row.
-  const profile = initial ? null : await fetchUserProfile(ctx, userId);
-  const customer = profile
-    ? await findOrCreateStripeCustomer({ email: profile.email, name: profile.name, userId })
-    : null;
+  const profile = await fetchUserProfile(ctx, userId);
+  const customer = await findOrCreateStripeCustomer({
+    email: profile.email,
+    name: profile.name,
+    userId,
+  });
   return ctx.db.transaction(async (tx) => {
     // Serialize creation for this account across concurrent checkout and card requests.
     await tx.execute(
@@ -430,25 +376,7 @@ async function ensureBillingRecord(ctx: ProtectedContext, userId: string) {
       .where(and(eq(billing.userId, userId), isNull(billing.organizationId)))
       .limit(1);
 
-    if (existing[0]) {
-      const record = existing[0];
-      if (!record.firstPaidAt && !record.flashOfferEndsAt) {
-        const [updated] = await tx
-          .update(billing)
-          .set({
-            flashOfferEndsAt: createFlashOfferEndAt(),
-            updatedAt: new Date(),
-          })
-          .where(and(eq(billing.userId, userId), isNull(billing.organizationId)))
-          .returning();
-
-        return updated ?? record;
-      }
-
-      return record;
-    }
-
-    if (!customer) throw new Error("Personal billing record disappeared during creation");
+    if (existing[0]) return existing[0];
 
     const [created] = await tx
       .insert(billing)
@@ -456,7 +384,6 @@ async function ensureBillingRecord(ctx: ProtectedContext, userId: string) {
         userId,
         stripeCustomerId: customer.id,
         status: "inactive",
-        flashOfferEndsAt: createFlashOfferEndAt(),
       })
       .onConflictDoNothing()
       .returning();
@@ -528,7 +455,7 @@ async function syncSubscription(
     updates.priceId = price?.id;
     updates.planId = plan?.id ?? billingRecord.planId;
     updates.planQuantity = getLicensedSubscriptionItem(subscription)?.quantity ?? null;
-    updates.cancelAt = subscription.cancel_at;
+    updates.cancelAt = resolveSubscriptionCancelAt(subscription);
     // An ended subscription keeps its last period end, so "canceled" would read
     // as a grace period. Match the webhook: ended subscriptions are inactive.
     updates.status = resolveSubscriptionStatus(subscription);
@@ -572,14 +499,12 @@ async function reuseOpenCheckoutSession({
   planId,
   priceId,
   quantity,
-  offerCouponId,
 }: {
   checkoutSessionId: string | null | undefined;
   userId: string;
   planId: string;
   priceId: string;
   quantity: number;
-  offerCouponId: string;
 }) {
   if (!checkoutSessionId) {
     return null;
@@ -602,7 +527,8 @@ async function reuseOpenCheckoutSession({
       session.metadata?.priceId === priceId &&
       // Sessions from before plans had a quantity were all for one unit.
       (session.metadata?.quantity ?? "1") === String(quantity) &&
-      session.metadata?.flashOfferCoupon === offerCouponId &&
+      // A session opened while the removed first-purchase offer ran carries its coupon.
+      (session.metadata?.flashOfferCoupon ?? "none") === "none" &&
       session.client_secret
     ) {
       return session;
@@ -626,13 +552,9 @@ export const billingRouter = router({
     .query(async ({ ctx }) => getAccountDeletionStatus(ctx.userId)),
   plans: billingEnabledProcedure.use(stripeRead("plans")).query(async ({ ctx }) => {
     const candidatePlans = billingPlans.filter((p) => !isTeamPlan(p.id));
-    const billingRecord = await ensureBillingRecord(ctx, ctx.userId);
-    const [flashOffer, candidatePrices] = await Promise.all([
-      resolveFlashOffer(billingRecord),
-      // Max is listed once its price exists in Stripe, so a deployment that has not
-      // created it yet still shows the other plans.
-      getPricesForPlans(candidatePlans, (plan) => isMaxPlan(plan.id)),
-    ]);
+    // Max is listed once its price exists in Stripe, so a deployment that has not
+    // created it yet still shows the other plans.
+    const candidatePrices = await getPricesForPlans(candidatePlans, (plan) => isMaxPlan(plan.id));
     const priced = candidatePlans.flatMap((plan, index) => {
       const price = candidatePrices[index];
       return price ? [{ plan, price }] : [];
@@ -641,23 +563,16 @@ export const billingRouter = router({
     const plans = priced.map(({ plan, price }) => {
       const mode = deriveModeFromPrice(price);
       const { amount, currency } = priceInCurrency(price, displayCurrency);
-      const discountedAmount =
-        flashOffer && isFlashOfferPlan(plan.id)
-          ? applyCouponToAmount(amount, flashOffer.coupon, currency)
-          : amount;
       return {
         id: plan.id,
         lookupKey: plan.lookupKey,
         mode,
         priceId: price.id,
-        amount: discountedAmount,
-        originalAmount: discountedAmount !== amount ? amount : null,
+        amount,
         currency,
         interval: price.recurring?.interval ?? null,
         intervalCount: price.recurring?.interval_count ?? 1,
         isTeamPlan: false,
-        // Only advertise the offer when the coupon actually lowers this price.
-        limitedTimeOffer: flashOffer && discountedAmount !== amount ? flashOffer.limit : null,
         // On Max the amount above is the price of one unit.
         quantity: isMaxPlan(plan.id)
           ? { min: MAX_PLAN_MIN_QUANTITY, max: MAX_PLAN_MAX_QUANTITY }
@@ -666,64 +581,6 @@ export const billingRouter = router({
     });
 
     return { plans };
-  }),
-  /**
-   * App-wide flash offer promo for users who have never paid: every such user
-   * while spots are open, else card-verified users with a running timer.
-   * Read-only: unlike `plans`, it never creates a billing record or starts the timer.
-   */
-  flashOffer: protectedProcedure.use(stripeRead("flashOffer")).query(async ({ ctx }) => {
-    if (isBillingDisabled || ctx.session?.user?.isAnonymous) return null;
-
-    const [record] = await ctx.db
-      .select({
-        cardVerifiedAt: billing.cardVerifiedAt,
-        firstPaidAt: billing.firstPaidAt,
-        flashOfferEndsAt: billing.flashOfferEndsAt,
-        status: billing.status,
-      })
-      .from(billing)
-      .where(and(eq(billing.userId, ctx.userId), isNull(billing.organizationId)))
-      .limit(1);
-    if (record?.firstPaidAt || ACTIVE_SUB_STATUSES.has(record?.status ?? "")) return null;
-    const limit = getFlashOfferLimit(record, 0);
-    // Timer offers are only advertised app-wide after card verification.
-    if (!limit || (limit.kind === "timer" && !record?.cardVerifiedAt)) return null;
-
-    const [teamRecord] = await ctx.db
-      .select({ id: billing.id })
-      .from(billing)
-      .innerJoin(member, eq(billing.organizationId, member.organizationId))
-      .where(
-        and(
-          eq(member.userId, ctx.userId),
-          isNotNull(billing.organizationId),
-          inArray(billing.status, [...ACTIVE_SUB_STATUSES]),
-        ),
-      )
-      .limit(1);
-    if (teamRecord) return null;
-
-    const offer = await resolveFlashOffer(record);
-    if (!offer) return null;
-    const offerPlans = billingPlans.filter((p) => !isTeamPlan(p.id) && isFlashOfferPlan(p.id));
-    const prices = await getPricesForPlans(offerPlans);
-    const percents = prices
-      .map((price) => {
-        const amount = applyCouponToAmount(price.unit_amount, offer.coupon, price.currency);
-        return amount != null && price.unit_amount
-          ? Math.round((1 - amount / price.unit_amount) * 100)
-          : 0;
-      })
-      .filter((percent) => percent > 0);
-    if (percents.length === 0) return null;
-
-    const percentOff = Math.max(...percents);
-    return {
-      ...offer.limit,
-      percentOff,
-      isUpTo: Math.min(...percents) !== percentOff,
-    };
   }),
   status: billingEnabledProcedure.use(stripeRead("status")).query(async ({ ctx }) => {
     const details: { pendingPlanChange: PendingPlanChange | null } = { pendingPlanChange: null };
@@ -745,6 +602,7 @@ export const billingRouter = router({
           and(
             eq(member.userId, ctx.userId),
             isNotNull(billing.organizationId),
+            canonicalTeamBillingRow(),
             like(billing.planId, "pro_team%"),
           ),
         ),
@@ -819,9 +677,6 @@ export const billingRouter = router({
 
       const price = await getPriceForPlan(plan);
       const mode = deriveModeFromPrice(price);
-      const flashOffer = isFlashOfferPlan(plan.id) ? await resolveFlashOffer(billingRecord) : null;
-      // Recorded on the session so a reused session always matches the current offer.
-      const offerCouponId = flashOffer ? flashOffer.coupon.id : "none";
 
       // Guards run before any reuse: a stored open session must not outlive them.
       // Ended subscriptions keep `cancel_at_period_end`, so they are skipped.
@@ -855,7 +710,6 @@ export const billingRouter = router({
         planId: plan.id,
         priceId: price.id,
         quantity,
-        offerCouponId,
       });
 
       if (reusableSession) {
@@ -885,7 +739,6 @@ export const billingRouter = router({
             planId: plan.id,
             priceId: price.id,
             quantity: String(quantity),
-            flashOfferCoupon: offerCouponId,
           },
           subscription_data: {
             metadata: {
@@ -893,9 +746,8 @@ export const billingRouter = router({
               planId: plan.id,
             },
           },
-          discounts: flashOffer ? [{ coupon: flashOffer.coupon.id }] : undefined,
           payment_method_options: checkoutCardPaymentMethodOptions,
-          allow_promotion_codes: flashOffer ? undefined : true,
+          allow_promotion_codes: true,
           return_url: `${new URL(env.NEXT_PUBLIC_BETTER_AUTH_URL).origin}/settings/billing/checkout/{CHECKOUT_SESSION_ID}`,
         },
         customCheckoutRequestOptions,
@@ -978,7 +830,7 @@ export const billingRouter = router({
       }
 
       const subscriptionState = await syncSubscription(ctx, ctx.userId);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active subscription found. Start with checkout instead.",
@@ -1069,7 +921,7 @@ export const billingRouter = router({
         planQuantity: quantity,
         priceId: price.id,
         mode,
-        status: updated.cancel_at_period_end ? "canceled" : updated.status,
+        status: resolveSubscriptionStatus(updated),
         currentPeriodEnd: getSubscriptionPeriodEndDate(updated),
         stripeSubscriptionId: updated.id,
       };
@@ -1107,7 +959,7 @@ export const billingRouter = router({
     .use(stripeWrite("cancelPlanChange"))
     .mutation(async ({ ctx }) => {
       const subscriptionState = await syncSubscription(ctx, ctx.userId);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active subscription found. Start with checkout instead.",
@@ -1123,7 +975,7 @@ export const billingRouter = router({
     .input(z.object({ feedback: cancellationFeedbackSchema.optional() }).optional())
     .mutation(async ({ ctx, input }) => {
       const subscriptionState = await syncSubscription(ctx, ctx.userId);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active subscription to cancel.",
@@ -1148,8 +1000,8 @@ export const billingRouter = router({
       });
 
       const updates: Partial<BillingRecord> = {
-        status: canceled.cancel_at_period_end ? "canceled" : canceled.status,
-        cancelAt: canceled.cancel_at ?? null,
+        status: resolveSubscriptionStatus(canceled),
+        cancelAt: resolveSubscriptionCancelAt(canceled),
         currentPeriodEnd:
           getSubscriptionPeriodEndDate(canceled) ?? subscriptionState.currentPeriodEnd,
       };
@@ -1185,7 +1037,7 @@ export const billingRouter = router({
     .use(stripeWrite("resumeSubscription"))
     .mutation(async ({ ctx }) => {
       const subscriptionState = await syncSubscription(ctx, ctx.userId);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No subscription to resume.",
@@ -1203,8 +1055,8 @@ export const billingRouter = router({
         (subscriptionState.planId ? findPlanById(subscriptionState.planId) : null);
 
       const updates: Partial<BillingRecord> = {
-        status: resumed.status,
-        cancelAt: resumed.cancel_at ?? null,
+        status: resolveSubscriptionStatus(resumed),
+        cancelAt: resolveSubscriptionCancelAt(resumed),
         currentPeriodEnd: getSubscriptionPeriodEndDate(resumed),
         stripeSubscriptionId: resumed.id,
         priceId: price?.id ?? subscriptionState.priceId,
@@ -1269,7 +1121,7 @@ export const billingRouter = router({
 
       const subscriptionState = await syncSubscription(ctx, ctx.userId);
 
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active subscription to estimate against.",
@@ -1534,11 +1386,6 @@ export const billingRouter = router({
       } catch (err) {
         console.warn("[billing] Failed to set default payment method", err);
       }
-
-      // Card holders can pay right away: give them a one-time flash offer.
-      await grantCardVerificationFlashOffer(ctx.db, ctx.userId).catch((err) => {
-        console.warn("[billing] Failed to grant card verification flash offer", err);
-      });
 
       const saved = eligibility.record;
 

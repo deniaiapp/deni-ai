@@ -1,18 +1,11 @@
-import { Clock } from "lucide-react";
 import { useExtracted, useLocale } from "use-intl";
 import type { ClientPlan, IndividualPlanId } from "@/lib/billing";
 import { useBillingPlanCopy } from "@/lib/billing-plan-copy";
 import { formatMinorCurrency } from "@/lib/currency";
 import { useFormatPriceParts } from "@/lib/use-format-price-parts";
 import { cn } from "@/lib/utils";
-import { OfferCountdown } from "./offer-countdown";
 import { PlanHighlights } from "./plan-highlights";
-import {
-  calculateYearlySavingsPercent,
-  getOfferPercentOff,
-  useFormatPriceLabel,
-  useTierLabel,
-} from "./billing-utils";
+import { calculateYearlySavingsPercent, useFormatPriceLabel, useTierLabel } from "./billing-utils";
 import { Badge } from "@deniai/ui/components/badge";
 import { Button } from "@deniai/ui/components/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@deniai/ui/components/card";
@@ -55,8 +48,6 @@ export function PlanCard({
   const formatPriceParts = useFormatPriceParts();
   const getTierLabel = useTierLabel();
   const planCopy = useBillingPlanCopy(plan.id);
-  const offerPercentOff = getOfferPercentOff(plan);
-  const offer = offerPercentOff > 0 ? plan.limitedTimeOffer : null;
   const canChange = status.hasActiveSubscription && !cancelDate && !status.isCurrent;
   // Switching plans needs a renewing subscription.
   const isBlockedByCancel =
@@ -106,7 +97,6 @@ export function PlanCard({
       className={cn(
         "px-(--card-spacing) @xl/plans:@max-3xl/plans:grid @xl/plans:@max-3xl/plans:grid-cols-2 @xl/plans:@max-3xl/plans:grid-rows-[auto_auto_1fr] @xl/plans:@max-3xl/plans:gap-x-8 @3xl/plans:row-span-4 @3xl/plans:grid @3xl/plans:grid-rows-subgrid",
         interval === "yearly" && "border-foreground/20 bg-muted/20",
-        offer && "border-amber-500/50 ring-2 ring-amber-500/25 dark:ring-amber-500/25",
         status.isCurrent && "border-foreground ring-1 ring-foreground/10",
       )}
     >
@@ -114,11 +104,7 @@ export function PlanCard({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="font-semibold">{tierName}</CardTitle>
-            {offer ? (
-              <Badge className="border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                {t("{percent}% off", { percent: offerPercentOff.toString() })}
-              </Badge>
-            ) : interval === "yearly" && savingsPercent > 0 ? (
+            {interval === "yearly" && savingsPercent > 0 ? (
               <Badge className="border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                 {t("Save {percent}%", { percent: savingsPercent.toString() })}
               </Badge>
@@ -156,19 +142,6 @@ export function PlanCard({
                 </span>
               )}
             </div>
-            {plan.originalAmount && plan.currency && (
-              <p className="text-sm text-muted-foreground line-through">
-                {formatMinorCurrency(
-                  plan.originalAmount,
-                  plan.currency,
-                  {
-                    currencyDisplay: "code",
-                    maximumFractionDigits: 0,
-                  },
-                  locale,
-                )}
-              </p>
-            )}
           </div>
         ) : (
           <div className="text-2xl font-semibold tracking-tight">{formatPriceLabel(plan)}</div>
@@ -188,13 +161,6 @@ export function PlanCard({
           </div>
         )}
         {planCopy.note && <p className="text-xs text-muted-foreground">{planCopy.note}</p>}
-        {offer?.kind === "timer" && (
-          <div className="flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
-            <Clock className="size-4" />
-            <span>{t("Offer ends in")}</span>
-            <OfferCountdown endsAt={offer.endsAt} className="font-mono font-semibold" />
-          </div>
-        )}
       </div>
       <Button
         className="h-auto min-h-12 w-full flex-col gap-1 py-3 font-medium @xl/plans:@max-3xl/plans:col-start-1 @xl/plans:@max-3xl/plans:row-start-3 @xl/plans:@max-3xl/plans:self-end"

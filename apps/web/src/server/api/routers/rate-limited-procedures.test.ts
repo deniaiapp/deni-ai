@@ -44,7 +44,6 @@ beforeEach(() => mocks.checkRateLimit.mockClear());
 test.each([
   ["billing.accountDeletionStatus", 10, () => billing.accountDeletionStatus()],
   ["billing.plans", 30, () => billing.plans()],
-  ["billing.flashOffer", 30, () => billing.flashOffer()],
   ["billing.status", 30, () => billing.status()],
   ["billing.getCheckoutSession", 30, () => billing.getCheckoutSession({ sessionId: "cs_1" })],
   ["billing.estimatePlanChange", 30, () => billing.estimatePlanChange({ planId: "pro_monthly" })],

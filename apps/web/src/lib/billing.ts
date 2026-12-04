@@ -1,5 +1,3 @@
-import type { FlashOfferLimit } from "@/lib/billing-offers";
-
 import {
   type BillingPlanId,
   getPlanTier,
@@ -24,12 +22,10 @@ export type ClientPlan = {
   priceId: string | null;
   mode: "subscription" | "payment" | null;
   amount: number | null;
-  originalAmount?: number | null;
   currency: string | null;
   interval: string | null;
   intervalCount: number;
   isTeamPlan: boolean;
-  limitedTimeOffer?: FlashOfferLimit | null;
   /**
    * Max only: `amount` is the price of one unit, and the subscriber pays for a
    * quantity of units in this range (@deniai/billing max-plan.ts).

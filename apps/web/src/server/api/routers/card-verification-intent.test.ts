@@ -16,7 +16,7 @@ vi.mock("@/lib/stripe", () => ({
 const { billingRouter } = await import("./billing");
 
 // An existing personal billing row, so no customer is created.
-const record = { stripeCustomerId: "cus_1", flashOfferEndsAt: new Date(0), deletionPending: false };
+const record = { stripeCustomerId: "cus_1", deletionPending: false };
 const billing = billingRouter.createCaller({
   db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => [record] }) }) }) },
   session: { session: { userId: "user-1" }, user: { id: "user-1", isAnonymous: false } },

@@ -3,16 +3,28 @@ import { getPlanTier, MAX_PLAN_NAME } from "@/lib/billing";
 import { formatMinorCurrency } from "@/lib/currency";
 import { useExtracted, useLocale } from "use-intl";
 
-export const ACTIVE_STATUSES = new Set(["active", "trialing", "paid"]);
-export const BILLING_PLANS_SECTION_ID = "billing-plans";
+// `past_due` still has its plan (the server and the usage engine count it), so the
+// page must show it as subscribed: otherwise it reads "Free" and offers a checkout
+// the server refuses.
+export const ACTIVE_STATUSES = new Set(["active", "trialing", "past_due", "paid"]);
 
-/** Whole-percent discount of a limited-time offer price, or 0 when none applies. */
-export function getOfferPercentOff(plan: ClientPlan | null | undefined) {
-  if (!plan?.limitedTimeOffer || !plan.originalAmount || plan.amount == null) {
-    return 0;
-  }
-  return Math.round((1 - plan.amount / plan.originalAmount) * 100);
+/**
+ * Whether a billing status still grants its plan: a running subscription, or one
+ * set to cancel whose paid period has not ended. An ended row keeps its plan id,
+ * dates and cancel date, so read those only when this holds.
+ */
+export function isLiveBillingStatus(
+  status: string | null | undefined,
+  currentPeriodEnd: Date | string | null | undefined,
+) {
+  if (ACTIVE_STATUSES.has(status ?? "")) return true;
+  return (
+    status === "canceled" &&
+    currentPeriodEnd != null &&
+    new Date(currentPeriodEnd).getTime() > Date.now()
+  );
 }
+export const BILLING_PLANS_SECTION_ID = "billing-plans";
 
 export function useFormatPriceLabel() {
   const t = useExtracted();

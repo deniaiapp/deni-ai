@@ -21,9 +21,14 @@ function getPaidPlanCondition(planTier?: Exclude<ResetCreditPlanTier, "free">) {
       like(billing.planId, "go_%"),
       like(billing.planId, "plus_%"),
       like(billing.planId, "pro_%"),
+      like(billing.planId, "max_%"),
     );
   }
 
+  // Max carries the Pro tier's limits.
+  if (planTier === "pro") {
+    return or(like(billing.planId, "pro_%"), like(billing.planId, "max_%"));
+  }
   return like(billing.planId, `${planTier}_%`);
 }
 
