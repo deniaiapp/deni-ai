@@ -14,6 +14,8 @@ export const apiKeysRouter = router({
       .select({
         id: apiKey.id,
         name: apiKey.name,
+        // "device": an app signed in through the browser; "manual": created here.
+        kind: apiKey.kind,
         keyPrefix: apiKey.keyPrefix,
         lastUsedAt: apiKey.lastUsedAt,
         createdAt: apiKey.createdAt,
@@ -41,7 +43,9 @@ export const apiKeysRouter = router({
         transaction.execute<{ id: string }>(sql`
           INSERT INTO api_key (user_id, name, key_hash, key_prefix)
           SELECT ${ctx.userId}, ${input.name}, ${keyHash}, ${keyPrefix}
-          WHERE (SELECT count(*) FROM api_key WHERE user_id = ${ctx.userId}) < ${MAX_API_KEYS}
+          WHERE (
+            SELECT count(*) FROM api_key WHERE user_id = ${ctx.userId} AND kind = 'manual'
+          ) < ${MAX_API_KEYS}
           RETURNING id
         `),
       );

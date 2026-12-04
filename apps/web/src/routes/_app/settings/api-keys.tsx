@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BookOpen, Check, Code2, Copy, Key, Plus, Trash2 } from "lucide-react";
+import type { inferRouterOutputs } from "@trpc/server";
+import { BookOpen, Check, Code2, Copy, Key, Laptop, Plus, Trash2 } from "lucide-react";
 import { useExtracted, useLocale } from "use-intl";
 import { useLocalizeError } from "@/hooks/use-localize-error";
 import { useState } from "react";
@@ -33,6 +34,62 @@ import { authClient } from "@/lib/auth-client";
 import { Link } from "@/lib/navigation";
 import { supportUrl } from "@/lib/support-url";
 import { trpc } from "@/lib/trpc/react";
+import type { AppRouter } from "@/server/api/root";
+
+type ApiKeyRow = inferRouterOutputs<AppRouter>["apiKeys"]["list"][number];
+/** Manual keys per account (`MAX_API_KEYS` on the server); sign-ins are not counted. */
+const MAX_MANUAL_KEYS = 5;
+
+function KeyList({
+  keys,
+  revokeLabel,
+  onRevoke,
+}: {
+  keys: ApiKeyRow[];
+  revokeLabel: string;
+  onRevoke: (key: ApiKeyRow) => void;
+}) {
+  const locale = useLocale();
+  const t = useExtracted();
+  return (
+    <div className="space-y-2">
+      {keys.map((k) => (
+        <div
+          key={k.id}
+          className="flex items-center justify-between rounded-xl border border-border p-4"
+        >
+          <div className="flex-1 min-w-0">
+            <span className="font-medium text-sm">{k.name}</span>
+            <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
+              <code className="font-mono">{k.keyPrefix}••••••••</code>
+              <span>
+                {t("Created {date}", {
+                  date: formatAppDate(k.createdAt, locale),
+                })}
+              </span>
+              <span>
+                {k.lastUsedAt
+                  ? t("Last used {date}", {
+                      date: formatAppDate(k.lastUsedAt, locale),
+                    })
+                  : t("Never used")}
+              </span>
+            </div>
+          </div>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={revokeLabel}
+            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            onClick={() => onRevoke(k)}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/_app/settings/api-keys")({
   component: ApiKeysSettingsPage,
@@ -60,8 +117,10 @@ function ApiKeysSettingsPage() {
   const revokeMutation = trpc.apiKeys.revoke.useMutation({
     onSuccess: () => {
       utils.apiKeys.list.invalidate();
+      toast.success(
+        revokeTarget?.kind === "device" ? t("App disconnected.") : t("API key revoked."),
+      );
       setRevokeTarget(null);
-      toast.success(t("API key revoked."));
     },
     onError: (error) => {
       toast.error(localizeError(error));
@@ -72,7 +131,10 @@ function ApiKeysSettingsPage() {
   const [keyName, setKeyName] = useState("");
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<ApiKeyRow | null>(null);
+  const manualKeys = keysQuery.data?.filter((key) => key.kind !== "device") ?? [];
+  // Apps that signed in through the browser (device authorization).
+  const connectedApps = keysQuery.data?.filter((key) => key.kind === "device") ?? [];
 
   const handleCreate = () => {
     if (!keyName.trim()) return;
@@ -128,7 +190,7 @@ function ApiKeysSettingsPage() {
           <Button
             size="sm"
             onClick={() => setCreateOpen(true)}
-            disabled={isAnonymous || (keysQuery.data?.length ?? 0) >= 5}
+            disabled={isAnonymous || manualKeys.length >= MAX_MANUAL_KEYS}
           >
             <Plus className="size-4" />
             {t("Create")}
@@ -149,7 +211,7 @@ function ApiKeysSettingsPage() {
             <div className="flex justify-center py-12">
               <Spinner className="size-6" />
             </div>
-          ) : keysQuery.data?.length === 0 ? (
+          ) : manualKeys.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <div className="inline-flex items-center justify-center size-10 rounded-xl bg-secondary mb-3">
                 <Key className="size-5 text-muted-foreground" />
@@ -157,44 +219,33 @@ function ApiKeysSettingsPage() {
               <p className="font-medium text-sm">{t("No API keys yet.")}</p>
             </div>
           ) : (
-            <div className="space-y-2">
-              {keysQuery.data?.map((k) => (
-                <div
-                  key={k.id}
-                  className="flex items-center justify-between rounded-xl border border-border p-4"
-                >
-                  <div className="flex-1 min-w-0">
-                    <span className="font-medium text-sm">{k.name}</span>
-                    <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
-                      <code className="font-mono">{k.keyPrefix}••••••••</code>
-                      <span>
-                        {t("Created {date}", {
-                          date: formatAppDate(k.createdAt, locale),
-                        })}
-                      </span>
-                      <span>
-                        {k.lastUsedAt
-                          ? t("Last used {date}", {
-                              date: formatAppDate(k.lastUsedAt, locale),
-                            })
-                          : t("Never used")}
-                      </span>
-                    </div>
-                  </div>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                    onClick={() => setRevokeTarget(k.id)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
+            <KeyList keys={manualKeys} revokeLabel={t("Revoke")} onRevoke={setRevokeTarget} />
           )}
         </CardContent>
       </Card>
+
+      {connectedApps.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm font-medium">
+              <Laptop className="size-4 text-muted-foreground" />
+              {t("Connected apps")}
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "Apps you signed in to from your browser, such as Flixa. They don't count toward your API keys.",
+              )}
+            </p>
+          </CardHeader>
+          <CardContent>
+            <KeyList
+              keys={connectedApps}
+              revokeLabel={t("Disconnect")}
+              onRevoke={setRevokeTarget}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Create Dialog */}
       <Dialog open={createOpen} onOpenChange={(open) => !open && handleCloseCreate()}>
@@ -229,7 +280,7 @@ function ApiKeysSettingsPage() {
                 <Label htmlFor="key-name">{t("Key Name")}</Label>
                 <Input
                   id="key-name"
-                  placeholder={t("e.g. Flixa Extension")}
+                  placeholder={t("e.g. Zed")}
                   value={keyName}
                   onChange={(e) => setKeyName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleCreate()}
@@ -261,22 +312,26 @@ function ApiKeysSettingsPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Revoke API key?")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {revokeTarget?.kind === "device" ? t("Disconnect this app?") : t("Revoke API key?")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {t(
-                "This will immediately invalidate the key. Any applications using it will stop working.",
-              )}
+              {revokeTarget?.kind === "device"
+                ? t("The app is signed out right away. To use it again, sign in from the app.")
+                : t(
+                    "This will immediately invalidate the key. Any applications using it will stop working.",
+                  )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={revokeMutation.isPending}>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => revokeTarget && revokeMutation.mutate({ id: revokeTarget })}
+              onClick={() => revokeTarget && revokeMutation.mutate({ id: revokeTarget.id })}
               disabled={revokeMutation.isPending}
               variant="destructive"
             >
               {revokeMutation.isPending && <Spinner />}
-              {t("Revoke")}
+              {revokeTarget?.kind === "device" ? t("Disconnect") : t("Revoke")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

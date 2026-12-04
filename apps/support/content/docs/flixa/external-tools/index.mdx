@@ -1,0 +1,117 @@
+---
+title: Use Flixa with external coding tools
+description: Run Claude Code, Codex, opencode, Zed, and other tools on your Deni AI plan.
+---
+
+You can use Flixa from tools such as Claude Code, Codex, opencode, and Zed.
+Point the tool at Flixa, and it runs on the usage included in your Deni AI plan.
+
+<Callout title="Which tools you can use depends on your plan">
+  On the Free and Go plans, you can use Claude Code, Codex, Zed, opencode, and Flixa (the VS Code extension and CLI).
+  Other tools need Plus or higher. See [Other tools](/en/flixa/external-tools/other).
+</Callout>
+
+## Pick your tool
+
+Each tool has its own guide.
+
+| Tool | How it's set up | Guide |
+| --- | --- | --- |
+| Claude Code | One command or one click, with your sign-in | [Claude Code](/en/flixa/external-tools/claude-code) |
+| Codex | One command or one click, with your sign-in | [Codex](/en/flixa/external-tools/codex) |
+| opencode | One command or one click, with your sign-in | [opencode](/en/flixa/external-tools/opencode) |
+| Zed | Zed's settings file and an API key | [Zed](/en/flixa/external-tools/zed) |
+| Any other tool | Flixa's address and an API key. Needs Plus or higher. | [Other tools](/en/flixa/external-tools/other) |
+
+## Set up with your sign-in
+
+Claude Code, Codex, and opencode can be set up without creating an API key. Use the Flixa CLI or Flixa App, then follow the tool's guide.
+
+### Flixa CLI
+
+```bash
+npm install -g @deniai/flixa
+```
+
+```bash
+flixa login
+```
+
+`flixa login` signs you in in your browser. The CLI is then listed under **Connected apps** in [Settings › API Keys](https://deniai.app/settings/api-keys) and doesn't use one of your 5 API keys.
+After that, one command sets a tool up: `flixa claude-code`, `flixa codex`, or `flixa opencode`.
+
+### Flixa App
+
+[Flixa App](/en/flixa/app) 0.12.0 and later can make the same changes without a terminal.
+Open **Settings › Providers › Deni AI Flixa** and, under **Use Flixa in other tools**, click **Set up** next to Claude Code, Codex, or OpenCode.
+**Remove** undoes it. See [Use Flixa in Claude Code, Codex, and OpenCode](/en/flixa/app#use-flixa-in-claude-code-codex-and-opencode).
+
+## Set up by hand
+
+For Zed and other tools, or when you'd rather edit a tool's settings yourself, you need an API key and Flixa's address.
+
+### API key
+
+Create a key in [Settings › API Keys](https://deniai.app/settings/api-keys). It is a string that starts with `deni_` and is shown only once, so copy it right away.
+You can have up to 5 keys. Guest accounts can't create API keys; sign in first.
+
+### Endpoints
+
+| Purpose | URL |
+| --- | --- |
+| Base URL | `https://flixa-api.deniai.app/v1/agent` |
+| OpenAI Chat Completions | `https://flixa-api.deniai.app/v1/agent/chat/completions` |
+| OpenAI Responses | `https://flixa-api.deniai.app/v1/agent/responses` |
+| Anthropic Messages | `https://flixa-api.deniai.app/v1/agent/v1/messages` |
+| Model list | `https://flixa-api.deniai.app/v1/agent/models` |
+
+Authenticate with an `Authorization: Bearer deni_...` or `x-api-key: deni_...` header.
+
+Responses serves every model. Claude models (`anthropic/…`) are served on Responses and Anthropic Messages, not on Chat Completions.
+
+### Models
+
+Model IDs look like `openai/gpt-6-luna` or `anthropic/claude-sonnet-5.5` (`provider/model`).
+The model list API returns the current models. A model whose `tier` is `free` works on the free plan; `plus` and `pro` models need that plan or higher.
+Each model also has its limits (`contextWindow`, `maxOutputTokens`), the reasoning efforts it takes (`efforts`), and whether it takes images (`images`).
+`curl` counts as another tool, so this command needs Plus or higher.
+
+```bash
+curl https://flixa-api.deniai.app/v1/agent/models -H "Authorization: Bearer $FLIXA_API_KEY"
+```
+
+## Plans
+
+| Plan | Tools you can use |
+| --- | --- |
+| Free / Go | Claude Code, Codex, Zed, opencode, Flixa (VS Code extension and CLI) |
+| Plus / Pro | All of the above, plus any compatible tool |
+
+On the Free and Go plans, other tools get the error "This app is not available on your plan".
+
+## Troubleshooting
+
+**"Authentication required"**
+
+The tool isn't sending your API key.
+
+- If you pass the key through an environment variable, check that it's set for the terminal or process that starts the tool.
+- Restart the tool after changing its settings.
+
+**Guest account error**
+
+Guest accounts can't use Flixa. Sign in and create a new API key.
+
+**"This app is not available on your plan"**
+
+The Free and Go plans don't support this tool. Use Claude Code, Codex, Zed, opencode, or Flixa, or upgrade to Plus or higher.
+
+**A model doesn't work**
+
+Some models need a paid plan. Check the model's `tier` to see whether your plan includes it.
+
+**Check your usage**
+
+```bash
+flixa usage
+```

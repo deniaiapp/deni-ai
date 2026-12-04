@@ -22,6 +22,45 @@ export function localizeChangelogEntry(entry: ChangelogEntry, locale: string): C
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    version: "8.0.4",
+    codename: appCodename,
+    date: "2026-12-03",
+    summary:
+      "Apps you sign in to no longer use up your API keys, opencode is set up with one command, and Flixa App runs OpenCode, Grok Build and Pi.",
+    highlights: [
+      {
+        title: "Connected apps",
+        body: "Signing in to Flixa for VS Code, the Flixa CLI, Flixa for Zed or Flixa App no longer takes one of your 5 API keys, and a sign-in no longer stops to ask you to revoke a key. Each app you sign in to is listed under Connected apps in Settings › API Keys, where you can disconnect it. The 5 API keys are now only the ones you create yourself, and the sign-ins you already had were moved to Connected apps. If more than 20 apps are connected, the one you have not used for the longest time is signed out.",
+      },
+      {
+        title: "opencode in one command",
+        body: "Flixa CLI 0.12.0 adds flixa opencode: after flixa login it adds Flixa and its current models to opencode, with no API key to create or paste. It writes the settings format of the opencode version you have, opencode 2 included, and flixa opencode unset removes it again. The setup guide in the help center shows the opencode 2 format for manual setup.",
+      },
+      {
+        title: "Flixa App 0.12.0",
+        body: "Flixa App now runs OpenCode, Grok Build and Pi beside Codex, Claude Code and Antigravity, each with its own sign-in and models. It can also set Flixa up in other tools for you: under Settings › Providers › Deni AI Flixa, Set up points Claude Code, Codex or OpenCode at Flixa with the app's sign-in, so they run on your Deni AI plan in a terminal too, and Remove undoes it.",
+      },
+    ],
+    ja: {
+      summary:
+        "サインインしたアプリが API キーの枠を使わなくなりました。opencode はコマンド 1 つで設定でき、Flixa App で OpenCode、Grok Build、Pi が使えるようになりました。",
+      highlights: [
+        {
+          title: "接続済みアプリ",
+          body: "Flixa for VS Code、Flixa CLI、Flixa for Zed、Flixa App にサインインしても、5 つまでの API キーの枠を使わなくなりました。サインインの途中でキーの取り消しを求められることもありません。サインインしたアプリは「設定 › API キー」の「接続済みアプリ」に表示され、そこから接続を解除できます。5 つの API キーの枠は、ご自身で作成したキーだけのものになり、これまでのサインインは「接続済みアプリ」に移りました。接続済みのアプリが 20 を超えると、いちばん長く使っていないものからサインアウトされます。",
+        },
+        {
+          title: "opencode をコマンド 1 つで設定",
+          body: "Flixa CLI 0.12.0 に flixa opencode を追加しました。flixa login のあとに実行すると、Flixa と現在のモデルが opencode に追加されます。API キーを作成したり貼り付けたりする必要はありません。opencode 2 を含め、お使いのバージョンの設定形式で書き込み、flixa opencode unset で元に戻せます。ヘルプセンターの設定ガイドには、手動で設定する場合の opencode 2 の書き方を載せました。",
+        },
+        {
+          title: "Flixa App 0.12.0",
+          body: "Flixa App で、Codex、Claude Code、Antigravity に加えて OpenCode、Grok Build、Pi が使えるようになりました。それぞれのサインインとモデルをそのまま使います。ほかのツールへの Flixa の設定もアプリからできます。「設定 › Providers › Deni AI Flixa」の Set up を押すと、アプリのサインインで Claude Code、Codex、OpenCode の接続先が Flixa になり、ターミナルでも Deni AI のプランで使えます。Remove で元に戻せます。",
+        },
+      ],
+    },
+  },
+  {
     version: "8.0.3",
     codename: appCodename,
     date: "2026-12-02",

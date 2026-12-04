@@ -24,6 +24,7 @@ OpenAI API（Chat Completions と Responses）と Anthropic Messages API の形�
 [設定 › API キー](https://deniai.app/settings/api-keys) でキーを作成します。
 キーは `deni_` で始まり、作成時に一度しか表示されないので、その場でコピーしてください。
 キーは 5 個まで作成でき、いつでも無効にできます。
+ブラウザからサインインしたアプリ（Flixa for VS Code、Flixa CLI、Flixa for Zed、Flixa App）は同じページの **接続済みアプリ** に表示され、この 5 個には数えません。
 
 ゲストアカウントでは API キーを作成できません。
 
@@ -54,6 +55,8 @@ x-api-key: deni_...
 
 どのエンドポイントもストリーミング（`"stream": true`、Server-Sent Events）に対応しています。
 
+`/responses` はすべてのモデルに対応しています。Claude モデル（`anthropic/…`）に対応しているのは `/responses` と `/v1/messages` で、`/chat/completions` に送ると 400 `unsupported_endpoint` になります。
+
 ## モデル
 
 モデル ID は `openai/gpt-6.2-sol` や `anthropic/claude-sonnet-5.5` のような `プロバイダー/モデル` の形式です。
@@ -66,6 +69,7 @@ curl https://flixa-api.deniai.app/v1/agent/models \
 
 各モデルには `tier` があります。`free` のモデルはどのプランでも使え、`plus` と `pro` のモデルはそのプラン以上が必要です。
 `tokenUsageMultiplier` は、標準的なモデルと比べて 1 トークンあたりどれだけ使用量を消費するかを表します。
+`contextWindow` と `maxOutputTokens` はモデルの上限、`efforts` は対応している推論の強さ、`images` は入力に画像を含められるかどうかです。
 
 モデルは随時追加・削除されます。モデル ID をコードに固定せず、一覧から取得してください。
 
@@ -113,7 +117,7 @@ client = OpenAI(
 )
 
 completion = client.chat.completions.create(
-    model="anthropic/claude-sonnet-5.5",
+    model="openai/gpt-6-luna",
     messages=[{"role": "user", "content": "こんにちは"}],
 )
 
@@ -154,7 +158,7 @@ const flixa = createOpenAICompatible({
 });
 
 const { text } = await generateText({
-  model: flixa('google/gemini-3.8-flash'),
+  model: flixa('deepseek/deepseek-v4.1-flash'),
   prompt: 'こんにちは',
 });
 ```
@@ -203,6 +207,7 @@ Anthropic Messages のエンドポイントも同じ形式です。
 | ステータス | `code` | 意味と対処 |
 | --- | --- | --- |
 | 400 | `missing_model`、`invalid_parameter` など | リクエストの内容が正しくありません。`param` と `message` を確認してください。 |
+| 400 | `unsupported_endpoint` | このエンドポイントでは使えないモデルです（`/chat/completions` に Claude モデルを送った場合）。`/responses` か `/v1/messages` を使ってください。 |
 | 401 | `missing_api_key`、`missing_auth_header` | API キーが送られていません。 |
 | 401 | `invalid_key`、`expired_key` | キーが間違っているか、無効化・期限切れになっています。利用者に新しいキーを入力してもらってください。 |
 | 403 | `guest_account` | ゲストアカウントでは Flixa を使えません。 |

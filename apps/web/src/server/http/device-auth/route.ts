@@ -1,13 +1,18 @@
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { apiKey, deviceAuthCode } from "@/db/schema";
-import { MAX_API_KEYS, withApiKeyLock, type ApiKeyTransaction } from "@/lib/api-key-quota";
+import { MAX_DEVICE_KEYS, withApiKeyLock } from "@/lib/api-key-quota";
 import { generateApiKey, getKeyPrefix, hashApiKey } from "@deniai/auth/api-key";
 import { auth } from "@/lib/auth";
 import { resolveClientIp } from "@/lib/client-ip";
 import { decryptFromB64, encryptToB64 } from "@/lib/crypto";
-import { isWithinRedeliveryWindow, keyRedeliveryCutoff } from "@/lib/device-auth-key";
+import {
+  deviceKeyName,
+  isWithinRedeliveryWindow,
+  keyRedeliveryCutoff,
+  staleDeviceKeyIds,
+} from "@/lib/device-auth-key";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { env } from "@/env";
 import { readRequestJson, RequestBodyTooLargeError } from "@/lib/request-body";
@@ -24,31 +29,6 @@ function generateDeviceCode(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function listUserApiKeys(userId: string, database: ApiKeyTransaction) {
-  return database
-    .select({
-      id: apiKey.id,
-      name: apiKey.name,
-      keyPrefix: apiKey.keyPrefix,
-      lastUsedAt: apiKey.lastUsedAt,
-      createdAt: apiKey.createdAt,
-    })
-    .from(apiKey)
-    .where(eq(apiKey.userId, userId))
-    .orderBy(apiKey.createdAt);
-}
-
-async function apiKeyLimitResponse(userId: string, status: 403 | 409, database: ApiKeyTransaction) {
-  return Response.json(
-    {
-      code: "API_KEY_LIMIT_REACHED",
-      error: "Maximum of 5 API keys allowed. Revoke an existing key first.",
-      apiKeys: await listUserApiKeys(userId, database),
-    },
-    { status },
-  );
 }
 
 export async function POST(req: Request) {
@@ -122,12 +102,14 @@ async function handleInitiate(req: Request) {
   return Response.json({ userCode, deviceCode, expiresIn: 900 });
 }
 
-/** Approval and any requested key revocation either both commit or both roll back. */
+/**
+ * The signed-in user confirms the code their app shows. Nothing is issued here:
+ * the app's next poll gets a sign-in key of its own, outside the manual key quota.
+ */
 async function handleApprove(req: Request, body: unknown) {
   const parsed = z
     .object({
       userCode: z.string().regex(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/),
-      revokeKeyId: z.string().min(1).optional(),
     })
     .safeParse(body);
   if (!parsed.success) {
@@ -161,7 +143,7 @@ async function handleApprove(req: Request, body: unknown) {
       { status: 429, headers: { "Retry-After": String(rateCheck.retryAfter) } },
     );
 
-  return withApiKeyLock(db, userId, async (transaction) => {
+  return db.transaction(async (transaction) => {
     const [row] = await transaction
       .select()
       .from(deviceAuthCode)
@@ -178,20 +160,6 @@ async function handleApprove(req: Request, body: unknown) {
       return Response.json({ error: "Already approved" }, { status: 409 });
     }
 
-    const existingKeys = await listUserApiKeys(userId, transaction);
-    if (existingKeys.length >= MAX_API_KEYS) {
-      if (!parsed.data.revokeKeyId) {
-        return apiKeyLimitResponse(userId, 409, transaction);
-      }
-      const deleted = await transaction
-        .delete(apiKey)
-        .where(and(eq(apiKey.id, parsed.data.revokeKeyId), eq(apiKey.userId, userId)))
-        .returning({ id: apiKey.id });
-      if (!deleted[0]) {
-        return Response.json({ error: "API key not found." }, { status: 404 });
-      }
-    }
-
     await transaction
       .update(deviceAuthCode)
       .set({ approved: true, userId })
@@ -200,7 +168,7 @@ async function handleApprove(req: Request, body: unknown) {
   });
 }
 
-/** Issue at most one key per device code while sharing the account quota lock. */
+/** Issue at most one sign-in key per device code, under the account's key lock. */
 async function handlePoll(req: Request, body: unknown) {
   const parsed = z.object({ deviceCode: z.string().regex(/^[0-9a-f]{64}$/) }).safeParse(body);
   if (!parsed.success) {
@@ -294,9 +262,19 @@ async function handlePoll(req: Request, body: unknown) {
     if (row.issuedApiKeyId) {
       return Response.json({ approved: true, apiKeyUnavailable: true });
     }
-    const existingKeys = await listUserApiKeys(userId, transaction);
-    if (existingKeys.length >= MAX_API_KEYS) {
-      return apiKeyLimitResponse(userId, 403, transaction);
+    // Signing in never fails on a count: past the cap, the sign-ins unused the
+    // longest make room. Manual keys are never touched.
+    const deviceKeys = await transaction
+      .select({ id: apiKey.id, lastUsedAt: apiKey.lastUsedAt, createdAt: apiKey.createdAt })
+      .from(apiKey)
+      .where(and(eq(apiKey.userId, userId), eq(apiKey.kind, "device")));
+    const stale = staleDeviceKeyIds(deviceKeys, MAX_DEVICE_KEYS);
+    if (stale.length > 0) {
+      await transaction
+        .delete(apiKey)
+        .where(
+          and(eq(apiKey.userId, userId), eq(apiKey.kind, "device"), inArray(apiKey.id, stale)),
+        );
     }
 
     const raw = generateApiKey();
@@ -304,7 +282,8 @@ async function handlePoll(req: Request, body: unknown) {
       .insert(apiKey)
       .values({
         userId,
-        name: "Flixa Extension",
+        name: deviceKeyName(req.headers),
+        kind: "device",
         keyHash: await hashApiKey(raw),
         keyPrefix: getKeyPrefix(raw),
       })

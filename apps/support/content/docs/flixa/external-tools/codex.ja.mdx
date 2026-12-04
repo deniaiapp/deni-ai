@@ -1,0 +1,107 @@
+---
+title: Codex
+description: Flixa CLI、Flixa App、または手動で、Codex を Deni AI のプランで使えるようにする手順です。
+---
+
+Codex の接続先を Flixa にする方法は 3 つあります。最初の 2 つはサインインを使うので、API キーは必要ありません。
+
+| 方法 | こんなときに |
+| --- | --- |
+| [Flixa CLI](#flixa-cli-で設定する) | ターミナルを使う場合。 |
+| [Flixa App](#flixa-app-で設定する) | Flixa App 0.12.0 以降を使っている場合。ターミナルを使わず、ボタン 1 つで設定できます。 |
+| [手動で設定する](#手動で設定する) | 設定を自分で書きたい場合。 |
+
+Codex は、Free を含むすべてのプランで Flixa と一緒にご利用いただけます。
+
+## Flixa CLI で設定する
+
+Flixa CLI をインストールしてサインインしてから（[サインインで設定する](/ja/flixa/external-tools#サインインで設定する)）、次のコマンドを実行します。
+
+```bash
+flixa codex
+```
+
+`flixa codex` は次のファイルを書き換えます。
+
+- `~/.codex/config.toml`（Windows では `%USERPROFILE%\.codex\config.toml`）: `flixa login` で保存されたキーを使う `flixa` プロバイダーを追加し、`model_provider = "flixa"` を設定します。
+
+`flixa login` でログインし直したときは、もう一度 `flixa codex` を実行してください。
+
+## Flixa App で設定する
+
+1. [Flixa App](/ja/flixa/app) で Deni AI Flixa にサインインします。
+2. **Settings › Providers › Deni AI Flixa** を開きます。
+3. **Use Flixa in other tools** で、Codex の横にある **Set up** をクリックします。
+
+アプリは、アプリのサインインを使って CLI と同じファイルを書き換えます。元のファイルは同じ場所に `config.toml.bak` として残ります。元に戻すときは **Remove** をクリックします。
+
+## Codex で Flixa を使う
+
+Flixa のモデルを指定して Codex を起動します。すでに起動していた場合は、再起動してください。
+
+```bash
+codex -m openai/gpt-6-luna
+```
+
+Flixa のモデルを既定にするには、`config.toml` の先頭（`[` で始まるセクションより前）の `model` に設定します。
+
+```toml
+model = "openai/gpt-6-luna"
+```
+
+Codex は Flixa の Responses エンドポイントに接続します。このエンドポイントは Flixa のすべてのモデルに対応しているので、`anthropic/claude-sonnet-5.5` などの Claude モデルも使えます。現在のモデル ID は[モデル一覧](/ja/flixa/external-tools#モデル)でご確認いただけます。
+
+使用量は Deni AI のプランから消費されます。今のプランより上位のプランが必要なモデルを選ぶとエラーになるので、プランに含まれるモデルを選んでください。
+Flixa App の **Codex** プロバイダーも同じファイルを読むので、アプリのスレッドでも Codex が Flixa で動きます。
+
+## 手動で設定する
+
+1. `~/.codex/config.toml` に次を追加します。`model_provider` と `model` は、`[` で始まるセクションより前のファイルの先頭に置いてください。
+
+   ```toml
+   model_provider = "flixa"
+   model = "openai/gpt-6-luna"
+
+   [model_providers.flixa]
+   name = "flixa"
+   base_url = "https://flixa-api.deniai.app/v1/agent"
+   wire_api = "responses"
+   requires_openai_auth = false
+   env_key = "FLIXA_API_KEY"
+   ```
+
+2. [設定 › API キー](https://deniai.app/settings/api-keys) でキーを作成し、Codex を起動する環境の環境変数 `FLIXA_API_KEY` に設定します。
+
+   環境変数を使わずに `config.toml` にキーを直接書く場合は、`env_key` の行の代わりに次を追加します。
+
+   ```toml
+   [model_providers.flixa.http_headers]
+   Authorization = "Bearer deni_..."
+   ```
+
+3. Codex を起動します。
+
+## 元に戻す
+
+```bash
+flixa codex unset
+```
+
+このコマンドは `config.toml` から `model_provider = "flixa"` を外します。`[model_providers.flixa]` のセクションは残るので、不要なら手で削除してください。
+Flixa App の **Remove** は、キーの入ったこのセクションも含めて両方を取り除きます。
+
+`flixa logout` や Flixa App からのサインアウトでは、Codex の設定は元に戻りません。
+
+## うまくいかないとき
+
+**Windows で「Authentication required」と表示される**
+
+スタートメニューやショートカットから Codex を起動すると、別の PowerShell ウィンドウで `$env:` を使って設定した環境変数を Codex から参照できません。`FLIXA_API_KEY` をシステムの環境変数に設定するか、`http_headers` でキーを直接指定してください。
+
+そのほかのエラーは、[うまくいかないとき](/ja/flixa/external-tools#うまくいかないとき)をご覧ください。
+
+## 関連記事
+
+- [Flixa を外部のコーディングツールで使う](/ja/flixa/external-tools)
+- [Flixa App を使う](/ja/flixa/app)
+- [Flixa CLI を使う](/ja/flixa/cli)

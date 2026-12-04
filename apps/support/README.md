@@ -25,13 +25,21 @@ Articles live in `content/docs/`. Each article has an English file and a
 Japanese file next to it:
 
 ```
-content/docs/flixa/external-tools.mdx     -> /en/flixa/external-tools
-content/docs/flixa/external-tools.ja.mdx  -> /ja/flixa/external-tools
+content/docs/flixa/cli.mdx     -> /en/flixa/cli
+content/docs/flixa/cli.ja.mdx  -> /ja/flixa/cli
 ```
 
 Sidebar order and folder titles come from `meta.json` (use `meta.ja.json` for a
 Japanese title that differs). `/` redirects to `/en` or `/ja` based on
 `Accept-Language`.
+
+A topic that grows by one entry at a time gets a folder instead of one long
+article: `index.mdx` holds what the entries share and a table that links to
+them, and each entry is a page of its own. `content/docs/flixa/external-tools/`
+is the example (`/en/flixa/external-tools`, then `/claude-code`, `/codex`,
+`/opencode`, …): to add a tool, add its page (both languages), its name to
+`pages` in the folder's `meta.json` and `meta.ja.json`, and a row to the table
+in `index.mdx`.
 
 ## Support features
 

@@ -1,0 +1,230 @@
+---
+title: opencode
+description: Flixa CLI、Flixa App、または手動で、opencode に Flixa とそのモデルを追加する手順です。
+---
+
+[opencode](https://opencode.ai) に Flixa を追加する方法は 3 つあります。最初の 2 つはサインインを使うので、API キーは必要ありません。
+
+| 方法 | こんなときに |
+| --- | --- |
+| [Flixa CLI](#flixa-cli-で設定する) | ターミナルを使う場合。Flixa CLI 0.12.0 以降が必要です。 |
+| [Flixa App](#flixa-app-で設定する) | Flixa App 0.12.0 以降を使っている場合。ターミナルを使わず、ボタン 1 つで設定できます。 |
+| [手動で設定する](#手動で設定する) | 設定を自分で書きたい場合や、設定ファイルにコメントがある場合。 |
+
+opencode 1 と opencode 2 のどちらにも対応しています。CLI とアプリは、インストールされているバージョンの設定形式で書き込みます。
+opencode は、Free を含むすべてのプランで Flixa と一緒にご利用いただけます。
+
+## Flixa CLI で設定する
+
+Flixa CLI をインストールしてサインインしてから（[サインインで設定する](/ja/flixa/external-tools#サインインで設定する)）、次のコマンドを実行します。
+
+```bash
+flixa opencode
+```
+
+`flixa opencode` は次の 2 つのファイルを書き換えます。
+
+- `~/.config/opencode/opencode.json`: Flixa の現在のモデルを載せた `flixa` プロバイダーを追加します。元のファイルは同じ場所に `*.bak` として残ります。
+- `~/.flixa/opencode-api-key`: `flixa login` で保存されたキーです。opencode の設定からはこのファイルを参照するだけです。
+
+`flixa login` でログインし直したときや、Flixa にモデルが追加されたときは、もう一度 `flixa opencode` を実行してください。
+
+ファイルを書き換えずに変更内容だけを確認したいときは、`--dry-run` を付けます。
+
+```bash
+flixa opencode --dry-run
+```
+
+コマンドが見つからない場合は、CLI を更新してください: `npm install -g @deniai/flixa`
+
+## Flixa App で設定する
+
+1. [Flixa App](/ja/flixa/app) で Deni AI Flixa にサインインします。
+2. **Settings › Providers › Deni AI Flixa** を開きます。
+3. **Use Flixa in other tools** で、OpenCode の横にある **Set up** をクリックします。
+
+アプリは、アプリのサインインを使って CLI と同じ 2 つのファイルを書き換えます。元の設定ファイルは同じ場所に `*.bak` として残ります。Flixa にモデルが追加されたときはもう一度 **Set up** をクリックし、元に戻すときは **Remove** をクリックします。
+
+## opencode で Flixa を使う
+
+opencode を起動します。すでに起動していた場合は、再起動してください。`/models` で Flixa のモデルを選びます。Flixa のモデルは `flixa/…` という名前で表示されます。
+
+```bash
+opencode
+```
+
+モデルを指定して起動することもできます。
+
+```bash
+opencode -m flixa/openai/gpt-6-luna
+```
+
+`#` と推論の強さを付けると、その強さで起動します。
+
+```bash
+opencode -m flixa/anthropic/claude-sonnet-5.5#high
+```
+
+Flixa のモデルを既定にするには、`opencode.json` の `model` に設定します。
+
+```json
+{
+  "model": "flixa/openai/gpt-6-luna"
+}
+```
+
+opencode は Flixa の Responses エンドポイントに接続します。このエンドポイントは Flixa のすべてのモデルに対応しているので、`flixa/anthropic/claude-sonnet-5.5` などの Claude モデルも使えます。
+
+使用量は Deni AI のプランから消費されます。今のプランより上位のプランが必要なモデルを選ぶとエラーになるので、プランに含まれるモデルを選んでください。
+Flixa App の **OpenCode** プロバイダーにも同じ `flixa/…` のモデルが表示されるので、アプリのスレッドでも OpenCode が Flixa で動きます。
+
+## 手動で設定する
+
+1. [設定 › API キー](https://deniai.app/settings/api-keys) でキーを作成し、環境変数 `FLIXA_API_KEY` に設定します。
+
+2. プロジェクトの `opencode.json`（すべてのプロジェクトで使うなら `~/.config/opencode/opencode.json`）に `flixa` プロバイダーを追加します。書き方は opencode のバージョン（`opencode --version`）で変わります。
+
+   opencode 2:
+
+   ```json
+   {
+     "$schema": "https://opencode.ai/config.json",
+     "providers": {
+       "flixa": {
+         "name": "Flixa",
+         "env": ["FLIXA_API_KEY"],
+         "package": "@opencode/ai/providers/openai",
+         "settings": {
+           "baseURL": "https://flixa-api.deniai.app/v1/agent"
+         },
+         "models": {
+           "openai/gpt-6-luna": {
+             "name": "GPT-6 Luna",
+             "limit": { "context": 1050000, "output": 128000 },
+             "capabilities": {
+               "tools": true,
+               "input": ["text", "image"],
+               "output": ["text"],
+               "reasoning": { "supported": true, "effort": ["none", "low", "medium", "high", "xhigh", "max"] }
+             }
+           },
+           "anthropic/claude-sonnet-5.5": {
+             "name": "Claude Sonnet 5.5",
+             "limit": { "context": 1000000, "output": 128000 },
+             "capabilities": {
+               "tools": true,
+               "input": ["text", "image"],
+               "output": ["text"],
+               "reasoning": { "supported": true, "effort": ["low", "medium", "high", "xhigh", "max"] }
+             }
+           },
+           "deepseek/deepseek-v4.1-flash": {
+             "name": "DeepSeek V4.1 Flash",
+             "limit": { "context": 1000000, "output": 384000 },
+             "capabilities": {
+               "tools": true,
+               "input": ["text", "image"],
+               "output": ["text"],
+               "reasoning": { "supported": true, "effort": ["low", "high", "max"] }
+             }
+           }
+         }
+       }
+     }
+   }
+   ```
+
+   opencode 1:
+
+   ```json
+   {
+     "$schema": "https://opencode.ai/config.json",
+     "provider": {
+       "flixa": {
+         "name": "Flixa",
+         "env": ["FLIXA_API_KEY"],
+         "npm": "@ai-sdk/openai",
+         "options": {
+           "baseURL": "https://flixa-api.deniai.app/v1/agent"
+         },
+         "models": {
+           "openai/gpt-6-luna": {
+             "name": "GPT-6 Luna",
+             "limit": { "context": 1050000, "output": 128000 },
+             "tool_call": true,
+             "attachment": true,
+             "modalities": { "input": ["text", "image"], "output": ["text"] },
+             "reasoning": true,
+             "variants": {
+               "low": { "reasoningEffort": "low", "reasoningSummary": "auto" },
+               "medium": { "reasoningEffort": "medium", "reasoningSummary": "auto" },
+               "high": { "reasoningEffort": "high", "reasoningSummary": "auto" },
+               "xhigh": { "reasoningEffort": "xhigh", "reasoningSummary": "auto" },
+               "max": { "reasoningEffort": "max", "reasoningSummary": "auto" }
+             }
+           },
+           "anthropic/claude-sonnet-5.5": {
+             "name": "Claude Sonnet 5.5",
+             "limit": { "context": 1000000, "output": 128000 },
+             "tool_call": true,
+             "attachment": true,
+             "modalities": { "input": ["text", "image"], "output": ["text"] },
+             "reasoning": true,
+             "variants": {
+               "low": { "reasoningEffort": "low", "reasoningSummary": "auto" },
+               "medium": { "reasoningEffort": "medium", "reasoningSummary": "auto" },
+               "high": { "reasoningEffort": "high", "reasoningSummary": "auto" },
+               "xhigh": { "reasoningEffort": "xhigh", "reasoningSummary": "auto" },
+               "max": { "reasoningEffort": "max", "reasoningSummary": "auto" }
+             }
+           },
+           "deepseek/deepseek-v4.1-flash": {
+             "name": "DeepSeek V4.1 Flash",
+             "limit": { "context": 1000000, "output": 384000 },
+             "tool_call": true,
+             "attachment": true,
+             "modalities": { "input": ["text", "image"], "output": ["text"] },
+             "reasoning": true,
+             "variants": {
+               "low": { "reasoningEffort": "low", "reasoningSummary": "auto" },
+               "high": { "reasoningEffort": "high", "reasoningSummary": "auto" },
+               "max": { "reasoningEffort": "max", "reasoningSummary": "auto" }
+             }
+           }
+         }
+       }
+     }
+   }
+   ```
+
+3. opencode を起動し、`/models` で Flixa のモデルを選びます。
+
+それぞれの設定の意味は次のとおりです。
+
+| 設定 | 役割 |
+| --- | --- |
+| `env` | opencode が環境変数 `FLIXA_API_KEY` からキーを読みます。キーをファイルに書かずに済みます。 |
+| `package` / `npm` | OpenAI のパッケージは、すべてのモデルに対応している Flixa の Responses エンドポイントに接続します。OpenAI 互換のパッケージは Chat Completions に接続するため、Claude モデルを選ぶと `unsupported_endpoint` のエラーになります。 |
+| `limit` | モデルのコンテキストの大きさと、1 回の返信の上限です。opencode はこの値をもとにコンテキストの使用量を表示し、要約のタイミングを決めます。 |
+| `tools` / `tool_call` | モデルがツールを呼び出せることを示します。Flixa のモデルはすべて対応しています。 |
+| `input` / `attachment`、`modalities` | メッセージに含められるものです。`image` があると、画像を添付できます。 |
+| `reasoning`、`variants` | モデルが対応している推論の強さです。`opencode -m flixa/anthropic/claude-sonnet-5.5#high` のように、強さを指定して起動できるようになります。 |
+
+この例には 3 つのモデルを載せています。使いたいモデルごとに項目を追加し、上限と推論の強さは[モデル一覧](/ja/flixa/external-tools#モデル)の値（`contextWindow`、`maxOutputTokens`、`efforts`、`images`）を書いてください。
+`flixa opencode` と Flixa App は、すべてのモデルを自動で書き込みます。もう一度実行すれば、一覧も最新になります。
+
+## 元に戻す
+
+```bash
+flixa opencode unset
+```
+
+`flixa opencode` が書き込んだ `flixa` プロバイダーとキーのファイルを削除します。Flixa App では **Remove** が同じことを行います。手動で追加したプロバイダーは残ります。
+
+`flixa logout` や Flixa App からのサインアウトでは、opencode の設定は元に戻りません。
+
+## 関連記事
+
+- [Flixa を外部のコーディングツールで使う](/ja/flixa/external-tools)
+- [Flixa App を使う](/ja/flixa/app)
+- [Flixa CLI を使う](/ja/flixa/cli)

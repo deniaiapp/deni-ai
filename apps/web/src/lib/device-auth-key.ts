@@ -14,3 +14,36 @@ export function keyRedeliveryCutoff(now: Date) {
 export function isWithinRedeliveryWindow(issuedAt: Date | null, now: Date) {
   return issuedAt !== null && issuedAt > keyRedeliveryCutoff(now);
 }
+
+/** `x-client` of the Flixa clients (`FLIXA_CLIENT_IDS` in the flixa repository). */
+const DEVICE_CLIENT_NAMES: Record<string, string> = {
+  "flixa-cli": "Flixa CLI",
+  "flixa-vscode": "Flixa for VS Code",
+  "flixa-zed": "Flixa for Zed",
+  "flixa-app": "Flixa App",
+};
+
+/**
+ * The name a sign-in is listed under in Settings. The header is the app's own
+ * claim, so it is only ever a label: unknown values get the generic name.
+ */
+export function deviceKeyName(headers: Headers) {
+  const client = headers.get("x-client")?.trim().toLowerCase() ?? "";
+  return DEVICE_CLIENT_NAMES[client] ?? "Flixa";
+}
+
+type DeviceKeyAge = { id: string; lastUsedAt: Date | null; createdAt: Date };
+
+/**
+ * The sign-ins to end so that one more fits under `max`: the ones unused the
+ * longest (a sign-in never used counts from its creation).
+ */
+export function staleDeviceKeyIds(keys: DeviceKeyAge[], max: number) {
+  const excess = keys.length - (max - 1);
+  if (excess <= 0) return [];
+  const lastActive = (key: DeviceKeyAge) => (key.lastUsedAt ?? key.createdAt).getTime();
+  return keys
+    .toSorted((a, b) => lastActive(a) - lastActive(b))
+    .slice(0, excess)
+    .map((key) => key.id);
+}

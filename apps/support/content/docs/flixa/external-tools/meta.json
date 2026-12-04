@@ -1,0 +1,10 @@
+{
+  "title": "External coding tools",
+  "pages": [
+    "claude-code",
+    "codex",
+    "opencode",
+    "zed",
+    "other"
+  ]
+}

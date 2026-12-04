@@ -24,6 +24,7 @@ It accepts the OpenAI API (Chat Completions and Responses) and the Anthropic Mes
 Create a key in [Settings › API Keys](https://deniai.app/settings/api-keys).
 Keys start with `deni_` and are shown only once, so copy the key right away.
 You can have up to 5 keys and revoke a key at any time.
+Apps you sign in to from your browser (Flixa for VS Code, the Flixa CLI, Flixa for Zed, Flixa App) are listed under **Connected apps** on the same page and don't count toward the 5.
 
 Guest accounts can't create API keys.
 
@@ -54,6 +55,8 @@ Your plan and remaining usage are available at `GET https://flixa-api.deniai.app
 
 All endpoints support streaming (`"stream": true`, Server-Sent Events).
 
+`/responses` serves every model. Claude models (`anthropic/…`) are served on `/responses` and `/v1/messages`; `/chat/completions` refuses them with 400 `unsupported_endpoint`.
+
 ## Models
 
 Model IDs look like `provider/model`, for example `openai/gpt-6.2-sol` or `anthropic/claude-sonnet-5.5`.
@@ -66,6 +69,7 @@ curl https://flixa-api.deniai.app/v1/agent/models \
 
 Each model has a `tier`. `free` models work on every plan; `plus` and `pro` models need that plan or higher.
 `tokenUsageMultiplier` shows how much of your usage the model uses per token compared with a standard model.
+`contextWindow` and `maxOutputTokens` are the model's limits, `efforts` the reasoning efforts it takes, and `images` whether it takes images in its input.
 
 Models are added and removed over time. Read the list instead of hard-coding model IDs.
 
@@ -113,7 +117,7 @@ client = OpenAI(
 )
 
 completion = client.chat.completions.create(
-    model="anthropic/claude-sonnet-5.5",
+    model="openai/gpt-6-luna",
     messages=[{"role": "user", "content": "Hello!"}],
 )
 
@@ -154,7 +158,7 @@ const flixa = createOpenAICompatible({
 });
 
 const { text } = await generateText({
-  model: flixa('google/gemini-3.8-flash'),
+  model: flixa('deepseek/deepseek-v4.1-flash'),
   prompt: 'Hello!',
 });
 ```
@@ -203,6 +207,7 @@ The Anthropic Messages endpoint uses the same format.
 | Status | `code` | Meaning and what to do |
 | --- | --- | --- |
 | 400 | `missing_model`, `invalid_parameter`, and others | The request is invalid. Check `param` and `message`. |
+| 400 | `unsupported_endpoint` | The model isn't served on this endpoint: a Claude model on `/chat/completions`. Use `/responses` or `/v1/messages`. |
 | 401 | `missing_api_key`, `missing_auth_header` | No API key was sent. |
 | 401 | `invalid_key`, `expired_key` | The key is wrong, revoked, or expired. Ask the user for a new key. |
 | 403 | `guest_account` | Guest accounts can't use Flixa. |
