@@ -198,12 +198,15 @@ export function TeamBillingCard({
   const locale = useLocale();
   const getPlanIntervalLabel = usePlanIntervalLabel();
   const pendingPlanChange = billingStatus?.pendingPlanChange ?? null;
-  const hasActivePlan =
+  const hasActivePlan = Boolean(
     billingStatus?.status &&
     ["active", "trialing", "past_due", "incomplete", "unpaid", "canceled"].includes(
       billingStatus.status,
-    );
-  const isCanceled = Boolean(billingStatus?.cancelAt) || billingStatus?.status === "canceled";
+    ),
+  );
+  // An ended plan can still carry its cancel date; only a running one is "canceling".
+  const isCanceled =
+    hasActivePlan && (Boolean(billingStatus?.cancelAt) || billingStatus?.status === "canceled");
   const currentPlanId = billingStatus?.planId ?? null;
   const currentTitle = t("Pro for Teams");
   const canSwitch = Boolean(hasActivePlan && isOwner && !isCanceled);

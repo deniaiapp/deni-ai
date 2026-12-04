@@ -39,7 +39,6 @@ export const billing = pgTable(
     mode: text("mode").default("subscription"),
     currentPeriodEnd: timestamp("current_period_end"),
     checkoutSessionId: text("checkout_session_id"),
-    flashOfferEndsAt: timestamp("flash_offer_ends_at"),
     firstPaidAt: timestamp("first_paid_at"),
     paymentMethodFingerprint: text("payment_method_fingerprint"),
     // Card funding type from Stripe: "credit" | "debit" | "prepaid" | "unknown"
@@ -49,8 +48,6 @@ export const billing = pgTable(
     // When the user removed their verified card. The fingerprint stays so the
     // card's reuse slot is not freed; a new verification or paid card clears it.
     cardRemovedAt: timestamp("card_removed_at"),
-    // One-time 48h flash offer granted for verifying a card; survives card removal.
-    cardOfferGrantedAt: timestamp("card_offer_granted_at"),
     deletionPending: boolean("deletion_pending").notNull().default(false),
     trialPaymentMethodFingerprint: text("trial_payment_method_fingerprint"),
     trialUsedAt: timestamp("trial_used_at"),

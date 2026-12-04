@@ -749,7 +749,8 @@ export function createUsageEngine(deps: UsageEngineDeps) {
         deletionPending: record.deletionPending,
         stripeCustomerId: record.stripeCustomerId,
         tier: "free",
-        planId,
+        // The ended plan stays on the row; reporting it would label a Free user by it.
+        planId: null,
         status,
         periodEnd: getDefaultPeriodEnd(now),
         usageCycleEnd: null,

@@ -20,7 +20,6 @@ export const env = createEnv({
     STRIPE_SECRET_KEY: z.string().min(1).optional(),
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     CRON_SECRET: z.string().min(32).optional(),
-    STRIPE_FLASH_OFFER_COUPON_ID: z.string().min(1).optional(),
     /**
      * Customer Portal configuration (`bpc_...`) used for billing portal sessions.
      * Create it with `pnpm run tools:stripe-portal`. When unset, Stripe's default

@@ -44,7 +44,6 @@ function database() {
     status: "inactive",
     mode: null,
     firstPaidAt: null,
-    flashOfferEndsAt: new Date(),
   };
   const database = {
     execute: async () => {},

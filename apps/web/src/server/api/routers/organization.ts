@@ -24,6 +24,7 @@ import { recordCancellationFeedback } from "@/lib/cancellation-feedback-record";
 import { planDisplayCurrency, priceInCurrency } from "@/lib/plan-currency";
 import { escapeStripeSearchValue } from "@/lib/stripe-search";
 import { stripe } from "@/lib/stripe";
+import { resolveSubscriptionCancelAt, resolveSubscriptionStatus } from "@/lib/subscription-status";
 import {
   getPendingPlanChange,
   NEW_BILLING_CYCLE,
@@ -87,6 +88,16 @@ const maxModeLimitSchema = z.number().int().min(0).nullable();
 type BillingRecord = typeof billing.$inferSelect;
 
 const ACTIVE_SUB_STATUSES = new Set(["trialing", "active", "past_due"]);
+
+/**
+ * Whether the synced row has a subscription to act on. An ended subscription keeps
+ * its id on the row (status `inactive`), and Stripe refuses to update it.
+ */
+function hasLiveSubscription<
+  T extends { stripeSubscriptionId: string | null; status: string | null },
+>(record: T): record is T & { stripeSubscriptionId: string } {
+  return Boolean(record.stripeSubscriptionId) && record.status !== "inactive";
+}
 
 const billingEnabledProcedure = protectedProcedure.use(({ ctx, next }) => {
   // Guest sessions must not reach team billing, matching billing.ts; guests
@@ -419,18 +430,12 @@ async function syncTeamSubscription(
     const plan =
       billingPlans.find((p) => p.lookupKey === price?.lookup_key) ??
       findPlanById(subscription.metadata?.planId ?? "");
-    const status = subscription.status;
 
     updates.stripeSubscriptionId = subscription.id;
     updates.priceId = price?.id;
     updates.planId = plan?.id ?? billingRecord.planId;
-    updates.cancelAt = subscription.cancel_at;
-    updates.status =
-      status === "canceled"
-        ? "inactive"
-        : subscription.cancel_at_period_end || subscription.cancel_at
-          ? "canceled"
-          : status;
+    updates.cancelAt = resolveSubscriptionCancelAt(subscription);
+    updates.status = resolveSubscriptionStatus(subscription);
     updates.mode = deriveModeFromPrice(price);
     updates.currentPeriodEnd = getSubscriptionPeriodEndDate(subscription);
   }
@@ -1169,7 +1174,7 @@ export const organizationRouter = router({
         syncTeamSubscription(ctx, ctx.userId, input.organizationId),
         getOrgMemberCount(input.organizationId),
       ]);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active team subscription found.",
@@ -1245,7 +1250,7 @@ export const organizationRouter = router({
         getPriceForPlan(plan),
         syncTeamSubscription(ctx, ctx.userId, input.organizationId),
       ]);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active team subscription found.",
@@ -1349,7 +1354,7 @@ export const organizationRouter = router({
         planId: plan.id,
         priceId: price.id,
         mode: "subscription",
-        status: updated.cancel_at_period_end ? "canceled" : updated.status,
+        status: resolveSubscriptionStatus(updated),
         currentPeriodEnd: getSubscriptionPeriodEndDate(updated),
         stripeSubscriptionId: updated.id,
       };
@@ -1386,7 +1391,7 @@ export const organizationRouter = router({
     .mutation(async ({ ctx, input }) => {
       await verifyOrgOwner(ctx, input.organizationId);
       const subscriptionState = await syncTeamSubscription(ctx, ctx.userId, input.organizationId);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active team subscription found.",
@@ -1424,7 +1429,7 @@ export const organizationRouter = router({
       await verifyOrgOwnerOrAdmin(ctx, input.organizationId);
 
       const subscriptionState = await syncTeamSubscription(ctx, ctx.userId, input.organizationId);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No active team subscription to cancel.",
@@ -1450,8 +1455,8 @@ export const organizationRouter = router({
       });
 
       const updates: Partial<BillingRecord> = {
-        status: canceled.cancel_at_period_end ? "canceled" : canceled.status,
-        cancelAt: canceled.cancel_at ?? null,
+        status: resolveSubscriptionStatus(canceled),
+        cancelAt: resolveSubscriptionCancelAt(canceled),
         currentPeriodEnd:
           getSubscriptionPeriodEndDate(canceled) ?? subscriptionState.currentPeriodEnd,
       };
@@ -1484,7 +1489,7 @@ export const organizationRouter = router({
       await verifyOrgOwnerOrAdmin(ctx, input.organizationId);
 
       const subscriptionState = await syncTeamSubscription(ctx, ctx.userId, input.organizationId);
-      if (!subscriptionState.stripeSubscriptionId) {
+      if (!hasLiveSubscription(subscriptionState)) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "No team subscription to resume.",
@@ -1502,8 +1507,8 @@ export const organizationRouter = router({
         (subscriptionState.planId ? findPlanById(subscriptionState.planId) : null);
 
       const updates: Partial<BillingRecord> = {
-        status: resumed.status,
-        cancelAt: resumed.cancel_at ?? null,
+        status: resolveSubscriptionStatus(resumed),
+        cancelAt: resolveSubscriptionCancelAt(resumed),
         currentPeriodEnd: getSubscriptionPeriodEndDate(resumed),
         stripeSubscriptionId: resumed.id,
         priceId: price?.id ?? subscriptionState.priceId,

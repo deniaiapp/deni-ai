@@ -1,6 +1,14 @@
 import { expect, test } from "vitest";
 
-import { resolveSubscriptionStatus } from "./subscription-status";
+import { resolveSubscriptionCancelAt, resolveSubscriptionStatus } from "./subscription-status";
+
+test("an ended subscription has no cancellation ahead", () => {
+  expect(resolveSubscriptionCancelAt({ status: "canceled", cancel_at: 1_900_000_000 })).toBeNull();
+  expect(resolveSubscriptionCancelAt({ status: "active", cancel_at: 1_900_000_000 })).toBe(
+    1_900_000_000,
+  );
+  expect(resolveSubscriptionCancelAt({ status: "active", cancel_at: null })).toBeNull();
+});
 
 test("an ended subscription is inactive, not a canceled grace period", () => {
   expect(

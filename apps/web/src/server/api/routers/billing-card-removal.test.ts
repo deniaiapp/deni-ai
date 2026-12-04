@@ -45,7 +45,6 @@ const record = {
   status: "canceled",
   mode: "subscription",
   firstPaidAt: new Date(),
-  flashOfferEndsAt: null,
   deletionPending: false,
   paymentMethodFingerprint: "fp_card",
   cardVerifiedAt: new Date(),
