@@ -208,6 +208,7 @@ Anthropic Messages のエンドポイントも同じ形式です。
 | --- | --- | --- |
 | 400 | `missing_model`、`invalid_parameter` など | リクエストの内容が正しくありません。`param` と `message` を確認してください。 |
 | 400 | `unsupported_endpoint` | このエンドポイントでは使えないモデルです（`/chat/completions` に Claude モデルを送った場合）。`/responses` か `/v1/messages` を使ってください。 |
+| 400 | `content_blocked` | モデル提供元のコンテンツフィルターがリクエストを拒否しました。同じ内容での再試行はせず、利用者に内容を変えてもらってください。 |
 | 401 | `missing_api_key`、`missing_auth_header` | API キーが送られていません。 |
 | 401 | `invalid_key`、`expired_key` | キーが間違っているか、無効化・期限切れになっています。利用者に新しいキーを入力してもらってください。 |
 | 403 | `guest_account` | ゲストアカウントでは Flixa を使えません。 |

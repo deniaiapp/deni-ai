@@ -208,6 +208,7 @@ The Anthropic Messages endpoint uses the same format.
 | --- | --- | --- |
 | 400 | `missing_model`, `invalid_parameter`, and others | The request is invalid. Check `param` and `message`. |
 | 400 | `unsupported_endpoint` | The model isn't served on this endpoint: a Claude model on `/chat/completions`. Use `/responses` or `/v1/messages`. |
+| 400 | `content_blocked` | The model provider's content filter refused the request. Don't retry it as it is; ask the user to change the content. |
 | 401 | `missing_api_key`, `missing_auth_header` | No API key was sent. |
 | 401 | `invalid_key`, `expired_key` | The key is wrong, revoked, or expired. Ask the user for a new key. |
 | 403 | `guest_account` | Guest accounts can't use Flixa. |
