@@ -9,7 +9,7 @@ import {
 } from "ai";
 import { buildInstructions, createDeniTools, deniToolApproval } from "../agent";
 import { setComputer } from "../computer";
-import { getDeniModel, hasLanguageModel } from "../agent/llm";
+import { getDeniModel, hasLanguageModel, modelCallError } from "../agent/llm";
 import { runLogger } from "../runtime";
 import { parseRunMode } from "../agent/model";
 import { loadMessages, mutateStore, readStore, saveMessages } from "../data/store";
@@ -477,21 +477,18 @@ export async function handleChat(
           workingBotId: null,
           jobId: job.id,
         }).catch(() => undefined);
-        await finishJob(userId, job.id, "failed", {
-          error:
-            event.error instanceof Error
-              ? translateMessage(locale, event.error.message)
-              : t("The model call failed"),
-        }).catch(() => undefined);
+        const failure = modelCallError(event.error);
+        const failureText =
+          failure instanceof Error
+            ? translateMessage(locale, failure.message)
+            : t("The model call failed");
+        await finishJob(userId, job.id, "failed", { error: failureText }).catch(() => undefined);
         await createNotification({
           userId,
           jobId: job.id,
           kind: "failed",
           title: t("{name} could not finish the task", { name: bot.name }),
-          body:
-            event.error instanceof Error
-              ? translateMessage(locale, event.error.message)
-              : t("The model call failed"),
+          body: failureText,
         }).catch(() => undefined);
       }
     },

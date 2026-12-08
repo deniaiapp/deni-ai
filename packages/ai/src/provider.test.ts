@@ -1,6 +1,6 @@
-import { generateText } from "ai";
+import { generateText, streamText } from "ai";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { createDeniUtilityModel, getAnthropicModelId } from "./deni-api";
+import { createDeniUtilityModel, getAnthropicModelId, isContentBlockedError } from "./deni-api";
 import { getModelDefinition } from "./models";
 import { createCatalogLanguageModel, isCatalogProviderUnavailableError } from "./provider";
 
@@ -169,5 +169,76 @@ describe("createDeniUtilityModel", () => {
       output_config: { effort: "low" },
     });
     expect(sent[1]!.body).not.toHaveProperty("output_config");
+  });
+});
+
+describe("isContentBlockedError", () => {
+  const gpt = () => createCatalogLanguageModel({ model: catalogModel("gpt-6-luna"), keys });
+
+  test("recognizes the Deni AI API's content_blocked answer", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json(
+        {
+          error: {
+            message: "The request was blocked.",
+            type: "invalid_request_error",
+            param: null,
+            code: "content_blocked",
+          },
+        },
+        { status: 400 },
+      ),
+    );
+    const error = await generateText({ model: gpt().model, prompt: "hi" }).catch(
+      (caught: unknown) => caught,
+    );
+    expect(isContentBlockedError(error)).toBe(true);
+  });
+
+  test("recognizes a refusal that ends a stream, by its code or the upstream's wording", async () => {
+    for (const frame of [
+      {
+        message: "The request was blocked.",
+        type: "invalid_request_error",
+        code: "content_blocked",
+      },
+      // The API before it had the code: the upstream's own message, as an upstream error.
+      {
+        message: "content-blocked (request id: 2026)",
+        type: "server_error",
+        code: "upstream_error",
+      },
+    ]) {
+      vi.stubGlobal(
+        "fetch",
+        async () =>
+          new Response(
+            `data: ${JSON.stringify({ error: { ...frame, param: null } })}\n\ndata: [DONE]\n\n`,
+            { headers: { "content-type": "text/event-stream" } },
+          ),
+      );
+      let error: unknown;
+      const result = streamText({
+        model: gpt().model,
+        prompt: "hi",
+        maxRetries: 0,
+        onError: (event) => {
+          error = event.error;
+        },
+      });
+      await result.consumeStream();
+      expect(isContentBlockedError(error)).toBe(true);
+    }
+  });
+
+  test("leaves other failures alone", () => {
+    expect(isContentBlockedError(new Error("Upstream unavailable after retries"))).toBe(false);
+    expect(
+      isContentBlockedError({
+        statusCode: 400,
+        data: { error: { code: "invalid_parameter", message: "messages[2].content is not valid" } },
+      }),
+    ).toBe(false);
+    expect(isContentBlockedError(undefined)).toBe(false);
   });
 });

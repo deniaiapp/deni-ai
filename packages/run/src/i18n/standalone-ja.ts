@@ -97,6 +97,9 @@ export const ja: Record<string, string> = {
   "Worker lease expired; review this task before retrying to avoid duplicate side effects":
     "ワーカーのリースが期限切れになりました。副作用の重複を避けるため、再試行の前にこのタスクを確認してください",
   "The model call failed": "モデルの呼び出しに失敗しました",
+  // CONTENT_BLOCKED_MESSAGE of @deniai/ai/deni-api.
+  "The model provider's content filter blocked this request. Change your message or attachments and try again.":
+    "モデル提供元のコンテンツフィルターにより、このリクエストはブロックされました。メッセージや添付ファイルの内容を変えて、もう一度お試しください。",
   "Could not save the response": "応答を保存できませんでした",
   "Unable to persist job": "ジョブを保存できませんでした",
 

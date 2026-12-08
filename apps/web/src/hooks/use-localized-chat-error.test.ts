@@ -1,3 +1,4 @@
+import { CONTENT_BLOCKED_MESSAGE } from "@deniai/ai/deni-api";
 import { expect, test, vi } from "vitest";
 import { useLocalizedChatError } from "@/hooks/use-localized-chat-error";
 
@@ -59,6 +60,13 @@ test("upstream and context errors keep their placeholders", () => {
   ).toBe(
     "GPT-6 exceeded its context window (400,000 tokens). Start a new chat or trim earlier messages/files.",
   );
+});
+
+test("a request the provider's content filter refused says so", () => {
+  // In a stream the text arrives as the error itself; before it starts, in the JSON body.
+  for (const error of [new Error(CONTENT_BLOCKED_MESSAGE), httpError(CONTENT_BLOCKED_MESSAGE)]) {
+    expect(localize(error)).toBe(CONTENT_BLOCKED_MESSAGE);
+  }
 });
 
 test("usage limit messages are recognized from plain and JSON errors", () => {
