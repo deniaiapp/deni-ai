@@ -1,4 +1,8 @@
-import { createDeniUtilityModel } from "@deniai/ai/deni-api";
+import {
+  CONTENT_BLOCKED_MESSAGE,
+  createDeniUtilityModel,
+  isContentBlockedError,
+} from "@deniai/ai/deni-api";
 import { getModelDefinition } from "@deniai/ai/models";
 import {
   createCatalogLanguageModel,
@@ -24,6 +28,15 @@ export class LlmUnconfiguredError extends Error {
     super("The model provider is not configured");
     this.name = "LlmUnconfiguredError";
   }
+}
+
+/**
+ * The error of a failed model call as Run reports it (the task's error, its notification,
+ * the Discord reply). A request the provider's content filter refused reads as it does in
+ * chat; any other error is returned as it is.
+ */
+export function modelCallError(error: unknown): unknown {
+  return isContentBlockedError(error) ? new Error(CONTENT_BLOCKED_MESSAGE) : error;
 }
 
 export function isLlmUnconfiguredError(error: unknown): error is LlmUnconfiguredError {

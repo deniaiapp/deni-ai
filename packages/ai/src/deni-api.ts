@@ -38,6 +38,39 @@ export function createDeniAnthropic({
 }
 
 /**
+ * What the user reads, in chat and in Deni Run, when a model provider's content filter
+ * refused the request.
+ */
+export const CONTENT_BLOCKED_MESSAGE =
+  "The model provider's content filter blocked this request. Change your message or attachments and try again.";
+
+// The Deni AI API's code (`content_blocked`) and message, and the wording of upstreams it
+// passes through as an `upstream_error` (`content-blocked (request id: …)`).
+const CONTENT_BLOCKED_PATTERN = /content[-_ ]blocked|content[-_ ]filter|content_policy_violation/i;
+
+/**
+ * Whether a failed model call was refused by a provider's content filter. Sending the same
+ * request again gets the same answer, so the user has to change it.
+ *
+ * Reads the AI SDK's errors: an `APICallError` built from an HTTP response (`responseBody`,
+ * `data.error`) or from a stream's error frame (`data`), and the last error of a `RetryError`.
+ */
+export function isContentBlockedError(error: unknown, depth = 0): boolean {
+  if (typeof error === "string") return CONTENT_BLOCKED_PATTERN.test(error);
+  if (!error || typeof error !== "object" || depth > 4) return false;
+  const record = error as Record<string, unknown>;
+  return [
+    record.code,
+    record.message,
+    record.responseBody,
+    record.data,
+    record.error,
+    record.cause,
+    record.lastError,
+  ].some((value) => isContentBlockedError(value, depth + 1));
+}
+
+/**
  * The id of an Anthropic model as Anthropic names it (`claude-haiku-5-5`), from its catalog
  * id (`anthropic/claude-haiku-5.5` or `claude-haiku-5.5`). The Deni AI API accepts it, and
  * the AI SDK reads the model's limits and options (output tokens, thinking, effort) from it.

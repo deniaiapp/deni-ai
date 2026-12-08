@@ -4,7 +4,7 @@ import { db } from "@/db/drizzle";
 import { billing, user } from "@/db/schema";
 import { env } from "@/env";
 import { isBillingDisabled } from "@/lib/billing-config";
-import { SUPPORT_EMAIL } from "@/lib/constants";
+import { CUSTOMER_SUPPORT_EMAIL_FROM } from "@/lib/constants";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { stripe } from "@/lib/stripe";
 import {
@@ -114,8 +114,8 @@ export async function runSubscriptionEndingReminderJob(
           endDate,
           billingUrl: new URL("/settings/billing", env.NEXT_PUBLIC_BETTER_AUTH_URL).toString(),
         }),
-        // The email invites a reply; the sender address is not read.
-        replyTo: SUPPORT_EMAIL,
+        // The email invites a reply, which goes to customer support.
+        from: CUSTOMER_SUPPORT_EMAIL_FROM,
       });
       result.sent++;
     } catch (error) {

@@ -8,5 +8,11 @@ export const GA_ID = "G-B5H8G73JTN";
 // templates in `@deniai/emails` (packages/emails) and sent from `src/lib/auth.ts`.
 export const EMAIL_FROM = "Deni AI <noreply@deniai.app>";
 
+/**
+ * Sender of the emails that invite a reply (the subscription ending reminder): replies
+ * go to customer support, not to the unread `noreply` address.
+ */
+export const CUSTOMER_SUPPORT_EMAIL_FROM = "Deni AI <cs@deniai.app>";
+
 /** Support address shown on the contact page; the beta feedback link writes to it. */
 export const SUPPORT_EMAIL = "contact@deniai.app";

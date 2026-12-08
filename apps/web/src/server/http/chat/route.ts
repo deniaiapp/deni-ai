@@ -40,6 +40,7 @@ import {
   withStableAttachmentUrls,
   type ResolvedAttachments,
 } from "@/lib/attachments";
+import { CONTENT_BLOCKED_MESSAGE, isContentBlockedError } from "@deniai/ai/deni-api";
 import { stripEarlierTurnReasoning } from "@deniai/ai/reasoning";
 import { inlineTextAttachments } from "@/lib/chat-text-attachments";
 import {
@@ -106,6 +107,10 @@ const GUEST_MAX_STEPS = 8;
 
 function formatChatStreamError(error: unknown, modelId: string): string {
   console.error("Chat request error", error);
+
+  if (isContentBlockedError(error)) {
+    return CONTENT_BLOCKED_MESSAGE;
+  }
 
   const upstreamKind = classifyUpstreamError(error);
   if (upstreamKind) {

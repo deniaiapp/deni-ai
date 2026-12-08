@@ -93,6 +93,11 @@ export function useLocalizedChatError() {
         return t(
           "An attachment in this chat can't be used. It may be too large, unsupported, or unavailable.",
         );
+      // CONTENT_BLOCKED_MESSAGE of @deniai/ai/deni-api.
+      case "The model provider's content filter blocked this request. Change your message or attachments and try again.":
+        return t(
+          "The model provider's content filter blocked this request. Change your message or attachments and try again.",
+        );
       case "Too many requests. Please slow down.":
         return t("Too many requests. Please slow down.");
       case "Chat not found":

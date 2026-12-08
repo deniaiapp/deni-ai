@@ -24,7 +24,7 @@ import {
   listJobs,
   transitionJob,
 } from "../jobs/index";
-import { getDeniModel, hasLanguageModel } from "../agent/llm";
+import { getDeniModel, hasLanguageModel, modelCallError } from "../agent/llm";
 import { groupContext, groupRecipients } from "../chat/group-chat";
 import { discordTargetGroup, groupMembers } from "../chat/groups";
 import { messagesForModel, mergeThreadMessages } from "../chat/messages";
@@ -323,7 +323,7 @@ async function executeTurn(input: TurnInput): Promise<TurnOutcome> {
       if (done) break;
     }
     await turnUsage.settle();
-    if (failure) throw failure;
+    if (failure) throw modelCallError(failure);
 
     if (response) {
       const stored = {
