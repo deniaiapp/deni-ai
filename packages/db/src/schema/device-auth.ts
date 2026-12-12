@@ -12,6 +12,8 @@ export const deviceAuthCode = pgTable(
     userCode: text("user_code").notNull().unique(),
     deviceCode: text("device_code").notNull().unique(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    /** `x-client` of the app that started the sign-in (known Flixa clients only). */
+    client: text("client"),
     approved: boolean("approved").notNull().default(false),
     issuedApiKeyEnc: text("issued_api_key_enc"),
     issuedApiKeyId: text("issued_api_key_id"),

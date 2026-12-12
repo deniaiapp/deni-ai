@@ -13,6 +13,7 @@ import {
 } from "@deniai/ui/components/card";
 import { useLocalizeError } from "@/hooks/use-localize-error";
 import { authClient } from "@/lib/auth-client";
+import { trpc } from "@/lib/trpc/react";
 import { signInPath } from "@/lib/sign-in-redirect";
 
 type Status = "idle" | "success" | "error";
@@ -52,6 +53,12 @@ function FlixaAuthorizeContent() {
   const [status, setStatus] = useState<Status>("idle");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  // Flixa App, CLI, VS Code and Zed all sign in here: name the one that asked.
+  const clientQuery = trpc.apiKeys.signInClient.useQuery(
+    { userCode: code ?? "" },
+    { enabled: Boolean(code) && Boolean(session) && !isAnonymous, retry: false },
+  );
+  const appName = clientQuery.data?.name ?? "Flixa";
 
   const handleApprove = async () => {
     if (!code) return;
@@ -82,7 +89,7 @@ function FlixaAuthorizeContent() {
             <CardTitle>{t("Sign in required")}</CardTitle>
             <CardDescription>
               {t(
-                "Guest accounts cannot authorize the Flixa extension. Please sign in with a permanent account to continue.",
+                "Guest accounts cannot approve Flixa sign-ins. Please sign in with a permanent account to continue.",
               )}
             </CardDescription>
           </CardHeader>
@@ -106,7 +113,7 @@ function FlixaAuthorizeContent() {
             </div>
             <CardTitle>{t("Invalid Request")}</CardTitle>
             <CardDescription>
-              {t("No authorization code was provided. Please try again from the Flixa extension.")}
+              {t("No authorization code was provided. Start the sign-in again from Flixa.")}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -122,10 +129,11 @@ function FlixaAuthorizeContent() {
             <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-green-500/10">
               <CheckCircle2 className="size-6 text-green-500" />
             </div>
-            <CardTitle>{t("Device Authorized")}</CardTitle>
+            <CardTitle>{t("Sign-in approved")}</CardTitle>
             <CardDescription>
               {t(
-                "You can close this page and return to the Flixa extension. The connection will be established automatically.",
+                "You can close this page and return to {app}. It finishes signing in automatically.",
+                { app: appName },
               )}
             </CardDescription>
           </CardHeader>
@@ -155,6 +163,14 @@ function FlixaAuthorizeContent() {
     );
   }
 
+  if (clientQuery.isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Loader2 aria-hidden="true" className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 items-center justify-center">
       <Card className="w-full max-w-md">
@@ -162,15 +178,16 @@ function FlixaAuthorizeContent() {
           <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-secondary">
             <ShieldCheck className="size-6 text-foreground" />
           </div>
-          <CardTitle>{t("Authorize Flixa Extension")}</CardTitle>
+          <CardTitle>{t("Approve sign-in to {app}", { app: appName })}</CardTitle>
           <CardDescription>
             {t(
-              "The Flixa extension is requesting access to your Deni AI account. Verify the code below matches what is shown in your editor.",
+              "{app} is requesting access to your Deni AI account. Check that the code below matches the one shown in {app}.",
+              { app: appName },
             )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* The code is the thing to compare with the editor: set it like a ticket. */}
+          {/* The code is the thing to compare with the app: set it like a ticket. */}
           <div className="flex flex-col items-center gap-2">
             <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
               {t("Confirmation Code")}

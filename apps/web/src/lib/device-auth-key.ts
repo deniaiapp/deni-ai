@@ -24,12 +24,24 @@ const DEVICE_CLIENT_NAMES: Record<string, string> = {
 };
 
 /**
- * The name a sign-in is listed under in Settings. The header is the app's own
- * claim, so it is only ever a label: unknown values get the generic name.
+ * The known Flixa client id in a request's `x-client`, or null. The header is
+ * the app's own claim, so it is only ever used as a label.
  */
-export function deviceKeyName(headers: Headers) {
+export function deviceClientId(headers: Headers) {
   const client = headers.get("x-client")?.trim().toLowerCase() ?? "";
-  return DEVICE_CLIENT_NAMES[client] ?? "Flixa";
+  return Object.hasOwn(DEVICE_CLIENT_NAMES, client) ? client : null;
+}
+
+/** Display name of a stored client id; unknown or missing ids get the generic name. */
+export function deviceClientName(client: string | null | undefined) {
+  return client && Object.hasOwn(DEVICE_CLIENT_NAMES, client)
+    ? DEVICE_CLIENT_NAMES[client]
+    : "Flixa";
+}
+
+/** The name a sign-in is listed under in Settings, from the request's `x-client`. */
+export function deviceKeyName(headers: Headers) {
+  return deviceClientName(deviceClientId(headers));
 }
 
 type DeviceKeyAge = { id: string; lastUsedAt: Date | null; createdAt: Date };

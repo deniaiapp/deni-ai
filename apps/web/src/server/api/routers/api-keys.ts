@@ -2,13 +2,30 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { apiKey } from "@/db/schema";
+import { apiKey, deviceAuthCode } from "@/db/schema";
 import { generateApiKey, getKeyPrefix, hashApiKey } from "@deniai/auth/api-key";
 import { MAX_API_KEYS, withApiKeyLock } from "@/lib/api-key-quota";
+import { deviceClientName } from "@/lib/device-auth-key";
 
-import { protectedProcedure, router } from "../trpc";
+import { protectedProcedure, rateLimited, router } from "../trpc";
 
 export const apiKeysRouter = router({
+  /**
+   * The app a pending sign-in code belongs to, for /flixa/authorize. Unknown or
+   * expired codes answer the generic name: approving reports those errors.
+   */
+  signInClient: protectedProcedure
+    .use(rateLimited("apiKeys.signInClient", { windowMs: 60_000, maxRequests: 30 }))
+    .input(z.object({ userCode: z.string().regex(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/) }))
+    .query(async ({ ctx, input }) => {
+      const [row] = await ctx.db
+        .select({ client: deviceAuthCode.client })
+        .from(deviceAuthCode)
+        .where(eq(deviceAuthCode.userCode, input.userCode))
+        .limit(1);
+      return { name: deviceClientName(row?.client) };
+    }),
+
   list: protectedProcedure.query(async ({ ctx }) => {
     return ctx.db
       .select({

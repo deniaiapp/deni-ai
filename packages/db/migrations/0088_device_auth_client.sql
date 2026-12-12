@@ -1,0 +1,1 @@
+ALTER TABLE "device_auth_code" ADD COLUMN "client" text;

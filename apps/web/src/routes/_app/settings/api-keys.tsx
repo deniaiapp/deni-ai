@@ -204,7 +204,7 @@ function ApiKeysSettingsPage() {
               </div>
               <p className="font-medium text-sm">{t("Sign in to create API keys.")}</p>
               <p className="text-xs mt-1">
-                {t("Guest accounts cannot create API keys or use the Flixa extension.")}
+                {t("Guest accounts cannot create API keys or sign in to Flixa.")}
               </p>
             </div>
           ) : keysQuery.isLoading ? (

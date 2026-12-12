@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { platformCapabilities } from "@/lib/platform-capabilities.server";
 import { memoryItem, userMemory } from "@/db/schema";
+import { MEMORY_ITEM_LIMIT } from "@/lib/memory";
 import { protectedProcedure, router } from "../trpc";
 
 const toneSchema = z.enum(["concise", "balanced", "detailed"]);
@@ -109,6 +110,12 @@ export const memoryRouter = router({
     );
     if (duplicate) {
       return duplicate;
+    }
+    if (existing.length >= MEMORY_ITEM_LIMIT) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "Memory is full. Delete a saved memory to add another.",
+      });
     }
 
     const [item] = await ctx.db

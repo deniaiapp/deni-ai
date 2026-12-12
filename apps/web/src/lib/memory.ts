@@ -42,6 +42,13 @@ const memoryModel = deniApiKey
   ? createDeniUtilityModel({ apiKey: deniApiKey, baseURL: env.DENI_API_BASE_URL })
   : null;
 
+/**
+ * Saved memories per account. Every one is sent with each chat request (up to 240
+ * characters each), so the number is bounded: at the limit, adding one by hand is
+ * refused and auto-memory stops saving until some are deleted.
+ */
+export const MEMORY_ITEM_LIMIT = 100;
+
 export async function getUserMemoryState(userId: string) {
   if (!platformCapabilities.features.memory) {
     return {
@@ -126,7 +133,11 @@ export function buildMemoryPrompt({
 }) {
   const memoryList =
     items.length > 0
-      ? items.map((item, index) => `${index + 1}. ${item.content}`).join("\n")
+      ? items
+          // Accounts that passed the limit before it existed send their newest ones.
+          .slice(-MEMORY_ITEM_LIMIT)
+          .map((item, index) => `${index + 1}. ${item.content}`)
+          .join("\n")
       : "No saved memories.";
 
   return [
@@ -422,6 +433,10 @@ export async function maybeAutoSaveMemories({
   }
 
   const existingItems = await db.select().from(memoryItem).where(eq(memoryItem.userId, userId));
+  // Full: skip the extraction call as well, nothing it finds could be saved.
+  if (existingItems.length >= MEMORY_ITEM_LIMIT) {
+    return;
+  }
   const existingMemories: string[] = [];
   for (const item of existingItems) {
     const content = item.content.trim();
@@ -460,7 +475,10 @@ export async function maybeAutoSaveMemories({
     }
     candidateMemories.push(trimmed);
   }
-  const freshMemories = dedupeMemories(candidateMemories);
+  const freshMemories = dedupeMemories(candidateMemories).slice(
+    0,
+    MEMORY_ITEM_LIMIT - existingItems.length,
+  );
 
   if (freshMemories.length === 0) {
     return;
