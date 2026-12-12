@@ -344,17 +344,24 @@ async function findOrCreateStripeCustomer({
   );
 }
 
-async function ensureBillingRecord(ctx: ProtectedContext, userId: string) {
-  const [initial] = await ctx.db
+/** The personal billing row, or null for an account that never started a purchase. */
+async function findBillingRecord(ctx: ProtectedContext, userId: string) {
+  const [record] = await ctx.db
     .select()
     .from(billing)
     .where(and(eq(billing.userId, userId), isNull(billing.organizationId)))
     .limit(1);
-  if (initial?.deletionPending)
+  if (record?.deletionPending)
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "Account deletion is in progress.",
     });
+  return record ?? null;
+}
+
+/** The personal billing row, created with its Stripe customer when missing. For purchases only. */
+async function ensureBillingRecord(ctx: ProtectedContext, userId: string) {
+  const initial = await findBillingRecord(ctx, userId);
   if (initial) return initial;
 
   // Release pooled reads before Stripe I/O. The account idempotency key keeps
@@ -408,8 +415,15 @@ async function syncSubscription(
   userId: string,
   details?: { pendingPlanChange: PendingPlanChange | null },
 ) {
-  const billingRecord = await ensureBillingRecord(ctx, userId);
+  return syncBillingRecord(ctx, userId, await ensureBillingRecord(ctx, userId), details);
+}
 
+async function syncBillingRecord(
+  ctx: ProtectedContext,
+  userId: string,
+  billingRecord: BillingRecord,
+  details?: { pendingPlanChange: PendingPlanChange | null },
+) {
   const subscriptions = await listCustomerSubscriptions(billingRecord.stripeCustomerId, [
     "data.default_payment_method",
   ]);
@@ -585,7 +599,11 @@ export const billingRouter = router({
   status: billingEnabledProcedure.use(stripeRead("status")).query(async ({ ctx }) => {
     const details: { pendingPlanChange: PendingPlanChange | null } = { pendingPlanChange: null };
     const [subscription, teamRecords] = await Promise.all([
-      syncSubscription(ctx, ctx.userId, details),
+      // A read: an account without a billing row has nothing in Stripe to sync, and
+      // opening Settings must not create a Stripe customer for it.
+      findBillingRecord(ctx, ctx.userId).then((record) =>
+        record ? syncBillingRecord(ctx, ctx.userId, record, details) : null,
+      ),
       ctx.db
         .select({
           planId: billing.planId,
@@ -631,6 +649,21 @@ export const billingRouter = router({
         currentPeriodEnd: teamRecord.currentPeriodEnd ?? null,
         stripeCustomerId: teamRecord.stripeCustomerId,
         isTeamPlan: true,
+        pendingPlanChange: null,
+      };
+    }
+
+    if (!subscription) {
+      return {
+        planId: null,
+        planQuantity: null,
+        status: "inactive",
+        mode: null,
+        cancelAt: null,
+        priceId: null,
+        currentPeriodEnd: null,
+        stripeCustomerId: null,
+        isTeamPlan: false,
         pendingPlanChange: null,
       };
     }
