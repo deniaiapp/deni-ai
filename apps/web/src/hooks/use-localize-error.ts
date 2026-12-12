@@ -538,10 +538,14 @@ export function useLocalizeError() {
         ...mapKeys(t("Failed to create chat"), "Failed to create chat"),
         ...mapKeys(t("Forbidden origin"), "Forbidden origin"),
         ...mapKeys(
-          t("Guest accounts cannot authorize the Flixa extension. Please sign in with an account."),
-          "Guest accounts cannot authorize the Flixa extension. Please sign in with an account.",
+          t("Guest accounts cannot approve Flixa sign-ins. Please sign in with an account."),
+          "Guest accounts cannot approve Flixa sign-ins. Please sign in with an account.",
         ),
         ...mapKeys(t("Invalid action"), "Invalid action"),
+        ...mapKeys(
+          t("Memory is full. Delete a saved memory to add another."),
+          "Memory is full. Delete a saved memory to add another.",
+        ),
         ...mapKeys(t("Invalid code"), "Invalid code"),
         ...mapKeys(t("Invalid comparison conversation."), "Invalid comparison conversation."),
         ...mapKeys(t("Invalid device code"), "Invalid device code"),

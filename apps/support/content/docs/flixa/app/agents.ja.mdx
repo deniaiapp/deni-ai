@@ -1,0 +1,114 @@
+---
+title: Flixa App のエージェントと API キー
+description: Codex、Claude Code、Antigravity、OpenCode、Grok Build、Pi、そのほかの ACP エージェント、API キーのプロバイダーの設定方法と、2 つ目のアカウントの追加方法を説明します。
+---
+
+スレッドは、Deni AI Flixa のほかに、パソコンにインストールしたエージェントや、ご自身の API キーで使うモデルでも動かせます。どれも **設定 › プロバイダー** で設定します。これらのプロバイダーは Deni AI の使用量を消費せず、Deni AI アカウントも必要ありません。
+
+## パソコンに入っているエージェント
+
+アプリはエージェント自身のプログラムを起動し、その会話を表示します。サインイン、ツール、モデルはエージェント自身のものが使われ、アプリがサインインの情報を見ることはありません。
+
+| エージェント | インストール | サインイン |
+| --- | --- | --- |
+| Codex | `npm i -g @openai/codex` | ページの **ChatGPT でサインイン**、または OpenAI API キー |
+| Claude Code | アプリの **Claude Code をインストール**、または `npm i -g @anthropic-ai/claude-code` | ターミナルで `claude` を起動し、`/login` |
+| Antigravity | antigravity.google の Antigravity CLI（`agy`） | ページの **Google でサインイン**、または `GEMINI_API_KEY` |
+| OpenCode | [opencode](https://opencode.ai) | OpenCode に設定してあるプロバイダー（`opencode auth login`） |
+| Grok Build | xAI のインストーラー（`grok`） | ページの **Grok でサインイン**、`grok login`、または `XAI_API_KEY` |
+| Pi | `npm install -g @earendil-works/pi-coding-agent pi-acp` | Pi の中で `/login` |
+
+インストール済みでサインインしてあるエージェントは、**設定 › プロバイダー** に専用のページが表示されます。それ以外は **プロバイダーを追加** から追加します。
+アプリがエージェントのプログラムを見つけられない場合は、そのエージェントのページでパスを設定してください。
+
+### Claude Code
+
+アプリに Claude Code は含まれていません。見つからない場合は、設定と新しいスレッドの画面に **Claude Code をインストール** が表示され、クリックすると Anthropic 自身のインストーラーを実行します。実行するコマンドはボタンの横に表示されます。
+
+Claude Code のページの **ツールとルール** で、セッションが誰のツールで動くかを選びます。
+
+- **Claude Code**（既定）: Claude Code をそのまま使います。ツール、スキル、サブエージェント、設定は Claude Code のものです。
+- **Flixa**: サインインとモデルは Claude Code のものを使い、ツール、指示、承認のルールは Flixa のエージェントのものに置き換えます。Claude Code 自身のツール、プロジェクトの Claude の設定、ほかの MCP サーバーは使われません。
+
+<Callout title="Flixa のツールを使うと、Claude アカウントにリスクがあります" type="warn">
+  Anthropic は、ほかのアプリが自前のエージェントに Claude サブスクリプションのサインインを使うことを認めておらず、予告なくアカウントを制限・停止する場合があります。Flixa App はこれについて Anthropic の承認を得ておらず、オンにする前にその旨を表示します。このリスクなしに Claude のモデルを Flixa のツールで使うには、代わりに Anthropic API キーを追加してください。
+</Callout>
+
+Claude Code のプラン使用量をアプリがどう読み込むかは、[Flixa App の使用量メーター](/ja/flixa/app/usage)にあります。
+
+### Antigravity
+
+<Callout title="Antigravity と Google アカウント" type="warn">
+  Google は、Antigravity のサインインを Google 以外のソフトウェアから使ったアカウントを停止することがあります。Google のスタッフは、すべてのメッセージを利用者自身が書くこのようなアプリからは使ってよいと述べていますが、利用規約にはそう書かれておらず、Flixa App は Google がアカウントをどう扱うかを約束できません。Gemini API キー（Antigravity の環境変数に `GEMINI_API_KEY`）を使えば、Google アカウントなしで Antigravity にサインインできます。
+</Callout>
+
+Google が認めている範囲に収めるため、アプリは Antigravity に、あなたが書いたメッセージをそのまま送り、それ以外は何も送りません。巻き戻しやプロバイダーの変更のあと、Antigravity にそれまでの会話が渡されないのはこのためです。
+Antigravity はここでは Gemini のモデルを一覧に出します。ほかの開発元のモデルは、Google が指定するエディターでしか表示されません。
+
+### OpenCode、Grok Build、Pi
+
+どれも、エージェントの Agent Client Protocol（ACP）サーバーを通じて動きます。
+
+- **OpenCode** は、OpenCode に設定してあるプロバイダーとサインインを使います。
+- **Grok Build** は、Grok アカウントか xAI API キーでサインインします。
+- **Pi** は ACP アダプターの `pi-acp` を通じて動くため、両方のプログラムが必要です。Pi はツールを確認なしで実行するため、スレッドの承認モードは適用されません。
+
+### そのほかの ACP エージェント
+
+Agent Client Protocol に対応したエージェントなら、何でも追加できます。Gemini CLI などです。
+
+1. **設定 › プロバイダー** を開き、**プロバイダーを追加** をクリックして **ACP エージェント** を選びます。
+2. 名前、エージェントを起動するコマンド、引数を入力します。
+3. **エージェントを追加** をクリックします。
+
+アプリはエージェントの権限リクエストに答え、ファイルの読み書きはプロジェクトの中だけに限ります。モデルや思考レベルを一覧で伝えてくるエージェントでは、それらがモデルメニューに表示されます。
+
+## API キー
+
+API キーを使う場合、モデルはプロバイダーのサーバーで動き、ツールは Flixa のものが、Flixa の承認のルールで使われます。
+
+| プロバイダー | 必要なもの |
+| --- | --- |
+| Anthropic | Anthropic API キー |
+| OpenAI | OpenAI API キー |
+| Google Gemini | Gemini API キー |
+| OpenRouter | OpenRouter API キー |
+| OpenAI 互換 | サーバーの URL と、必要な場合はキー。Ollama や LM Studio などに使います。 |
+
+それぞれのページは、**設定 › プロバイダー** の **API キー** のグループにあります。まだ表示されていないものは **プロバイダーを追加** から追加します。キーはそのページで保存します。キーはシステムのキーチェーンで暗号化され、そのプロバイダーにだけ送られます。
+
+API キーのスレッドは、Deni AI Flixa といくつかの点で違います。コンテキストがいっぱいになっても会話は要約されません。**自動 (AI レビュー)** では、レビューの代わりにあなたに確認します。ウェブ検索はありません。
+
+## エージェントの環境変数
+
+各エージェントのページの **環境変数** に、`NAME=value` の形式で 1 行ずつ入力できます。アプリがそのエージェントのために起動するプロセスに、アプリ自身の環境変数より優先して設定されます。API キーと同じように暗号化されます。ここで `PATH` を設定すると、アプリがプログラムを探す場所にもなります。
+保存すると、そのプロバイダーで実行中のものは終了します。
+
+Claude Code に対するアプリのプライバシーのスイッチは、あなたの変数よりも優先されます。[プライバシーと通信](/ja/flixa/app/privacy)をご覧ください。
+
+## 2 つ目のアカウントや構成
+
+**設定 › プロバイダー** で **プロバイダーを追加** をクリックし、**別のアカウントや構成** の下から選びます。同じプロバイダーをもう 1 つ、それぞれ 2 つまで追加できます。対象は Codex、Claude Code、Antigravity、OpenCode、Grok Build、Pi と、すべての API キーのプロバイダーです。Deni AI Flixa は追加できません。
+
+追加したプロバイダーは、名前、プログラムのパス、環境変数、サインインまたはキー、既定の設定をそれぞれ別に持ち、ほかのプロバイダーと同じように選べます。
+
+| 2 つ目に使いたいもの | 別のフォルダーを指定する環境変数 |
+| --- | --- |
+| Claude Code のアカウント | `CLAUDE_CONFIG_DIR` |
+| Codex のアカウント | `CODEX_HOME` |
+
+追加したプロバイダーを削除すると、そのキーと環境変数も削除されます。
+
+## プロバイダーの名前を変える
+
+プロバイダーのページの **名前** で、好きな名前を付けられます。モデルメニュー、スレッド、返信にその名前が表示され、以前のスレッドにも反映されます。**リセット** で、組み込みのプロバイダーの元の名前に戻せます。
+
+## これらのツールで Flixa を使う
+
+Claude Code、Codex、OpenCode の接続先を Flixa にして Deni AI のプランで使う方法は、[Claude Code、Codex、OpenCode で Flixa を使う](/ja/flixa/app#claude-codecodexopencode-で-flixa-を使う)をご覧ください。
+
+## 関連記事
+
+- [Flixa App を使う](/ja/flixa/app)
+- [Flixa App の承認](/ja/flixa/app/approvals)
+- [Flixa App のプライバシーと通信](/ja/flixa/app/privacy)

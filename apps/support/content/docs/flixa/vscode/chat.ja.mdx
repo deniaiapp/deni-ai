@@ -1,0 +1,122 @@
+---
+title: VS Code で Flixa のチャットを使う
+description: VS Code の Flixa で、エージェントにコンテキストを渡す方法、画像の添付、メッセージのキュー、スラッシュコマンド、変更されたファイルの確認、エディターからの編集を説明します。
+---
+
+このページでは、サインインしたあとに Flixa のチャットでできることを説明します。拡張機能のインストールとサインインは、[VS Code で Flixa を使い始める](/ja/flixa/vscode)をご覧ください。
+
+## Agent モードと Chat モード
+
+| モード | 動作 |
+| --- | --- |
+| Agent | ファイルの読み取りと編集、コマンドの実行を行い、タスクを完了します |
+| Chat | 質問に答えます。操作は行いません |
+
+入力欄の **+** ボタン、`/agent` と `/chat`、またはコマンドパレットの **Flixa: Toggle Agent Mode** で切り替えます。
+
+## エージェントにコンテキストを渡す
+
+- **ファイル**: `@` を入力すると、ワークスペースのファイルをメッセージに追加できます。
+- **アクティブなファイルと選択範囲** は、自動で追加されます。不要な場合は、入力欄から外してください。
+- **画像**: 画像を貼り付けるか、入力欄のボタンから添付します。
+- **ワークスペース**: 既定では、プロンプトごとに、ワークスペースのファイル一覧、Git の状態、`package.json`、`tsconfig.json`、アクティブなファイルも渡されます。
+
+最後のものを自動コンテキストと呼びます。次の設定で調整できます。
+
+| 設定 | 既定値 | 内容 |
+| --- | --- | --- |
+| `flixa.autoContext.enabled` | `true` | 自動コンテキストのオン・オフ |
+| `flixa.autoContext.includeFileList` | `true` | ファイル一覧を含めます |
+| `flixa.autoContext.includeGitStatus` | `true` | Git の状態を含めます |
+| `flixa.autoContext.includePackageInfo` | `true` | `package.json` を含めます |
+| `flixa.autoContext.includeTsConfig` | `true` | `tsconfig.json` を含めます |
+| `flixa.autoContext.maxFileListDepth` | `4` | ファイル一覧でたどるフォルダーの階層の深さ |
+| `flixa.autoContext.maxFiles` | `500` | 一覧に含めるファイルの上限 |
+| `flixa.autoContext.excludePatterns` | `node_modules`、`.git`、`dist` など | 一覧から除くファイルとフォルダー |
+
+エージェントに常に従ってほしい指示は、`AGENTS.md` か `CLAUDE.md` に書きます。[Flixa のエージェントを設定する](/ja/flixa/customize)をご覧ください。
+
+## エージェントの作業中
+
+- **メッセージをキューに入れる**: 実行中に送ったメッセージはキューに入り、実行が終わると送信されます。
+- **停止する**: 停止ボタンをクリックするか、`/stop` を送信します。
+- **承認する**: Flixa が許可を求めると、入力欄の上に **Allow** / **Deny** のカードが表示されます。[VS Code の Flixa の承認](/ja/flixa/vscode/approvals)をご覧ください。
+- **質問に答える**: エージェントは、推測する代わりに質問することがあります。質問は 1 つずつ、エディターの上部に選択リストとして開きます。選択肢を選ぶか、**Other…** を選んで自分の言葉で回答します。リストを閉じると、質問には回答しません。
+
+## 変更内容を確認する
+
+**Files Changed** の一覧に、そのチャットでエージェントが変更したすべてのファイルが表示されます。
+
+| ボタン | 動作 |
+| --- | --- |
+| **Keep** | そのファイルの変更を受け入れます |
+| **Revert** | そのファイルを元の状態に戻します |
+| **Keep All** | 一覧のすべての変更を受け入れます |
+
+ファイルをクリックすると、そのファイルが開きます。
+
+## 以前のメッセージとチャット
+
+- **編集して送り直す**: 以前送った自分のメッセージを編集して、もう一度送信できます。
+- **Flixa: New Chat** で新しいチャットを始めます。`/new` でも同じです。
+- **Flixa: Chat History** で、保存されたチャットの一覧を表示します。
+- `/clear` で、今のチャットのメッセージを消去します。
+
+## スラッシュコマンド
+
+入力欄で `/` を入力すると一覧が表示されます。
+
+| コマンド | 内容 |
+| --- | --- |
+| `/new` | 新しいチャットを始めます |
+| `/clear` | このチャットのメッセージを消去します |
+| `/stop` | 実行中のエージェントを止めます |
+| `/agent`、`/chat` | Agent モードまたは Chat モードに切り替えます |
+| `/model [model-id]` | モデルを表示、または設定します |
+| `/approval [auto\|safe\|manual\|all]` | 承認モードを表示、または設定します |
+| `/compact` | 会話を今すぐ要約して、コンテキストを空けます |
+| `/context` | 会話のコンテキストの内訳を表示します |
+| `/init` | プロジェクトの `AGENTS.md` を作成、または改善します |
+| `/review` | 未コミットの変更をレビューします |
+| `/memory [project\|user <note>]` | メモを表示、または追加します |
+| `/mcp [approve\|reconnect <server>]` | MCP サーバーとそのツールを表示します |
+| `/help` | コマンドの一覧を表示します |
+
+自分で作ったコマンドもここに表示されます。`.flixa/commands` か `.claude/commands` に置いた Markdown ファイル `name.md` が `/name` になります。[Flixa のエージェントを設定する](/ja/flixa/customize#自分のスラッシュコマンド)をご覧ください。
+
+## 長い会話
+
+会話のコンテキストが `flixa.compactTokenThreshold` のサイズ（既定では推定 20 万トークン）に達すると、Flixa はモデルに会話を要約させ、その要約から続けます。この設定を `0` にするとオフになります。`/compact` で、いつでも要約できます。
+
+## エディターから編集する
+
+### Inline Edit
+
+1. エディターで、変更したいコードを選択します。先にコードを選択すると、編集がその範囲に絞られます。
+2. `Ctrl+I`（macOS では `Cmd+I`）を押すか、**Flixa: Inline Edit** を実行します。
+3. 変更内容を説明します。
+4. 差分を確認して、適用します。
+
+### コメントを実装する
+
+`// TODO: ...`、`// implement: ...`、`# TODO: ...`、`@flixa implement ...` のように、やりたいことをコメントに書きます。その上に表示される **Implement (Flixa)** をクリックします。結果は、適用する前に差分として表示されます。
+
+## コマンドパレットのコマンド
+
+| コマンド | 内容 |
+| --- | --- |
+| **Flixa: Open Chat** | チャットビューを開きます |
+| **Flixa: New Chat** | 新しいチャットを始めます |
+| **Flixa: Chat History** | 保存されたチャットの一覧を表示します |
+| **Flixa: Inline Edit** | プロンプトから選択範囲を編集します |
+| **Flixa: Implement Comment** | カーソル位置のコメントを実装します |
+| **Flixa: Toggle Agent Mode** | Agent モードと Chat モードを切り替えます |
+| **Flixa: Set Approval Mode** | 承認モードを選びます |
+| **Deni AI: Login**、**Deni AI: Logout** | サインイン、サインアウトします |
+| **Deni AI: Refresh Usage** | プランの使用量を読み込み直します |
+
+## 関連記事
+
+- [VS Code で Flixa を使い始める](/ja/flixa/vscode)
+- [VS Code の Flixa の承認](/ja/flixa/vscode/approvals)
+- [Flixa のエージェントを設定する](/ja/flixa/customize)

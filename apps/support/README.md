@@ -25,8 +25,8 @@ Articles live in `content/docs/`. Each article has an English file and a
 Japanese file next to it:
 
 ```
-content/docs/flixa/cli.mdx     -> /en/flixa/cli
-content/docs/flixa/cli.ja.mdx  -> /ja/flixa/cli
+content/docs/flixa/api.mdx     -> /en/flixa/api
+content/docs/flixa/api.ja.mdx  -> /ja/flixa/api
 ```
 
 Sidebar order and folder titles come from `meta.json` (use `meta.ja.json` for a

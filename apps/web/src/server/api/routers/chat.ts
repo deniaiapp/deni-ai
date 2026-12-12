@@ -494,7 +494,8 @@ export const chatRouter = router({
         .update(chats)
         .set({ ...fields, updated_at: new Date() })
         .where(and(eq(chats.id, id), eq(chats.uid, ctx.userId)))
-        .returning();
+        // Not the whole row: it carries the transcript.
+        .returning({ id: chats.id });
       if (!updatedChat[0]) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -520,7 +521,8 @@ export const chatRouter = router({
         const [deletedChat] = await tx
           .delete(chats)
           .where(and(eq(chats.id, input.id), eq(chats.uid, ctx.userId)))
-          .returning();
+          // Not the whole row: it carries the transcript.
+          .returning({ id: chats.id, title: chats.title });
         if (!deletedChat) {
           throw new TRPCError({
             code: "NOT_FOUND",

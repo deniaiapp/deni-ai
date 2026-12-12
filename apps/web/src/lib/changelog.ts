@@ -22,6 +22,61 @@ export function localizeChangelogEntry(entry: ChangelogEntry, locale: string): C
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    version: "8.0.5",
+    codename: appCodename,
+    date: "2026-12-12",
+    summary:
+      "GPT-6.3 Astra, DeepSeek V4.1 Flash at its regular rate, a sign-in page that names the app, and Flixa App 0.14.0.",
+    highlights: [
+      {
+        title: "GPT-6.3 Astra",
+        body: "Added GPT-6.3 Astra, OpenAI's new flagship. It is a Tier 5 model like GPT-6.2 Astra: each token counts 16×. It is available on Plus and higher, in chat, Flixa and Deni Run. GPT-6.2 Astra stays in the model list.",
+      },
+      {
+        title: "DeepSeek V4.1 Flash is Tier 2",
+        body: "DeepSeek V4.1 Flash now counts 2× per token, like GPT-6.1 Terra. The 1× it launched with was an introductory rate that ended on December 11. It stays included in the Free plan.",
+      },
+      {
+        title: "Sign-in approval names the app",
+        body: "The page that approves a Flixa sign-in now says which app asked: Flixa App, the Flixa CLI, Flixa for VS Code or Flixa for Zed. Compare the code on the page with the one the app shows, as before.",
+      },
+      {
+        title: "Up to 100 saved memories",
+        body: "An account keeps up to 100 saved memories. At the limit, adding one by hand is refused and memories are no longer saved automatically until you delete some under Settings.",
+      },
+      {
+        title: "Flixa App 0.14.0",
+        body: "Open a sub-agent's call in a thread to read its own conversation: its task, what it wrote and its tool calls. An opened shell call shows its whole command. Click a usage meter to read the usage again, and the notification of a finished run says what the reply ended with.",
+      },
+    ],
+    ja: {
+      summary:
+        "GPT-6.3 Astra を追加しました。DeepSeek V4.1 Flash は通常のレートになり、サインインの承認ページにアプリ名が表示され、Flixa App 0.14.0 を公開しました。",
+      highlights: [
+        {
+          title: "GPT-6.3 Astra",
+          body: "OpenAI の新しいフラッグシップ、GPT-6.3 Astra を追加しました。GPT-6.2 Astra と同じ Tier 5 のモデルで、1 トークンは 16 倍で数えます。Plus 以上のプランで、チャット、Flixa、Deni Run からご利用いただけます。GPT-6.2 Astra も引き続きお使いいただけます。",
+        },
+        {
+          title: "DeepSeek V4.1 Flash は Tier 2 に",
+          body: "DeepSeek V4.1 Flash は、GPT-6.1 Terra と同じく 1 トークンを 2 倍で数えるようになりました。提供開始時の 1 倍は 12 月 11 日までの導入レートでした。Free プランでも引き続きご利用いただけます。",
+        },
+        {
+          title: "サインインの承認ページにアプリ名を表示",
+          body: "Flixa のサインインを承認するページに、サインインを求めたアプリ(Flixa App、Flixa CLI、Flixa for VS Code、Flixa for Zed)の名前が表示されるようになりました。これまでどおり、ページのコードがアプリに表示されたコードと同じかをご確認ください。",
+        },
+        {
+          title: "保存できるメモリは 100 件まで",
+          body: "1 つのアカウントで保存できるメモリは 100 件までになりました。上限に達すると、手動での追加はできず、自動での保存も止まります。「設定」から不要なメモリを削除すると、また保存されます。",
+        },
+        {
+          title: "Flixa App 0.14.0",
+          body: "スレッドでサブエージェントの呼び出しを開くと、そのタスク、書いた内容、ツールの呼び出しを読めるようになりました。シェルの呼び出しを開くと、コマンドの全文が表示されます。使用量のメーターをクリックすると最新の使用量を読み込み、完了の通知には返信の最後の内容が表示されます。",
+        },
+      ],
+    },
+  },
+  {
     version: "8.0.4",
     codename: appCodename,
     date: "2026-12-03",

@@ -193,19 +193,35 @@ const catalogModels: readonly ModelDefinition[] = [
     efforts: ["low", "medium", "high", "xhigh", "max"],
     contextWindow: 1_000_000,
   },
-  // GPT-6.2 Astra / Sol and GPT-6.1 Terra standard rates verified 2026-11-25:
-  // Astra $8 / $40, Sol $2 / $10, Terra $1 / $5 per 1M input / output tokens; 1.05M
-  // context. Astra and Sol reject `reasoning.effort: "none"`; none of the three lists a
-  // Pro reasoning mode. Astra is Tier 5, Sol Tier 3, Terra Tier 2.
+  // GPT-6.3 Astra, GPT-6.2 Astra / Sol and GPT-6.1 Terra standard rates (GPT-6.3 Astra
+  // verified 2026-12-12, the others 2026-11-25): both Astra models $8 / $40, Sol $2 / $10,
+  // Terra $1 / $5 per 1M input / output tokens; 1.05M context. The Astra models and Sol
+  // reject `reasoning.effort: "none"`; none of the four lists a Pro reasoning mode, all
+  // have Fast mode. The Astra models are Tier 5, Sol Tier 3, Terra Tier 2. GPT-6.2 Astra
+  // stays next to GPT-6.3 Astra. The Deni AI API serves all of them through the Lolipop
+  // gateway.
   // https://developers.openai.com/api/docs/pricing
   // https://developers.openai.com/api/docs/models
+  // https://developers.openai.com/api/docs/models/gpt-6.3-astra
+  {
+    name: "GPT-6.3 Astra",
+    value: "gpt-6.3-astra",
+    supportsFastMode: true,
+    usageTier: 5,
+    author: "openai",
+    description: "OpenAI flagship for complex reasoning, coding, and agentic work.",
+    paidOnly: true,
+    featured: true,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    contextWindow: 1_050_000,
+  },
   {
     name: "GPT-6.2 Astra",
     value: "gpt-6.2-astra",
     supportsFastMode: true,
     usageTier: 5,
     author: "openai",
-    description: "OpenAI flagship for complex reasoning, coding, and agentic work.",
+    description: "Previous OpenAI flagship for complex reasoning, coding, and agentic work.",
     paidOnly: true,
     featured: true,
     efforts: ["low", "medium", "high", "xhigh", "max"],
@@ -246,15 +262,16 @@ const catalogModels: readonly ModelDefinition[] = [
     contextWindow: 1_050_000,
   },
   // DeepSeek V4.1 Flash standard (peak) rates verified 2026-12-01: $0.30 / $1.20 per 1M
-  // input / output tokens (half of that off-peak), 1M context: Tier 1. Thinking is on by
+  // input / output tokens (half of that off-peak), 1M context. Tier 2 (2x), above what the
+  // price alone gives: Tier 1 was a campaign rate (until 2026-12-11). Thinking is on by
   // default and its effort is low, high or max (the API maps the other values onto these).
-  // The Deni AI API serves it through AgentRouter.
+  // The Deni AI API serves it through the Lolipop gateway.
   // https://api-docs.deepseek.com/quick_start/pricing
   // https://api-docs.deepseek.com/guides/thinking_mode
   {
     name: "DeepSeek V4.1 Flash",
     value: "deepseek-v4.1-flash",
-    usageTier: 1,
+    usageTier: 2,
     author: "deepseek",
     description: "Fast, low-cost DeepSeek model for everyday chat, coding, and reasoning.",
     efforts: ["low", "high", "max"],

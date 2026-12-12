@@ -1,0 +1,40 @@
+---
+title: Usage meters in Flixa App
+description: What the meters in the top bar show for Deni AI Flixa, Codex, and Claude Code, when they are read, and what Claude Code sends to read its plan usage.
+---
+
+The top bar of Flixa App shows how much of a plan the open thread's provider has used. Click a meter to read it again at any time.
+
+## Deni AI usage
+
+With a **Deni AI Flixa** thread open, the meter shows how much of your Deni AI plan you have used, with one color per product (Flixa, Deni AI chat, Deni Run). Hover it for each one's amount and for when the usage resets.
+It is read from Deni AI when a run starts, when a run ends, and when you click it.
+
+## Plan usage of Codex and Claude Code
+
+With a Codex or Claude Code thread open, the top bar shows how much of that agent's plan limits your account has used: the 5-hour limit, the weekly limit, and for Claude Code the weekly limit of a model that has one of its own. Hover the meter to see when each limit resets and when it was last read. Click it to read it again.
+
+| Agent | Where the usage comes from | When it is read |
+| --- | --- | --- |
+| Codex | Codex reads it from OpenAI with its own ChatGPT sign-in | When the thread is shown, when a run starts or ends, and when you click the meter |
+| Claude Code | Claude Code sends it with its replies, and reads it from Anthropic with its own sign-in | At the end of each turn, and when you click the meter |
+
+Before Claude Code's first turn since the app started, there is nothing to show yet, and the meter is a button that reads the usage.
+An account on an API key has no plan limits, so no meter appears.
+
+## How Claude Code reads its plan usage [#claude-code-plan-usage]
+
+To read the usage, Flixa App starts a Claude Code that gets no prompt, so no tokens are spent. That Claude Code asks Anthropic for your plan's usage with its own sign-in. Flixa App never sees the sign-in.
+
+This process is started differently from the others:
+
+- Every other Claude Code the app starts has `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, which stops every request Claude Code can do without.
+- With that variable, Claude Code does not ask for its usage at all. The process that reads the usage therefore runs without it.
+- Telemetry, error reporting, the `/bug` command, and Claude Code's updater stay off in that process, each by its own switch. Telemetry is on there only if you turned on **Allow Claude Code telemetry**.
+
+To turn the read off, open **Settings › Providers › Claude Code** and add `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` to the provider's environment variables.
+The meter then shows only what Claude Code sends with its replies: the 5-hour and the weekly limit, after the first turn. A model's own weekly limit is not shown, and a click reads nothing new.
+
+## Related
+
+- [Use Flixa App](/en/flixa/app)

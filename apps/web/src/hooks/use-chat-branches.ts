@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { nanoid } from "nanoid";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type PendingMetadata = {
   branchGroupId?: string;
@@ -100,8 +100,16 @@ function mergePendingBranch(messages: UIMessage[], pending: PendingBranch | null
 export function useChatBranches({ messages, setMessages, regenerate }: UseChatBranchesOptions) {
   const [pendingBranch, setPendingBranch] = useState<PendingBranch | null>(null);
 
+  // Read at call time. Depending on `messages` would give the callback a new identity
+  // for every streamed chunk and re-render every memoized message that receives it.
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   const handleRegenerate = useCallback(
     (options?: RegenOptions) => {
+      const messages = messagesRef.current;
       const assistantIndex =
         options?.messageId === undefined
           ? messages.findLastIndex((message) => message.role === "assistant")
@@ -154,7 +162,7 @@ export function useChatBranches({ messages, setMessages, regenerate }: UseChatBr
           setPendingBranch(null);
         });
     },
-    [messages, regenerate, setMessages],
+    [regenerate, setMessages],
   );
 
   const groupedMessages = useMemo(

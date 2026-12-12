@@ -1,5 +1,12 @@
 {
   "title": "Flixa",
   "icon": "Terminal",
-  "pages": ["vscode", "app", "cli", "external-tools", "api"]
+  "pages": [
+    "vscode",
+    "app",
+    "cli",
+    "customize",
+    "external-tools",
+    "api"
+  ]
 }

@@ -1,0 +1,102 @@
+---
+title: Flixa CLI のコマンドリファレンス
+description: Flixa CLI のすべてのコマンドとオプション、読み込む環境変数、使うファイルの一覧です。
+---
+
+`flixa` コマンドで使えるものの一覧です。インストールされているバージョンの一覧は、`flixa --help` または `flixa <command> --help` で確認できます。
+
+## コマンド
+
+| コマンド | 内容 |
+| --- | --- |
+| `flixa chat [prompt]` | ターミナルで Flixa とチャットします。[Flixa CLI でチャットする](/ja/flixa/cli/chat)をご覧ください。 |
+| `flixa resume [sessionId]` | 保存された会話を再開します |
+| `flixa ship [task]`、`flixa run` | 1 つのタスクを実装し、検証し、まとめます。[タスクを 1 回で仕上げる](/ja/flixa/cli/ship)をご覧ください。 |
+| `flixa share`、`flixa recap` | セッションから、秘匿情報を伏せた共有カードを作ります |
+| `flixa login` | Flixa にサインインするか、ほかのプロバイダーの API キーを保存します |
+| `flixa logout` | 保存された認証情報を削除します |
+| `flixa providers list` | プロバイダーと、それぞれが設定済みかどうかを表示します |
+| `flixa providers current` | 既定のプロバイダーを表示します |
+| `flixa providers set-default <provider>` | 既定のプロバイダーを設定します |
+| `flixa model [modelId]` | プロバイダーの既定のモデルを選ぶ、または設定します |
+| `flixa usage` | Flixa のプランと使用量の上限を表示します |
+| `flixa doctor` | 環境と設定をチェックします |
+| `flixa claude-code` | Claude Code の接続先を Flixa または Anthropic にします |
+| `flixa codex` | Codex の接続先を Flixa にします |
+| `flixa opencode` | opencode の接続先を Flixa にします |
+
+最後の 3 つは、[Flixa を外部のコーディングツールで使う](/ja/flixa/external-tools)で説明しています。
+
+## チャットのオプション
+
+`flixa chat` と、`flixa` にプロンプトを続けた場合に使えます。
+
+| オプション | 内容 |
+| --- | --- |
+| `-c`、`--continue` | このフォルダーの最新の会話を続けます |
+| `-r`、`--resume [sessionId]` | ID を指定して会話を再開するか、最近の会話から選びます |
+| `-p`、`--provider <provider>` | この実行で使うプロバイダー |
+| `-m`、`--model <model>` | この実行で使うモデル |
+| `-s`、`--system <prompt>` | システムプロンプト |
+| `--base-url <url>` | API のベース URL。対応しているプロバイダーで使えます |
+| `--max-output-tokens <tokens>` | 返信の長さを制限します |
+| `--accept-edits` | accept edits モードで起動します |
+| `--plan` | plan モードで起動します |
+| `--auto` | auto モードで起動します |
+| `--yolo-mode` | yolo モードで起動します |
+| `--print` | チャット画面なしで 1 回だけ実行します。標準出力には最終的な回答だけが出ます。 |
+| `--yolo` | 1 回だけの実行で、すべての承認を許可します |
+| `--json` | 生の JSON レスポンスを出力します |
+| `-V`、`--version` | バージョンを表示します |
+
+## そのほかのコマンドのオプション
+
+| コマンド | オプション | 内容 |
+| --- | --- | --- |
+| `login` | `-p`、`--provider <provider>` | サインインするプロバイダー |
+| `login` | `--base-url <url>` | 独自のベース URL。対応しているプロバイダーで使えます |
+| `logout` | `-p`、`--provider <provider>` | サインアウトするプロバイダー |
+| `model` | `-p`、`--provider <provider>` | モデルを設定するプロバイダー |
+| `usage` | `--json` | 生の JSON レスポンスを出力します |
+| `doctor` | `--offline` | ネットワークのチェックを省きます |
+| `claude-code` | `-p`、`--provider <flixa\|anthropic>` | Claude Code で使うプロバイダー |
+| `claude-code`、`opencode` | `--dry-run` | ファイルを書き換えずに、予定している変更を表示します |
+| `claude-code`、`codex`、`opencode` | `unset` | コマンドが書き込んだ設定を取り除きます |
+
+`ship` と `share` のオプションは、[タスクを 1 回で仕上げる](/ja/flixa/cli/ship#options)にあります。
+
+## 環境変数
+
+| 変数 | 内容 |
+| --- | --- |
+| `FLIXA_AUTO_COMPACT_CHARS` | 会話を自動で要約するサイズ（文字数）。既定は約 24 万で、`0` にするとオフになります。 |
+| `FLIXA_TRUST_PROJECT_HOOKS` | `1` にすると、プロジェクトのフックを読み込みます |
+| `FLIXA_TRUST_PROJECT_SETTINGS` | `1` にすると、プロジェクトの許可ルールを適用します |
+| `FLIXA_TRUST_PROJECT_MCP` | `1` にすると、プロジェクトの MCP サーバーを、1 つずつ承認せずに起動します |
+| `MCP_TIMEOUT` | MCP サーバーの起動を待つ時間（ミリ秒）。既定は 30 秒です。 |
+| `MCP_TOOL_TIMEOUT` | MCP ツールの呼び出しを待つ時間（ミリ秒）。既定は 10 分です。 |
+| `FLIXA_BASE_URL` | Flixa API の別のアドレス |
+
+<Callout title="信頼の変数は、開くすべてのプロジェクトに適用されます" type="warn">
+  3 つの `FLIXA_TRUST_PROJECT_*` 変数を設定すると、リポジトリは開かれただけで、コードを実行したりコマンドを許可したりできるようになります。信頼できるリポジトリでだけ設定してください。
+</Callout>
+
+## ファイル
+
+| ファイル | 内容 |
+| --- | --- |
+| `~/.flixa/config.json` | 既定のプロバイダー、ベース URL、既定のモデル |
+| `~/.flixa/AGENTS.md` | 個人用の指示とメモ |
+| `~/.flixa/settings.json` | 権限ルール、フック、サンドボックスの設定 |
+| `~/.flixa/mcp.json` | あなたの MCP サーバー |
+| `AGENTS.md`、`CLAUDE.md` | プロジェクトの指示 |
+| `.flixa/`、`.claude/` | プロジェクトのコマンド、サブエージェント、スキル、設定 |
+| `.mcp.json` | プロジェクトの MCP サーバー |
+
+これらのファイルに書く内容は、[Flixa のエージェントを設定する](/ja/flixa/customize)にあります。キーの保存場所は、[プロバイダーとモデル](/ja/flixa/cli/providers#キーと設定の保存場所)にあります。
+
+## 関連記事
+
+- [Flixa CLI を使う](/ja/flixa/cli)
+- [Flixa CLI でチャットする](/ja/flixa/cli/chat)
+- [Flixa CLI のプロバイダーとモデル](/ja/flixa/cli/providers)

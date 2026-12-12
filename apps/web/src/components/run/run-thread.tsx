@@ -403,6 +403,8 @@ function DmThread({
   } = useChat({
     id: `run:${thread.id}`,
     messages: initialMessages,
+    // Streamed chunks arrive faster than the eye follows; render them at most every 50 ms.
+    throttle: 50,
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {

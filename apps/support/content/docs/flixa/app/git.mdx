@@ -1,0 +1,90 @@
+---
+title: Git and changes in Flixa App
+description: See what an agent changed, commit it, give a thread a worktree of its own, read and create pull requests, and rewind a thread.
+---
+
+When a project's folder is a git repository, the top bar shows its branch and a changes button. Everything on this page runs through your own `git` on your computer. The app never fetches or pulls, and it pushes only when you create a pull request.
+
+## See what changed
+
+Click the changes button in the top bar, or press `Ctrl/Cmd+D`, to open the changes panel.
+
+| View | What it shows |
+| --- | --- |
+| **Uncommitted changes** | Everything that differs from the last commit, untracked files included, as a diff per file. |
+| A turn's changes | What one turn changed. Click **Changes** under a reply, or pick the turn in the panel's menu. |
+| **Pull requests** | The open pull requests of the project's GitHub repository. See [Pull requests](#pull-requests). |
+
+The app snapshots the folder before and after each turn; that's how it knows what a turn changed. **Settings › Git** turns the snapshots off (new turns then have no **Changes** and can't restore files on rewind) and can ignore whitespace in the panel.
+
+## Commit and branch
+
+- **Commit all** stages every change and commits it with your message.
+- The **+** button creates a branch from the current commit.
+- The branch menu in the top bar switches branches. It's unavailable while a run is in progress in that folder.
+
+## A worktree per thread
+
+On a new thread's screen, the menu under the message box says where the thread works: **Project folder** (the default) or **New worktree**. The choice is remembered per project.
+
+A thread started in a new worktree gets a folder of its own: a [git worktree](https://git-scm.com/docs/git-worktree) of the project's repository, on a new branch that starts at the commit the project is on. The branch is named `flixa/` and the first words of your message, for example `flixa/fix-the-login-redirect-1a2b`.
+The agent works there and nowhere else, so several threads can change the same repository at once without their changes meeting, and your own checkout stays as you left it.
+
+- With such a thread in view, the branch, the changes panel, **Commit all**, rewinding, `@` mentions, the terminal, and **Open in** are all about its worktree. The top bar and the sidebar mark the thread with a branch icon.
+- Files git ignores aren't in a worktree: installed packages, build output, `.env` files. Ask the agent to install what it needs, or copy the files in.
+- The work comes back as a branch: merge it, or open a pull request.
+- A project's additional folders aren't copied. The thread reaches them where they are.
+
+<Callout title="Deleting the thread deletes the worktree" type="warn">
+  Deleting the thread, or removing its project, deletes the worktree folder with every change in it that isn't committed. The app asks first. The branch and its commits stay in the repository.
+</Callout>
+
+## Pull requests
+
+The pull-request button in the top bar lists the open pull requests of the project's GitHub repository, the one of the checked-out branch first. Pick one to read its state, branches, review decision, checks, description, comments, reviews, and diff.
+
+This needs the [GitHub CLI](https://cli.github.com) installed and signed in (`gh auth login`). The app holds no GitHub token: it runs `gh` for you. GitHub is contacted when you open the list or a pull request, or refresh the panel, never in the background.
+Comments on lines of the diff and images in descriptions aren't shown.
+
+### Create a pull request
+
+1. Commit your changes. Uncommitted changes aren't part of a pull request; the form says how many there are.
+2. Click the pull-request button beside **Commit all**.
+3. Fill in the title and the description, and pick the branch to merge into. Leave it empty for the repository's default branch. Tick **Draft** for a draft.
+4. Click **Push and create**.
+
+The app pushes the branch the folder is on to its remote with your own `git` and its credentials, runs `gh pr create`, and shows the new pull request in the panel. This is the only time the app pushes, and it pushes that one branch.
+
+## Rewind a thread
+
+Rewinding removes one of your messages and everything after it, and puts that message's text back into the message box to edit and send again.
+
+1. Hover one of your messages and click **Rewind to this message**. You can't do this while the thread is running.
+2. In the dialog, choose whether to put the files back as well.
+3. Confirm.
+
+<Callout title="Removed messages can't be brought back" type="warn">
+  Rewinding the conversation can't be undone. Files can: the app snapshots the folder first, so **Undo** in the notice brings them back.
+</Callout>
+
+### What happens to the files
+
+When the project is a git repository, the dialog offers to put its files back to the snapshot from before that message. That reverts every change since then, your own edits included. Files ignored by git, the index, and branches aren't touched.
+
+### What happens to the conversation
+
+| Provider | After a rewind |
+| --- | --- |
+| Deni AI Flixa and API keys | The thread continues from the remaining messages, tool calls included. |
+| Codex, Claude Code, ACP agents | The agent can't go back inside its own session. The next message starts a new session and carries the remaining conversation as text, without earlier tool calls and results. |
+| Antigravity | The next message starts a new session that gets none of the earlier conversation. |
+
+## How long snapshots last
+
+Snapshots are written into the repository as git objects, without touching its index, branches, or files. Nothing refers to them, so `git gc` removes old ones after its grace period (two weeks by default). After that, the changes of that turn can no longer be shown or restored.
+
+## Related
+
+- [Use Flixa App](/en/flixa/app)
+- [Work with threads in Flixa App](/en/flixa/app/threads)
+- [Privacy and network traffic in Flixa App](/en/flixa/app/privacy)

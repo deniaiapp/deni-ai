@@ -274,9 +274,6 @@ importers:
       '@ai-sdk/react':
         specifier: ^4.0.176
         version: 4.0.176(react@19.3.1)(zod@4.6.7)
-      '@ai-sdk/xai':
-        specifier: ^5.0.45
-        version: 5.0.45(zod@4.6.7)
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -343,9 +340,6 @@ importers:
       '@marsidev/react-turnstile':
         specifier: ^1.6.3
         version: 1.6.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@neondatabase/serverless':
-        specifier: ^1.2.1
-        version: 1.2.1
       '@sentry/tanstackstart-react':
         specifier: ^11.12.0
         version: 11.12.0(react@19.3.1)
@@ -932,12 +926,6 @@ packages:
     engines: {node: '>=22'}
     peerDependencies:
       react: ^18 || ~19.0.1 || ~19.1.2 || ^19.2.1
-
-  '@ai-sdk/xai@5.0.45':
-    resolution: {integrity: sha512-6ZPt65wnDbboC8Aseu4OdVYrO1mvM7QIoEefWQ7+TP/s6GhQxurn56kGsBmVkvQ2FXWG+/ZLl6fEG7nQZOo07Q==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
 
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
@@ -8115,12 +8103,6 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@ai-sdk/xai@5.0.45(zod@4.6.7)':
-    dependencies:
-      '@ai-sdk/provider': 4.0.38
-      '@ai-sdk/provider-utils': 5.0.81(zod@4.6.7)
-      zod: 4.6.7
-
   '@antfu/install-pkg@2.1.0':
     dependencies:
       package-manager-detector: 1.9.0
@@ -9281,7 +9263,8 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@neondatabase/serverless@1.2.1': {}
+  '@neondatabase/serverless@1.2.1':
+    optional: true
 
   '@noble/ciphers@2.4.0': {}
 

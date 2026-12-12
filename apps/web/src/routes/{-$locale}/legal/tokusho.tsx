@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getExtracted } from "@deniai/i18n/extracted";
+import { routeIntl } from "@/i18n/messages";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/{-$locale}/legal/tokusho")({
   head: ({ match }) => {
-    const { intl } = match.context;
+    const intl = routeIntl(match.context.intl);
     const t = getExtracted(intl);
     const head = pageHead({
       title: t("特定商取引法に基づく表記"),

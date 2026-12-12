@@ -87,25 +87,35 @@ async function runTick() {
     runLogger().error("[run scheduler] stale job recovery", error);
   });
   if (g.__deniRunScheduler?.stopping) return;
-  const now = new Date();
-  for (const userId of await listDueRoutineUserIds(now)) {
-    const store = await readStore(userId);
-    const due = store.routines.filter(
-      (item) =>
-        item.enabled && item.nextRunAt && new Date(item.nextRunAt).getTime() <= now.getTime(),
-    );
-    for (const routine of due) {
-      await enqueueRoutine(userId, routine.id).catch((error) =>
-        runLogger().error("[run scheduler] routine", routine.id, error),
-      );
-    }
-  }
+  // A routine that cannot be read or queued must not keep queued jobs from being claimed.
+  await enqueueDueRoutines(new Date()).catch((error) => {
+    runLogger().error("[run scheduler] due routines", error);
+  });
   if (g.__deniRunScheduler?.stopping) return;
 
   const running = activeJobs();
   const capacity = runConfig().schedulerConcurrency - running.size;
   if (capacity <= 0) return;
   for (const job of await claimNextJobs(capacity)) startClaimed(job);
+}
+
+async function enqueueDueRoutines(now: Date) {
+  for (const userId of await listDueRoutineUserIds(now)) {
+    try {
+      const store = await readStore(userId);
+      const due = store.routines.filter(
+        (item) =>
+          item.enabled && item.nextRunAt && new Date(item.nextRunAt).getTime() <= now.getTime(),
+      );
+      for (const routine of due) {
+        await enqueueRoutine(userId, routine.id).catch((error) =>
+          runLogger().error("[run scheduler] routine", routine.id, error),
+        );
+      }
+    } catch (error) {
+      runLogger().error("[run scheduler] routines of", userId, error);
+    }
+  }
 }
 
 function startClaimed(job: AgentJob) {
@@ -138,13 +148,39 @@ export async function enqueueRoutine(userId: string, routineId: string) {
     new Date(routine.nextRunAt).getTime() > Date.now()
   )
     return null;
-  const bot = store.bots.find((item) => item.id === routine.botId);
-  if (!bot) return null;
   const scheduledFor = routine.nextRunAt;
   const routineRevision = routine.revision ?? 0;
+  // Advance the schedule at enqueue time so a long run cannot be queued again.
+  const advance = () =>
+    mutateStore(userId, (next) => {
+      const item = next.routines.find((entry) => entry.id === routine.id);
+      if (
+        !item ||
+        !item.enabled ||
+        item.nextRunAt !== scheduledFor ||
+        (item.revision ?? 0) !== routineRevision
+      )
+        return;
+      item.nextRunAt = nextCron(
+        item.cron,
+        item.timezone || next.config.timezone,
+        new Date(Math.max(Date.now(), new Date(scheduledFor).getTime())),
+      );
+    });
+  const bot = store.bots.find((item) => item.id === routine.botId);
+  if (!bot) {
+    // Without its teammate this run cannot happen; skip it instead of staying due forever.
+    await advance();
+    return null;
+  }
   const idempotencyKey = `routine:${routine.id}:${scheduledFor}:v${routineRevision}`;
   const existing = await getJobByIdempotencyKey(userId, idempotencyKey);
-  if (existing) return existing;
+  if (existing) {
+    // The job was queued but the schedule was not advanced (a crash in between): without
+    // this the routine would stay due and never run again.
+    await advance();
+    return existing;
+  }
   const tr = translatorFor(routine.locale);
   const kickoff: UIMessage = {
     id: `routine_${createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 24)}`,
@@ -174,21 +210,6 @@ export async function enqueueRoutine(userId: string, routineId: string) {
     },
     maxAttempts: 2,
   });
-  // Advance the schedule at enqueue time so a long run cannot be queued again.
-  await mutateStore(userId, (next) => {
-    const item = next.routines.find((entry) => entry.id === routine.id);
-    if (
-      !item ||
-      !item.enabled ||
-      item.nextRunAt !== scheduledFor ||
-      (item.revision ?? 0) !== routineRevision
-    )
-      return;
-    item.nextRunAt = nextCron(
-      item.cron,
-      item.timezone || next.config.timezone,
-      new Date(Math.max(Date.now(), new Date(scheduledFor).getTime())),
-    );
-  });
+  await advance();
   return job;
 }

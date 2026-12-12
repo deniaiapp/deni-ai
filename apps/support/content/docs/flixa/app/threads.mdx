@@ -1,0 +1,156 @@
+---
+title: Work with threads in Flixa App
+description: Find and organize threads, write messages with files, images, and slash commands, follow an agent while it works, and read what it did.
+---
+
+A thread is one conversation with one agent in one project. This page covers what you can do in a thread once it's started. To start your first one, see [Use Flixa App](/en/flixa/app).
+
+## Find and organize threads
+
+| To do this | Do this |
+| --- | --- |
+| Search threads and run actions | Press `Ctrl/Cmd+K`. Archived threads are searched too. |
+| Start a thread | Press `Ctrl/Cmd+N`, or click **New thread**. |
+| Go to the previous or next thread | Press `Ctrl/Cmd+Shift+[` or `Ctrl/Cmd+Shift+]`. |
+| Show or hide the sidebar | Press `Ctrl/Cmd+B`. |
+| Rename a thread | Double-click its title. |
+| Pin or archive a thread | Hover it in the sidebar, or right-click it. |
+| Delete a thread | Right-click it and choose **Delete**. |
+
+These are the default shortcuts. **Settings › Keyboard** changes any of them.
+
+Right-click a project to start a thread in it, rename it, add folders, open it in your editor or terminal, or remove it. Removing a project doesn't touch its folder.
+
+### Threads without a project
+
+**No project** in the sidebar starts a thread without picking a folder. These threads share one scratch folder in the app's data folder, so a file an agent writes there is seen by the next such thread.
+
+### Projects with several folders
+
+A project can have more than one folder. Pick several in the folder dialog, or click **Add folder** on the project's new-thread screen.
+
+- Agents start in the main folder and may read and change the others.
+- Git, `@` mentions, and per-turn changes use the main folder only.
+- Right-click a folder on the new-thread screen to move it or make it the main folder.
+
+After you change the main folder, agents' threads in that project start a new session there, and the changes of earlier turns can no longer be shown or restored.
+
+## Write a message
+
+### Mention files
+
+Type `@` to search the project's files and insert a path such as `@src/main/index.ts`. In a git repository the list is git's, so ignored files stay out. Up, Down, Enter, or Tab pick a file; Escape closes the list.
+
+### Attach images
+
+Attach PNG, JPEG, GIF, or WebP images with the paperclip, by pasting, or by dropping them on the message box. A message takes up to 8 images of up to 10 MB each.
+Images are saved in the app's data folder, sent only to the thread's provider, and deleted with the thread. An ACP agent gets them only if it reports that it supports images.
+
+### Use slash commands
+
+Type `/` at the start of a message. Up and Down move, Enter or Tab picks, Escape closes the menu.
+
+| Commands | Where they work | What they do |
+| --- | --- | --- |
+| `/new`, `/terminal`, `/diff`, `/open`, `/search`, `/settings` | Every thread | The app's own. They run at once. |
+| `/compact [what to keep]` | Deni AI Flixa | Summarizes the conversation now. |
+| `/context` | Deni AI Flixa and API keys | Shows what the context holds. Nothing is sent. |
+| `/init` | Deni AI Flixa and API keys | Creates or improves the project's `AGENTS.md`. |
+| `/review` | Deni AI Flixa and API keys | Reviews the uncommitted changes. |
+| `/memory`, `/mcp` | Deni AI Flixa and API keys | Shows or adds notes; lists MCP servers. See [Set up Flixa's agent](/en/flixa/customize). |
+| Claude Code's commands and skills | Claude Code | Claude Code runs them, your own included. |
+
+Codex and ACP agents have no slash commands in the app. Claude Code's commands that only make sense in its terminal, or that the app has a control for (`/model`, `/clear`, `/config`), are left out.
+
+### Drafts and earlier prompts
+
+Unsent text is kept per thread and per project. In an empty message box, Up and Down step through the thread's earlier prompts.
+
+**Settings › Chat** sets whether Enter or `Ctrl/Cmd+Enter` sends a message.
+
+## While the agent works
+
+The line under the reply shows what the agent is doing (thinking, writing, running a tool, waiting for your approval, compacting) and how long the turn has been going.
+
+### Queue a follow-up
+
+A message you send during a run is queued. When the run completes, all queued messages are sent together as one message, so the agent answers them in one turn.
+After a run that was stopped or failed, queued messages wait until you send or remove them. The queue is kept in memory only: it's gone when the app closes.
+
+### Add a message to the running turn
+
+Click **Send now** on a queued message to add it to the turn in progress. The agent reads it after the step it's in, and the message appears in the reply at that point.
+This works with Deni AI Flixa, the API-key providers, Codex, and Claude Code. Antigravity and other ACP agents take a message only between turns, so theirs stay queued.
+
+### Answer the agent's questions
+
+Flixa's agent can ask you instead of guessing. Its questions show as a card under the tool call, with options to choose from and a field for your own answer.
+
+### Background tasks
+
+Commands an agent starts in the background (a dev server, a long test run) and Claude Code's background agents are listed above the message box, each with a stop button.
+
+- When one of Claude Code's tasks ends, Claude Code continues by itself, and the thread shows that turn without a message of yours.
+- Background tasks end when the app quits and when their thread is deleted or rewound.
+- Claude Code's tasks also end when you stop a run, or send a message after changing the thread's model, reasoning effort, or approval mode.
+
+## Read the reply
+
+- **Tool calls**: each call is a row with a short title. Click a row to open it. A shell command shows the whole command above its output, with a copy button.
+- **Sub-agents**: when the agent hands a task to a sub-agent (`Task` in Flixa, `Agent` in Claude Code), open that row to read the sub-agent's own conversation: its task, what it wrote, its reasoning, and its tool calls. If one of its calls needs your approval, the row opens by itself.
+- **Reasoning**: click **Thought** to read it. **Settings › Chat › Show reasoning** hides it.
+- **Copy**: replies, your own messages, and code blocks have a copy button.
+- **Changes**: **Changes** under a reply shows what that turn changed. See [Git and changes](/en/flixa/app/git).
+
+**Settings › Chat** also folds finished tool calls into one line and shows token counts and cost.
+
+## Context and compaction
+
+The ring under the message box shows how full the model's context is, once the provider has reported it. Hover it for the token counts, and click it for what the context is made of.
+
+| Provider | When the context fills up |
+| --- | --- |
+| Deni AI Flixa | Flixa summarizes the earlier conversation at 200K tokens. **Settings › Providers › Deni AI Flixa › Summarize at** changes that (100K to 800K). A model with a smaller context window is summarized at 80% of it. |
+| Codex, Claude Code, ACP agents | The agent manages its own context. |
+| API keys | Nothing is summarized. A thread that fills its model's window fails, so start a new one before that. |
+
+When a conversation is summarized, a line across the reply shows where, with the context's size before and after when the provider reports them. Flixa's line opens to show the summary. The messages above the line stay in the thread; the model works from the summary from there on.
+
+## Two threads side by side
+
+Right-click a thread in the sidebar and choose **Open to the side**, or click it with `Ctrl/Cmd` held. Both threads run and take messages on their own.
+
+- The changes panel and the git controls follow the left pane.
+- Drag the border between the panes to change their widths. A double-click makes them equal again.
+- The side pane closes with its **×**, and isn't kept when the app restarts.
+
+## Terminal and editor
+
+| To do this | Do this |
+| --- | --- |
+| Open a terminal under the thread | Press `Ctrl/Cmd+J`, or click the terminal button in the top bar. |
+| Open your system's terminal in the project | Press `Ctrl/Cmd+T`. |
+| Open the project in your editor | Press `Ctrl/Cmd+O`, or use the **Open in** menu in the top bar. |
+
+The terminal under the thread is your own shell in the project's folder. **+** adds another as a tab. Hiding the panel leaves the shells running; closing a tab, typing `exit`, removing the project, or quitting the app ends them.
+Agents don't see or use these terminals.
+
+**Open in** opens the folder in the file manager, the terminal, or an editor found on your `PATH` (VS Code, Cursor, Windsurf, Zed, VSCodium).
+
+## Change the provider of a thread
+
+The model menu under the message box lists every provider. Picking a model of another provider continues the thread with it. You can't do this while the thread is running.
+
+No provider can read another's history, so the new one gets the conversation as text: your messages and the replies, without earlier tool calls, their results, reasoning, or attached images. Files in the project stay as they are.
+
+Antigravity is the exception: it gets none of the earlier conversation, and its next message begins a session that knows nothing of the thread. Google allows its sign-in only where a person's own messages are all the session gets.
+
+## Notifications
+
+The app shows a system notification when a run finishes, fails, or asks for approval while the window is in the background. Turn it off in **Settings › General › Notifications**. It's shown locally; nothing is sent anywhere.
+
+## Related
+
+- [Use Flixa App](/en/flixa/app)
+- [Approvals in Flixa App](/en/flixa/app/approvals)
+- [Git and changes in Flixa App](/en/flixa/app/git)

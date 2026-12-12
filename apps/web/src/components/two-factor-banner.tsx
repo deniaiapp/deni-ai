@@ -1,6 +1,5 @@
 import { ArrowRight, Code2, ShieldAlert, ShieldCheck, ScrollText, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from "motion/react";
 import { Link, usePathname } from "@/lib/navigation";
 import { useExtracted, useLocale } from "use-intl";
 import { startTransition, useEffect, useState, useSyncExternalStore } from "react";
@@ -68,8 +67,9 @@ export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) 
     getDismissedSnapshot,
     getServerDismissedSnapshot,
   );
-  const shouldReduceMotion = useReducedMotion();
   const [announcementIndex, setAnnouncementIndex] = useState(0);
+  // The first announcement appears as is; only a rotation animates in.
+  const [rotated, setRotated] = useState(false);
   const twoFactorEnabled = Boolean(session.data?.user?.twoFactorEnabled);
   const graceDeadline =
     twoFactor?.status === "grace" && twoFactor.deadline && !twoFactorEnabled
@@ -131,6 +131,7 @@ export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) 
 
     const shuffleAnnouncement = () => {
       startTransition(() => {
+        setRotated(true);
         setAnnouncementIndex((currentIndex) => {
           const count = announcements.length;
           const fromIndex = currentIndex < count ? currentIndex : 0;
@@ -169,40 +170,36 @@ export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) 
       <SidebarTrigger className="-ml-1" />
       <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
         <div className="relative h-6 min-w-0 flex-1" aria-live="polite" aria-atomic="true">
-          <LazyMotion features={domAnimation} strict>
-            <AnimatePresence initial={false} mode="wait">
-              <m.div
-                key={announcement.id}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-                transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.2, 0, 0, 1] }}
-                className="absolute inset-0 flex min-w-0 items-center gap-2"
-              >
-                <AnnouncementIcon
-                  aria-hidden="true"
-                  className={cn("size-4 shrink-0", announcement.iconClassName)}
-                />
-                <span
-                  className={cn(
-                    "min-w-0 truncate",
-                    pinned ? "font-medium text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {announcement.message}
-                </span>
-                <Link
-                  href={announcement.href}
-                  target={announcement.external ? "_blank" : undefined}
-                  rel={announcement.external ? "noreferrer" : undefined}
-                  className="group inline-flex shrink-0 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  {announcement.linkLabel}
-                  <ArrowRight className="size-3 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
-              </m.div>
-            </AnimatePresence>
-          </LazyMotion>
+          {/* A CSS animation on a keyed element: the app shell does not need an animation library. */}
+          <div
+            key={announcement.id}
+            className={cn(
+              "absolute inset-0 flex min-w-0 items-center gap-2",
+              rotated && "animate-announcement-in",
+            )}
+          >
+            <AnnouncementIcon
+              aria-hidden="true"
+              className={cn("size-4 shrink-0", announcement.iconClassName)}
+            />
+            <span
+              className={cn(
+                "min-w-0 truncate",
+                pinned ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {announcement.message}
+            </span>
+            <Link
+              href={announcement.href}
+              target={announcement.external ? "_blank" : undefined}
+              rel={announcement.external ? "noreferrer" : undefined}
+              className="group inline-flex shrink-0 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {announcement.linkLabel}
+              <ArrowRight className="size-3 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
+          </div>
         </div>
         {pinned ? null : (
           <Button

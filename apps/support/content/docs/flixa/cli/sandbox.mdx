@@ -1,0 +1,100 @@
+---
+title: Sandbox shell commands in the Flixa CLI
+description: Limit what the commands Flixa runs can change and reach on Windows, hide your secrets from them, and know what the sandbox doesn't do.
+---
+
+With the sandbox on, a shell command the agent runs can read what you can, except your secrets, and can change only the workspace, a temp folder of its own, and the folders you name.
+
+<Callout title="Windows only, and experimental">
+  The sandbox works on Windows for now. Its behavior and settings may change.
+</Callout>
+
+## Turn it on
+
+Add a `sandbox` section to your own `~/.flixa/settings.json`. A project's settings can't turn the sandbox on or off.
+
+```json
+{
+  "sandbox": {
+    "enabled": true,
+    "writePaths": ["D:\\caches\\pnpm-store"],
+    "network": "local"
+  }
+}
+```
+
+| Setting | What it does |
+| --- | --- |
+| `enabled` | Turns the sandbox on |
+| `writePaths` | Folders outside the workspace that commands may change |
+| `network` | What a command may reach. See below. |
+| `hidePaths` | More folders to hide from commands |
+| `hideDefaults` | Set to `false` to stop hiding the default list of secrets |
+
+## What a command can change
+
+A command can write, delete, and rename only in:
+
+- The workspace
+- A temp folder of its own
+- The folders in `writePaths`
+
+Package installs, signed commits, and global configuration need to write or reach outside those. The agent then asks to run that one command outside the sandbox, and you're asked in every mode, yolo included. With `--print` nobody can be asked, so it's refused.
+
+File tools (`Write`, `Edit`) aren't commands. They're held to the workspace as before.
+
+## What a command can reach
+
+| `network` | What a command may reach |
+| --- | --- |
+| `"allow"` (the default) | Everything |
+| `"local"` | This computer's own addresses only: dev servers, local databases |
+| `"deny"` | Nothing |
+
+Any other value counts as `"deny"`.
+
+`local` and `deny` need network filters that an administrator installs once, from an elevated terminal:
+
+```bash
+flixa-sandbox net-install
+```
+
+`flixa-sandbox net-uninstall` removes them. The helper comes with the package, in `dist\native\win32-x64` under the folder `npm root -g` prints, inside `@deniai\flixa`.
+
+<Callout title="Without the filters, commands don't run" type="warn">
+  While `network` is `local` or `deny` and the filters aren't installed, commands don't run at all.
+</Callout>
+
+## What's hidden from commands
+
+A command can neither read nor list your secrets. You and your own programs read them as before.
+
+| Kind | Hidden by default |
+| --- | --- |
+| Keys and credentials | `~/.ssh`, `~/.gnupg`, `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, GitHub CLI's settings |
+| Cloud tools | `~/.aws`, `~/.azure`, `~/.config/gcloud`, `~/.kube`, `~/.docker` |
+| Flixa | `~/.flixa` (its credentials and sessions) |
+| Apps | The profiles of Chrome, Edge, and Brave, Discord, and Bitwarden |
+
+A folder you let commands change isn't hidden. The first command labels the hidden folders, which walks a browser profile once and takes a few seconds.
+
+## What the sandbox doesn't do
+
+- **Reading is restricted only for what's hidden.** The sandbox guards against a command damaging what's outside the workspace. A secret somewhere else can still be read.
+- **Names are still resolved.** With `local` or `deny`, DNS lookups still happen, and with `local` a proxy on your computer is reachable.
+- **The helper is unsigned.** Where Smart App Control blocks unsigned programs, it can't start. When the sandbox is on but can't be had, commands don't run.
+
+## Undo the labels
+
+The sandbox marks the folders a command may change, and the folders it hides. The marks stay until you remove them:
+
+| Command | What it removes |
+| --- | --- |
+| `flixa-sandbox revoke --write <folder>` | The mark that lets commands change the folder |
+| `flixa-sandbox revoke --hide <path>` | The mark that hides the path |
+
+## Related
+
+- [Use the Flixa CLI](/en/flixa/cli)
+- [Set up Flixa's agent](/en/flixa/customize)
+- [Flixa CLI command reference](/en/flixa/cli/reference)

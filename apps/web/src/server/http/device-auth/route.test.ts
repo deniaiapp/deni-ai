@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   code: {} as Row,
   keys: [] as Row[],
   deleted: [] as unknown[],
+  codes: [] as Row[],
 }));
 
 vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BETTER_AUTH_URL: "http://localhost:3000" } }));
@@ -66,12 +67,15 @@ vi.mock("@/db/drizzle", () => {
         }),
       }),
       insert: (table: unknown) => ({
-        values: (values: Row) => ({
-          returning: async () => {
-            if (table === apiKey) state.keys.push({ id: "key-1", ...values });
-            return [{ id: "key-1" }];
-          },
-        }),
+        values: (values: Row) => {
+          if (table === deviceAuthCode) state.codes.push(values);
+          return {
+            returning: async () => {
+              if (table === apiKey) state.keys.push({ id: "key-1", ...values });
+              return [{ id: "key-1" }];
+            },
+          };
+        },
       }),
       delete: (table: unknown) => ({
         where: (condition: SQL) => {
@@ -107,6 +111,7 @@ function poll(headers: Record<string, string> = {}) {
 beforeEach(() => {
   state.keys = [];
   state.deleted = [];
+  state.codes = [];
   state.code = {
     id: "code-1",
     deviceCode: "a".repeat(64),
@@ -155,6 +160,32 @@ test("the key is a sign-in named after the app that polls", async () => {
   expect(state.keys).toEqual([
     expect.objectContaining({ id: "key-1", kind: "device", name: "Flixa CLI" }),
   ]);
+});
+
+test("a code started before the client was stored falls back to the polling app", async () => {
+  state.code.client = null;
+  await poll({ "x-client": "flixa-zed" });
+  expect(state.keys).toEqual([expect.objectContaining({ name: "Flixa for Zed" })]);
+});
+
+test("the key is named after the app that started the sign-in", async () => {
+  state.code.client = "flixa-app";
+  await poll({ "x-client": "flixa-cli" });
+  expect(state.keys).toEqual([expect.objectContaining({ name: "Flixa App" })]);
+});
+
+test("starting a sign-in remembers the known app that asked", async () => {
+  const initiate = (headers: Record<string, string>) =>
+    POST(
+      new Request("http://localhost/api/device-auth", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "initiate" }),
+      }),
+    );
+  await initiate({ "x-client": "flixa-app" });
+  await initiate({ "x-client": "something-else" });
+  expect(state.codes.map((code) => code.client)).toEqual(["flixa-app", null]);
 });
 
 test("past the cap, the sign-in unused the longest makes room instead of an error", async () => {

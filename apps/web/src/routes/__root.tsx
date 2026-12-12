@@ -14,7 +14,7 @@ import { Toaster } from "@deniai/ui/components/sonner";
 import { ThemeProvider } from "@deniai/ui/components/theme-provider";
 import { getPreferredLocale, localeFromPathname } from "@/i18n/locale";
 import { defaultLocale } from "@deniai/i18n/locales";
-import { loadMessages, primeMessages } from "@/i18n/messages";
+import { loadedMessages, loadMessages } from "@/i18n/messages";
 import { GA_ID } from "@/lib/constants";
 import { getPlatformCapabilitiesFn } from "@/lib/platform-capabilities-functions";
 import { HOME_ALTERNATE_NAMES, HOME_DESCRIPTION, HOME_TITLE, safeJsonLd } from "@/lib/seo";
@@ -58,7 +58,11 @@ const SITE_JSON_LD = [
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     const locale = localeFromPathname(location.pathname) ?? getPreferredLocale();
-    return { intl: { locale, messages: await loadMessages(locale) } };
+    // Only the locale goes into the context: the context is serialized into every HTML
+    // document, and the catalog is a cacheable chunk the browser loads before hydrating
+    // (`hydrate` in `src/router.tsx`).
+    await loadMessages(locale);
+    return { intl: { locale } };
   },
   // Server env decides these; one fetch per page load is enough.
   loader: () => getPlatformCapabilitiesFn(),
@@ -151,10 +155,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   // Absent only when the root beforeLoad itself failed; render the error page in English.
   const intl = useRouteContext({ from: "__root__", select: (context) => context.intl });
   const locale = intl?.locale ?? defaultLocale;
-  const messages = intl?.messages ?? {};
-  if (intl) {
-    primeMessages(intl.locale, intl.messages);
-  }
+  const messages = intl ? loadedMessages(intl.locale) : {};
 
   return (
     <html lang={locale} suppressHydrationWarning>

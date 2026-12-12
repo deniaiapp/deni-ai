@@ -1,0 +1,60 @@
+---
+title: Approvals in Flixa App
+description: What each approval mode lets an agent do without asking, for every provider, and what Allow, Deny, and Always allow do.
+---
+
+The approval mode of a thread decides which of an agent's actions wait for your OK. Set it in the menu under the message box. **Settings › General › Approval mode for new threads** sets the mode new threads start with.
+
+## What each mode does
+
+The four modes mean different things for different providers, because each agent has its own permission system.
+
+| Mode | Deni AI Flixa and API keys | Codex | Claude Code | Antigravity and ACP agents |
+| --- | --- | --- | --- | --- |
+| Ask every time | Every tool call asks | Asks before commands; read-only sandbox | Asks, unless your Claude Code settings allow the call | Every permission request asks |
+| Ask for commands | Reads and edits run; shell commands and network access ask | Asks before commands; can write in the project | Edits run; the rest asks | Reads, searches, and edits run; the rest asks |
+| Auto (AI review) | Shell commands are checked by Flixa's AI safety review. API-key providers ask instead. | Asks only when Codex decides to; can write in the project | Claude Code's own classifier decides | Same as **Ask for commands** |
+| Full access | Everything runs | Never asks; full access to the computer | Everything runs | Everything is allowed |
+
+<Callout title="Pi doesn't ask" type="warn">
+  Pi runs its tools without asking, so a thread's approval mode doesn't apply to it.
+</Callout>
+
+For Deni AI Flixa and the API-key providers, some commands are blocked in every mode, **Full access** included.
+
+## Answer a request
+
+When a tool call waits for you, its row shows three buttons.
+
+| Button | What it does |
+| --- | --- |
+| **Deny** | The call doesn't run. The agent is told, and goes on. |
+| **Allow** | The call runs once. |
+| **Always allow** | The call runs, and the thread stops asking about the same thing. |
+
+**Always allow** covers one thing at a time:
+
+- For a shell command, that exact command. Another command still asks.
+- For anything else, that tool: every edit, every call of one MCP tool, every web search.
+
+It holds for that thread until you close the app or change the thread's approval mode. It's written nowhere.
+Antigravity and other ACP agents don't say which command they want to run, so their commands can't be remembered. They offer **Always allow** for the other kinds of tool only.
+
+For a rule that stays, add an allow rule to your settings. See [Set up Flixa's agent](/en/flixa/customize#permission-rules).
+
+## Flixa's AI safety review
+
+In **Auto (AI review)**, Deni AI Flixa sends each shell command to a small model that decides whether it's safe to run. A command it doesn't pass doesn't run, and the agent is told why.
+The review runs on a light model and falls back to the thread's own model when a request fails.
+
+The API-key providers have no reviewer, so they ask you where Flixa would review.
+
+## Approvals from another device
+
+With [remote access](/en/flixa/app/remote-access) on, a paired device can answer approvals too. Unless you allow it in Settings, a device can't change a thread's approval mode, and a thread it starts asks at least as often as your default mode.
+
+## Related
+
+- [Use Flixa App](/en/flixa/app)
+- [Set up Flixa's agent](/en/flixa/customize)
+- [Agents and API keys in Flixa App](/en/flixa/app/agents)

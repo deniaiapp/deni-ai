@@ -436,6 +436,27 @@ body {
   }
 }
 
+/* The sweep of the Shimmer text (ai-elements/shimmer.tsx). */
+@keyframes text-shimmer {
+  0% {
+    background-position: 100% center;
+  }
+  100% {
+    background-position: 0% center;
+  }
+}
+
+@keyframes announcementIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer utilities {
   /* Keep long chat transcripts cheap to lay out and paint. */
   .chat-message-group {
@@ -445,6 +466,16 @@ body {
 
   .animate-fade-in {
     animation: fadeIn 0.2s ease-out both;
+  }
+
+  .animate-announcement-in {
+    animation: announcementIn 0.24s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-announcement-in {
+      animation: none;
+    }
   }
 
   .animate-fade-in-up {

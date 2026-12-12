@@ -8,7 +8,8 @@ import { auth } from "@/lib/auth";
 import { resolveClientIp } from "@/lib/client-ip";
 import { decryptFromB64, encryptToB64 } from "@/lib/crypto";
 import {
-  deviceKeyName,
+  deviceClientId,
+  deviceClientName,
   isWithinRedeliveryWindow,
   keyRedeliveryCutoff,
   staleDeviceKeyIds,
@@ -98,7 +99,9 @@ async function handleInitiate(req: Request) {
   const userCode = generateUserCode();
   const deviceCode = generateDeviceCode();
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-  await db.insert(deviceAuthCode).values({ userCode, deviceCode, expiresAt });
+  // Remembered so the approval page can name the app that asked.
+  const client = deviceClientId(req.headers);
+  await db.insert(deviceAuthCode).values({ userCode, deviceCode, client, expiresAt });
   return Response.json({ userCode, deviceCode, expiresIn: 900 });
 }
 
@@ -124,8 +127,7 @@ async function handleApprove(req: Request, body: unknown) {
   if (session.user.isAnonymous) {
     return Response.json(
       {
-        error:
-          "Guest accounts cannot authorize the Flixa extension. Please sign in with an account.",
+        error: "Guest accounts cannot approve Flixa sign-ins. Please sign in with an account.",
         reason: "anonymous_forbidden",
       },
       { status: 403 },
@@ -282,7 +284,8 @@ async function handlePoll(req: Request, body: unknown) {
       .insert(apiKey)
       .values({
         userId,
-        name: deviceKeyName(req.headers),
+        // Codes started before the `client` column existed fall back to the poll's header.
+        name: deviceClientName(row.client ?? deviceClientId(req.headers)),
         kind: "device",
         keyHash: await hashApiKey(raw),
         keyPrefix: getKeyPrefix(raw),

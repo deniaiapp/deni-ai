@@ -2,13 +2,14 @@ import { Link } from "@/lib/navigation";
 import { useExtracted, useLocale } from "use-intl";
 import { createFileRoute } from "@tanstack/react-router";
 import { getExtracted } from "@deniai/i18n/extracted";
+import { routeIntl } from "@/i18n/messages";
 import { localizedPath } from "@/lib/locale-path";
 import { pageHead } from "@/lib/seo";
 import { supportUrl } from "@/lib/support-url";
 
 export const Route = createFileRoute("/{-$locale}/contact")({
   head: ({ match }) => {
-    const { intl } = match.context;
+    const intl = routeIntl(match.context.intl);
     const t = getExtracted(intl);
     const title = t("Contact");
     const description = t(

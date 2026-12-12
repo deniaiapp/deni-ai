@@ -8,6 +8,7 @@ import type {
   DesktopReleaseAsset,
 } from "@/components/desktop/types";
 import { getExtracted } from "@deniai/i18n/extracted";
+import { routeIntl } from "@/i18n/messages";
 import { pageHead } from "@/lib/seo";
 
 type GitHubRelease = {
@@ -99,7 +100,7 @@ const getFlixaAppDownloadsFn = createServerFn({ method: "GET" }).handler(() => {
 export const Route = createFileRoute("/{-$locale}/flixa-app")({
   loader: () => getFlixaAppDownloadsFn(),
   head: ({ match }) => {
-    const { intl } = match.context;
+    const intl = routeIntl(match.context.intl);
     const t = getExtracted(intl);
     const title = t("Flixa App — desktop app for coding agents");
     const description = t(

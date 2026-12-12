@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  deviceClientId,
+  deviceClientName,
   deviceKeyName,
   isWithinRedeliveryWindow,
   KEY_REDELIVERY_WINDOW_MS,
@@ -33,6 +35,14 @@ test("a sign-in is named after the Flixa client that asked for it", () => {
 test("an unknown or missing client gets the generic name, never its own text", () => {
   expect(deviceKeyName(new Headers())).toBe("Flixa");
   expect(deviceKeyName(new Headers({ "x-client": "<b>Admin</b>" }))).toBe("Flixa");
+});
+
+test("only known client ids are kept, and stored ids map back to names", () => {
+  expect(deviceClientId(new Headers({ "x-client": " Flixa-App " }))).toBe("flixa-app");
+  expect(deviceClientId(new Headers({ "x-client": "toString" }))).toBeNull();
+  expect(deviceClientName("flixa-cli")).toBe("Flixa CLI");
+  expect(deviceClientName("constructor")).toBe("Flixa");
+  expect(deviceClientName(null)).toBe("Flixa");
 });
 
 test("no sign-in is ended while one more fits under the cap", () => {

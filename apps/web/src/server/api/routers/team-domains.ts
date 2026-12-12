@@ -339,9 +339,14 @@ export const teamDomainsRouter = router({
     .input(organizationInput.extend({ requestId: z.string().min(1), approve: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       await verifyOrgOwnerOrAdmin(ctx, input.organizationId);
+      // Claim the request first, so two admins deciding at once cannot both apply.
       const [request] = await ctx.db
-        .select({ userId: teamJoinRequest.userId })
-        .from(teamJoinRequest)
+        .update(teamJoinRequest)
+        .set({
+          status: input.approve ? "approved" : "declined",
+          decidedByUserId: ctx.userId,
+          decidedAt: new Date(),
+        })
         .where(
           and(
             eq(teamJoinRequest.id, input.requestId),
@@ -349,35 +354,42 @@ export const teamDomainsRouter = router({
             eq(teamJoinRequest.status, "pending"),
           ),
         )
-        .limit(1);
+        .returning({ userId: teamJoinRequest.userId });
       if (!request) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Join request not found." });
       }
 
-      if (
-        input.approve &&
-        !(await isTeamMember(ctx, input.organizationId, request.userId)) &&
-        !(await addTeamMemberFromDomain({
-          organizationId: input.organizationId,
-          userId: request.userId,
-          actorUserId: ctx.userId,
-          source: "domain_request",
-        }))
-      ) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "This team has reached its member limit.",
-        });
+      if (input.approve) {
+        const reopen = () =>
+          ctx.db
+            .update(teamJoinRequest)
+            .set({ status: "pending", decidedByUserId: null, decidedAt: null })
+            .where(eq(teamJoinRequest.id, input.requestId));
+        let joined: boolean;
+        try {
+          joined =
+            (await isTeamMember(ctx, input.organizationId, request.userId)) ||
+            Boolean(
+              await addTeamMemberFromDomain({
+                organizationId: input.organizationId,
+                userId: request.userId,
+                actorUserId: ctx.userId,
+                source: "domain_request",
+              }),
+            );
+        } catch (error) {
+          await reopen();
+          throw error;
+        }
+        if (!joined) {
+          await reopen();
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "This team has reached its member limit.",
+          });
+        }
       }
 
-      await ctx.db
-        .update(teamJoinRequest)
-        .set({
-          status: input.approve ? "approved" : "declined",
-          decidedByUserId: ctx.userId,
-          decidedAt: new Date(),
-        })
-        .where(eq(teamJoinRequest.id, input.requestId));
       if (!input.approve) {
         await recordTeamAuditEvent({
           organizationId: input.organizationId,

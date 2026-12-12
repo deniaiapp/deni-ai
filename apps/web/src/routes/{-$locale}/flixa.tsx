@@ -2,6 +2,7 @@ import { Link } from "@/lib/navigation";
 import { useExtracted, useLocale } from "use-intl";
 import { createFileRoute } from "@tanstack/react-router";
 import { getExtracted } from "@deniai/i18n/extracted";
+import { routeIntl } from "@/i18n/messages";
 import { Button } from "@deniai/ui/components/button";
 import { localizedPath } from "@/lib/locale-path";
 import { pageHead } from "@/lib/seo";
@@ -9,7 +10,7 @@ import { supportUrl } from "@/lib/support-url";
 
 export const Route = createFileRoute("/{-$locale}/flixa")({
   head: ({ match }) => {
-    const { intl } = match.context;
+    const intl = routeIntl(match.context.intl);
     const t = getExtracted(intl);
     const title = t("Flixa — AI coding agent for VS Code and Cursor");
     const description = t(

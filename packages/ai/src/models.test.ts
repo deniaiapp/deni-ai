@@ -45,6 +45,8 @@ describe("model access", () => {
     assert.equal(isModelAllowedForAccount("gpt-6.2-astra", "free"), false);
     assert.equal(isModelAllowedForAccount("gpt-6.2-astra", "go"), false);
     assert.equal(isModelAllowedForAccount("gpt-6.2-astra", "plus"), true);
+    assert.equal(isModelAllowedForAccount("gpt-6.3-astra", "go"), false);
+    assert.equal(isModelAllowedForAccount("gpt-6.3-astra", "plus"), true);
     assert.deepEqual(
       getModelsForPlanTier("plus"),
       models.filter((model) => !model.proOnly),
@@ -80,10 +82,12 @@ describe("model access", () => {
       getModelTokenMultiplier("claude-fable-5.2"),
     );
     assert.equal(getModelTokenMultiplier("gpt-6.2-astra"), 16);
+    // GPT-6.3 Astra costs what GPT-6.2 Astra does.
+    assert.equal(getModelTokenMultiplier("gpt-6.3-astra"), 16);
     assert.equal(getModelTokenMultiplier("gpt-6.2-sol"), 4);
     assert.equal(getModelTokenMultiplier("gpt-6.1-terra"), 2);
     // Astra and Sol reject `none`; Terra accepts it.
-    for (const value of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+    for (const value of ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"]) {
       const efforts = models.find((model) => model.value === value)?.efforts;
       assert.deepEqual(efforts, ["low", "medium", "high", "xhigh", "max"]);
     }
@@ -97,19 +101,20 @@ describe("model access", () => {
     ]);
   });
 
-  test("DeepSeek V4.1 Flash is a Tier 1 model of the Free plan", () => {
+  test("DeepSeek V4.1 Flash is a Tier 2 model of the Free plan", () => {
     const model = models.find((candidate) => candidate.value === "deepseek-v4.1-flash");
     assert.equal(model?.author, "deepseek");
     assert.equal(model?.provider, "deni");
-    // $0.30 per 1M input tokens: 1x, like GPT-6 Luna and Claude Haiku 5.5.
-    assert.equal(getModelTokenMultiplier("deepseek-v4.1-flash"), 1);
+    // 2x, like GPT-6.1 Terra: the 1x it launched with was a campaign rate.
+    assert.equal(model?.usageTier, 2);
+    assert.equal(getModelTokenMultiplier("deepseek-v4.1-flash"), 2);
     assert.deepEqual(model?.efforts, ["low", "high", "max"]);
     assert.equal(isModelAllowedForAccount("deepseek-v4.1-flash", "free"), true);
     // The long-context surcharge is OpenAI's.
-    assert.equal(getEffectiveTokenMultiplier("deepseek-v4.1-flash", 500_000), 1);
+    assert.equal(getEffectiveTokenMultiplier("deepseek-v4.1-flash", 500_000), 2);
   });
 
-  test("offers only the current model of each line", () => {
+  test("offers the current model of each line, and GPT-6.2 Astra", () => {
     assert.deepEqual(
       models.map((model) => model.value),
       [
@@ -117,6 +122,7 @@ describe("model access", () => {
         "claude-fable-5.2",
         "claude-sonnet-5.5",
         "claude-haiku-5.5",
+        "gpt-6.3-astra",
         "gpt-6.2-astra",
         "gpt-6.2-sol",
         "gpt-6.1-terra",

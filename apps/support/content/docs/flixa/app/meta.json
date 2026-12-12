@@ -1,0 +1,12 @@
+{
+  "title": "Flixa App",
+  "pages": [
+    "threads",
+    "approvals",
+    "git",
+    "agents",
+    "usage",
+    "remote-access",
+    "privacy"
+  ]
+}

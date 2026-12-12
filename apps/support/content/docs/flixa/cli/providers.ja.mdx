@@ -1,0 +1,113 @@
+---
+title: Flixa CLI のプロバイダーとモデル
+description: Flixa CLI を Deni AI アカウントまたは自分の API キーで使う方法、プロバイダーとモデルの切り替え、キーと設定の保存場所を説明します。
+---
+
+Flixa CLI は、Deni AI のプランでも、自分の API キーを使ったほかのプロバイダー（BYOK）でも動かせます。複数のプロバイダーにサインインして、切り替えて使えます。
+
+## どのプロバイダーを使うか
+
+| | Deni AI（`flixa`） | 自分のキー（BYOK） |
+| --- | --- | --- |
+| サインイン | Deni AI アカウント。ブラウザで承認します | プロバイダーの API キー |
+| 料金 | Deni AI のプランの使用量 | そのプロバイダーのアカウント |
+| ウェブ検索 | あり | なし |
+| `flixa usage` | プランと上限を表示します | 対象外です |
+
+## プロバイダーにサインインする
+
+```bash
+flixa login
+```
+
+一覧からプロバイダーを選びます。プロバイダーを直接指定することもできます。
+
+```bash
+flixa login --provider anthropic
+```
+
+組み込みのプロバイダーは、`flixa`、`openai`、`anthropic`、`google`、`openrouter`、`custom-openai` です。このほかに、CLI に同梱されたカタログのプロバイダーも使えます。OpenAI 互換のゲートウェイ、Anthropic 互換のエンドポイントなどです。
+クラウドの認証情報が必要なプロバイダーでは、必要な環境変数が表示されます。それらは Flixa の外で設定してください。
+
+サインインしたプロバイダーが、既定のプロバイダーになります。
+
+### 自分の OpenAI 互換サーバー
+
+LM Studio や Ollama などの、ローカルまたは自分で運用しているサーバーでは、`custom-openai` を使い、サーバーのベース URL を渡します。
+
+```bash
+flixa login --provider custom-openai --base-url http://localhost:1234/v1
+```
+
+## プロバイダーを確認する・切り替える
+
+| コマンド | 内容 |
+| --- | --- |
+| `flixa providers list` | すべてのプロバイダーと、設定済みかどうかを表示します |
+| `flixa providers current` | 既定のプロバイダーを表示します |
+| `flixa providers set-default <provider>` | 既定のプロバイダーを変更します |
+
+既定を変えずに、1 回だけ別のプロバイダーを使うには、`--provider` を付けます。
+
+```bash
+flixa chat --provider anthropic
+```
+
+## モデルを選ぶ
+
+```bash
+flixa model
+```
+
+今のプロバイダーの既定のモデルを選びます。モデルを直接指定する場合や、別のプロバイダーのモデルを設定する場合は、次のようにします。
+
+```bash
+flixa model <model-id> --provider anthropic
+```
+
+チャットの中では、`/model` でモデルを切り替えます。1 回だけ別のモデルを使うには、`--model <model-id>` を付けます。
+
+## キーと設定の保存場所
+
+| 内容 | 場所 |
+| --- | --- |
+| 既定のプロバイダー、ベース URL、既定のモデル | `~/.flixa/config.json` |
+| macOS のキー | キーチェーン |
+| Windows のキー | Windows のデータ保護（DPAPI）で暗号化したファイル |
+| Linux のキー | `secret-tool` がインストールされていればそこに保存します。ない場合は `~/.flixa/` のファイルに保存し、警告を表示します。 |
+
+キーはプロバイダーごとに保存されます。
+
+## サインアウトする
+
+```bash
+flixa logout
+```
+
+保存された Flixa のキーを削除します。ほかのプロバイダーの場合は、`--provider` を付けます。
+
+```bash
+flixa logout --provider anthropic
+```
+
+サインアウトしても、`flixa claude-code`、`flixa codex`、`flixa opencode` が各ツールに書き込んだ設定は変わりません。[Flixa を外部のコーディングツールで使う](/ja/flixa/external-tools)をご覧ください。
+
+## うまくいかないとき
+
+**「Already logged in」と表示される**
+
+そのプロバイダーのキーがすでに保存されています。`flixa logout --provider <provider>` を実行してから、もう一度ログインしてください。
+
+**「Not logged in」と表示される**
+
+`flixa login` を実行します。BYOK のプロバイダーでは、`flixa login --provider <provider>` を実行します。
+
+**Linux で `secret-tool` についての警告が出る**
+
+`secret-tool` がないと、キーはシステムのシークレットストアではなく、`~/.flixa/` のファイルに保存されます。シークレットストアに保存するには、`secret-tool`（`libsecret` のツール）をインストールしてください。
+
+## 関連記事
+
+- [Flixa CLI を使う](/ja/flixa/cli)
+- [Flixa CLI のコマンドリファレンス](/ja/flixa/cli/reference)
+- [プランと使用量](/ja/billing/plans-and-usage)
