@@ -164,5 +164,15 @@ describe("background job runner", () => {
     expect(updated?.nextRunAt).toBeTruthy();
     expect(new Date(updated!.nextRunAt!).getTime()).toBeGreaterThan(Date.now());
     expect(await enqueueRoutine(USER, routineId)).toBeNull();
+
+    // A crash between queueing the job and advancing the schedule leaves the routine due
+    // with its job already queued: the next pass advances it instead of leaving it stuck.
+    await mutateStore(USER, (store) => {
+      const routine = store.routines.find((item) => item.id === routineId);
+      if (routine) routine.nextRunAt = staleScheduledFor;
+    });
+    expect((await enqueueRoutine(USER, routineId))?.id).toBe(job?.id);
+    const recovered = (await readStore(USER)).routines.find((item) => item.id === routineId);
+    expect(new Date(recovered!.nextRunAt!).getTime()).toBeGreaterThan(Date.now());
   });
 });

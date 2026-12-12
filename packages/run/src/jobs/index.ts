@@ -52,8 +52,14 @@ const CANCELLABLE: JobStatus[] = [
   "waiting_takeover",
 ];
 
-/** This process's lease owner id. */
-export const WORKER_ID = `${hostname()}:${process.pid}:${createId().slice(0, 6)}`;
+const workerGlobal = globalThis as typeof globalThis & { __deniRunWorkerId?: string };
+
+/**
+ * This process's lease owner id. Kept on `globalThis` so a module that is evaluated again
+ * (dev reloads) still owns the jobs this process claimed.
+ */
+export const WORKER_ID =
+  (workerGlobal.__deniRunWorkerId ??= `${hostname()}:${process.pid}:${createId().slice(0, 6)}`);
 
 const jobSummaryColumns = {
   ...getTableColumns(runJobs),
@@ -406,17 +412,28 @@ export async function transitionJob(
   jobId: string,
   from: JobStatus | JobStatus[],
   patch: JobPatch,
+  options?: { lockedBy?: string },
 ) {
   const states = Array.isArray(from) ? from : [from];
   const [row] = await db
     .update(runJobs)
     .set({ ...patch, ...releaseLease(patch), updatedAt: new Date() })
-    .where(and(eq(runJobs.userId, userId), eq(runJobs.id, jobId), inArray(runJobs.status, states)))
+    .where(
+      and(
+        eq(runJobs.userId, userId),
+        eq(runJobs.id, jobId),
+        inArray(runJobs.status, states),
+        options?.lockedBy ? eq(runJobs.lockedBy, options.lockedBy) : undefined,
+      ),
+    )
     .returning();
   return row ? mapJob(row) : null;
 }
 
-/** Renew the lease of a running job. Returns null once the job was cancelled or taken over. */
+/**
+ * Renew the lease of a running job this process claimed. Returns null once the job was
+ * cancelled or taken over.
+ */
 export async function heartbeatJob(userId: string, jobId: string, at = new Date()) {
   const [row] = await db
     .update(runJobs)
@@ -426,9 +443,13 @@ export async function heartbeatJob(userId: string, jobId: string, at = new Date(
         eq(runJobs.userId, userId),
         eq(runJobs.id, jobId),
         inArray(runJobs.status, ["running", "finalizing"]),
+        // Only the lease owner: after the lease expired and another worker claimed the
+        // job again, this process must stop instead of renewing that worker's lease.
+        eq(runJobs.lockedBy, WORKER_ID),
       ),
     )
-    .returning();
+    // Runs every few seconds per job: do not send the conversation payload back.
+    .returning(jobSummaryColumns);
   return row ? mapJob(row) : null;
 }
 
@@ -438,14 +459,22 @@ export async function finishJob(
   status: Extract<JobStatus, "completed" | "failed" | "cancelled">,
   options?: { result?: Record<string, unknown> | null; error?: string | null },
 ) {
-  return transitionJob(userId, jobId, ["running", "finalizing"], {
-    status,
-    result: options?.result ?? null,
-    error: options?.error ?? null,
-    finishedAt: new Date(),
-    heartbeatAt: null,
-    lockedAt: null,
-  });
+  // Only the lease owner finishes a job: a worker that lost its lease must not overwrite
+  // the outcome of the worker that claimed the job after it.
+  return transitionJob(
+    userId,
+    jobId,
+    ["running", "finalizing"],
+    {
+      status,
+      result: options?.result ?? null,
+      error: options?.error ?? null,
+      finishedAt: new Date(),
+      heartbeatAt: null,
+      lockedAt: null,
+    },
+    { lockedBy: WORKER_ID },
+  );
 }
 
 /** Save progress after a step (resume point and UI progress); also renews the lease. */
@@ -464,9 +493,13 @@ export async function checkpointJob(
         eq(runJobs.userId, userId),
         eq(runJobs.id, jobId),
         inArray(runJobs.status, ["running", "finalizing"]),
+        // Only the lease owner: after the lease expired and another worker claimed the
+        // job again, this process must stop instead of renewing that worker's lease.
+        eq(runJobs.lockedBy, WORKER_ID),
       ),
     )
-    .returning();
+    // Runs every few seconds per job: do not send the conversation payload back.
+    .returning(jobSummaryColumns);
   if (row) await appendJobEvent(userId, jobId, eventKind, checkpoint);
   return row ? mapJob(row) : null;
 }
@@ -548,9 +581,13 @@ export async function cancelJob(userId: string, jobId: string, locale?: string) 
   return row ? mapJob(row) : null;
 }
 
-/** Whether the job was cancelled (or deleted) since it was claimed. */
+/** Whether the job was cancelled (or deleted) since it was claimed. Reads the status only. */
 export async function isJobCancelled(userId: string, jobId: string) {
-  const job = await getJob(userId, jobId);
+  const [job] = await db
+    .select({ status: runJobs.status })
+    .from(runJobs)
+    .where(and(eq(runJobs.userId, userId), eq(runJobs.id, jobId)))
+    .limit(1);
   return !job || job.status === "cancelled";
 }
 

@@ -1,6 +1,6 @@
 import { convertToModelMessages, generateText, isLoopFinished, type UIMessage } from "ai";
 import { buildInstructions, createDeniTools, deniHandoffToolApproval } from "../agent";
-import { finishJob, checkpointJob, claimJob, heartbeatJob, getJob } from "./index";
+import { finishJob, checkpointJob, claimJob, heartbeatJob, getJob, isJobCancelled } from "./index";
 import { getDeniModel, hasLanguageModel } from "../agent/llm";
 import { nowIso } from "../data/ids";
 import { loadMessages, mutateStore, readStore, saveMessages } from "../data/store";
@@ -142,14 +142,13 @@ export async function runClaimedJob(job: AgentJob): Promise<AgentJob | null> {
       abortSignal: abort.signal,
       onStepFinish: async (step) => {
         usage.add(step);
-        await heartbeatJob(userId, job.id).catch(() => undefined);
+        // The checkpoint renews the lease as well.
         await checkpointJob(userId, job.id, {
           step: step.stepNumber,
           text: step.text?.slice(-2_000) ?? "",
           updatedAt: nowIso(),
         }).catch(() => undefined);
-        const current = await getJob(userId, job.id);
-        if (!current || current.status === "cancelled") {
+        if (await isJobCancelled(userId, job.id)) {
           abort.abort();
           throw new Error(tr("Job cancelled or conversation deleted"));
         }

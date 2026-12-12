@@ -156,6 +156,16 @@ describe("run job queue", () => {
     expect(again).toMatchObject({ claimed: true, job: { attempt: 2, status: "running" } });
   });
 
+  it("lets only the lease owner renew, checkpoint or finish a running job", async () => {
+    const queued = await job("owner");
+    // Another worker holds the lease (this process lost it and the job was claimed again).
+    await claimNextJobs(1, { workerId: "worker-other" });
+    expect(await heartbeatJob(USER, queued.id)).toBeNull();
+    expect(await checkpointJob(USER, queued.id, { step: 1 })).toBeNull();
+    expect(await finishJob(USER, queued.id, "completed")).toBeNull();
+    expect((await getJob(USER, queued.id))?.status).toBe("running");
+  });
+
   it("cancels queued and running jobs; a cancelled job cannot be finished or claimed", async () => {
     const queued = await job("cancel-queued");
     expect((await cancelJob(USER, queued.id))?.status).toBe("cancelled");
