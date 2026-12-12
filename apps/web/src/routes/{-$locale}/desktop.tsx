@@ -8,6 +8,7 @@ import type {
   DesktopReleaseAsset,
 } from "@/components/desktop/types";
 import { getExtracted } from "@deniai/i18n/extracted";
+import { routeIntl } from "@/i18n/messages";
 import { pageHead } from "@/lib/seo";
 
 type GitHubRelease = {
@@ -105,7 +106,7 @@ const getDesktopDownloadsFn = createServerFn({ method: "GET" }).handler(() => {
 export const Route = createFileRoute("/{-$locale}/desktop")({
   loader: () => getDesktopDownloadsFn(),
   head: ({ match }) => {
-    const { intl } = match.context;
+    const intl = routeIntl(match.context.intl);
     const t = getExtracted(intl);
     const title = t("Deni Chat desktop app for Windows and macOS");
     const description = t(

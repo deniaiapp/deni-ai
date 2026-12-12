@@ -216,6 +216,8 @@ export function ChatInterface({
   } = useChat({
     id,
     messages: initialMessages,
+    // Streamed chunks arrive faster than the eye follows; render them at most every 50 ms.
+    throttle: 50,
     sendAutomaticallyWhen: shouldResumeQuestionnaire,
     transport,
     onFinish: ({ isDisconnect }) => {

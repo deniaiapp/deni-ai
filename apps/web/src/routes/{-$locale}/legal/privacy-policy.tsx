@@ -2,11 +2,12 @@ import { Link } from "@/lib/navigation";
 import { useExtracted } from "use-intl";
 import { createFileRoute } from "@tanstack/react-router";
 import { getExtracted } from "@deniai/i18n/extracted";
+import { routeIntl } from "@/i18n/messages";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/{-$locale}/legal/privacy-policy")({
   head: ({ match }) => {
-    const { intl } = match.context;
+    const intl = routeIntl(match.context.intl);
     const t = getExtracted(intl);
     const title = t("Privacy Policy");
     const description = t(

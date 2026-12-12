@@ -12,8 +12,14 @@ import { Label } from "@deniai/ui/components/label";
 import { Skeleton } from "@deniai/ui/components/skeleton";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { cn } from "@/lib/utils";
-import { AdditionalField } from "../../additional-field";
+import { dynamic } from "@/lib/dynamic";
 import { ChangeAvatar } from "./change-avatar";
+
+// Never rendered while no additional fields are configured: keep its calendar and
+// date-fns out of this chunk.
+const AdditionalField = dynamic(
+  async () => (await import("../../additional-field")).AdditionalField,
+);
 
 export type UserProfileProps = {
   className?: string;

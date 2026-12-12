@@ -9,7 +9,11 @@ import {
   InputGroupInput,
 } from "@deniai/ui/components/input-group";
 import { Label } from "@deniai/ui/components/label";
-import { AdditionalField } from "./additional-field";
+import { dynamic } from "@/lib/dynamic";
+
+// Never rendered while no additional fields are configured: keep its calendar and
+// date-fns out of this chunk.
+const AdditionalField = dynamic(async () => (await import("./additional-field")).AdditionalField);
 
 type Localization = {
   auth: {

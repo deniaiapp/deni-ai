@@ -145,6 +145,19 @@ export async function POST(req: Request) {
   const isAnonymous = Boolean(session?.user?.isAnonymous);
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Before the body (up to CHAT_BODY_LIMIT) is read and parsed: a throttled client costs nothing more.
+  const rateCheck = await checkRateLimit({
+    key: `chat:${userId}`,
+    windowMs: 60_000,
+    maxRequests: 30,
+  });
+  if (!rateCheck.allowed) {
+    return Response.json(
+      { error: "Too many requests. Please slow down." },
+      { status: 429, headers: { "Retry-After": String(rateCheck.retryAfter) } },
+    );
+  }
+
   let body: unknown;
   try {
     body = await readRequestJson(req, CHAT_BODY_LIMIT);
@@ -157,18 +170,6 @@ export async function POST(req: Request) {
             : "Invalid request body",
       },
       { status: error instanceof RequestBodyTooLargeError ? 413 : 400 },
-    );
-  }
-
-  const rateCheck = await checkRateLimit({
-    key: `chat:${userId}`,
-    windowMs: 60_000,
-    maxRequests: 30,
-  });
-  if (!rateCheck.allowed) {
-    return Response.json(
-      { error: "Too many requests. Please slow down." },
-      { status: 429, headers: { "Retry-After": String(rateCheck.retryAfter) } },
     );
   }
 
@@ -214,6 +215,21 @@ export async function POST(req: Request) {
     messages: rawMessages,
   });
 
+  // Neither depends on the chat row, so they load alongside it.
+  const contextPromise = Promise.all([
+    getUserMemoryState(userId),
+    resolveChatModelContext({
+      userId,
+      isAnonymous,
+      baseModel,
+      reasoningEffort,
+      proMode: requestedProMode,
+      fastMode: requestedFastMode,
+    }),
+  ]);
+  // Awaited below; an earlier return must not leave a rejection unhandled.
+  contextPromise.catch(() => undefined);
+
   const [chat, validatedMessages] = await Promise.all([
     isComparison
       ? Promise.resolve({ title: null, projectId: null, messages: [] as UIMessage[] })
@@ -240,17 +256,7 @@ export async function POST(req: Request) {
   let modelContext: Awaited<ReturnType<typeof resolveChatModelContext>>;
 
   try {
-    [memoryState, modelContext] = await Promise.all([
-      getUserMemoryState(userId),
-      resolveChatModelContext({
-        userId,
-        isAnonymous,
-        baseModel,
-        reasoningEffort,
-        proMode: requestedProMode,
-        fastMode: requestedFastMode,
-      }),
-    ]);
+    [memoryState, modelContext] = await contextPromise;
   } catch (error) {
     if (error instanceof ChatRouteError) {
       return Response.json(error.body, { status: error.status });
@@ -327,7 +333,9 @@ export async function POST(req: Request) {
         ),
       ),
     );
-  } catch {
+  } catch (error) {
+    // Also reached when storage fails or times out, which is not the sender's mistake.
+    console.warn("Chat attachment preparation failed", error);
     return Response.json({ error: "Invalid or oversized attachment" }, { status: 400 });
   }
   const currentDate = new Date().toISOString().split("T")[0];
@@ -542,7 +550,8 @@ export async function POST(req: Request) {
         userId,
         isRegenerate ? regenerateRollbackMessages : messages,
         undefined,
-        { expectedGenerationId: generationId },
+        // Release the row too: a generation id left behind reads as "still generating".
+        { expectedGenerationId: generationId, nextGenerationId: null },
       );
     } catch (error) {
       console.error("Failed to rollback pending chat response", error);
@@ -818,12 +827,25 @@ export async function POST(req: Request) {
     return Response.json({ error: formatChatStreamError(error, baseModel) }, { status: 500 });
   }
 
+  // The title depends only on the first user message, so it is generated while the
+  // answer streams instead of holding the response open after it.
+  const titlePromise: Promise<string | undefined> | undefined =
+    shouldGenerateTitle && !isComparison
+      ? (async () => {
+          try {
+            return await generateTitle(messages);
+          } catch (error) {
+            console.error("Failed to generate title", error);
+            return undefined;
+          }
+        })()
+      : undefined;
+
   // Throttle JSONB writes during streaming. Only the last assistant message is
   // rewritten (jsonb_set on the final array index). We persist at most every
   // PERSIST_INTERVAL_MS, and a trailing-edge timer ensures the most recent
   // chunk eventually lands even if nothing new arrives.
   const PERSIST_INTERVAL_MS = 1500;
-  let lastPersistedSignature = "";
   let latestPersistedMessage: UIMessage = pendingAssistantMessage;
   let partialPersistPromise: Promise<void> = Promise.resolve();
   let lastPersistAt = 0;
@@ -868,14 +890,8 @@ export async function POST(req: Request) {
       latestPersistedMessage = pendingMessage;
       return;
     }
-    const signature = JSON.stringify(pendingMessage.parts);
-
-    if (!force && signature === lastPersistedSignature) {
-      return;
-    }
-
+    // Called for every chunk: no serialising here. The throttle below bounds the writes.
     latestPersistedMessage = pendingMessage;
-    lastPersistedSignature = signature;
     pendingDirty = true;
 
     const elapsed = Date.now() - lastPersistAt;
@@ -1004,19 +1020,17 @@ export async function POST(req: Request) {
           return;
         }
 
-        let newTitle: string | undefined;
-
-        try {
-          if (shouldGenerateTitle) {
-            newTitle = await generateTitle(updatedMessages);
-          }
-        } catch (error) {
-          console.error("Failed to generate title", error);
-        }
+        const newTitle = await titlePromise;
 
         const finalizedMessages = updatedMessages.map((message) =>
           message.id === responseMessageId ? setPendingState(message, false) : message,
         );
+        // Stop the ownership poll first: once the row is released it would read this
+        // generation as stopped and abort it, which skips the memory step below.
+        if (generationWatch) {
+          clearInterval(generationWatch);
+          generationWatch = undefined;
+        }
         const cleared = await clearChatGenerationState(
           id,
           userId,

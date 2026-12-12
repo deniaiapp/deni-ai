@@ -1,11 +1,12 @@
 import { useExtracted } from "use-intl";
 import { createFileRoute } from "@tanstack/react-router";
 import { getExtracted } from "@deniai/i18n/extracted";
+import { routeIntl } from "@/i18n/messages";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/{-$locale}/legal/terms")({
   head: ({ match }) => {
-    const { intl } = match.context;
+    const intl = routeIntl(match.context.intl);
     const t = getExtracted(intl);
     return pageHead({
       title: t("Terms of Service"),

@@ -454,8 +454,16 @@ function useModelComparison(
   const submitLock = useRef(false);
   const saveLock = useRef(false);
   const transport = useMemo(() => createModelComparisonTransport(), []);
-  const left = useChat({ transport, messages: initialComparison?.leftMessages });
-  const right = useChat({ transport, messages: initialComparison?.rightMessages });
+  const left = useChat({
+    transport,
+    messages: initialComparison?.leftMessages,
+    throttle: 50,
+  });
+  const right = useChat({
+    transport,
+    messages: initialComparison?.rightMessages,
+    throttle: 50,
+  });
   const save = trpc.chat.saveComparison.useMutation();
   const savedIds = useRef(new Map<string, string>());
   const utils = trpc.useUtils();

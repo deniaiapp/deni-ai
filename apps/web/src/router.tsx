@@ -1,6 +1,9 @@
 import { createRouter } from "@tanstack/react-router";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { getSentryOptions, loadSentry, sentryIntegrations } from "@/lib/sentry-options";
+import { toAppLocale } from "@/i18n/locale";
+import { loadMessages } from "@/i18n/messages";
+import { defaultLocale } from "@deniai/i18n/locales";
 import { routeTree } from "./routeTree.gen";
 import { installStaleDeploymentReload } from "@/lib/stale-deployment";
 
@@ -52,6 +55,14 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPendingComponent: DefaultPending,
+    // The server rendered with this locale's catalog but did not send it; load it (a
+    // cacheable chunk) before hydration so the first render matches.
+    hydrate: async () => {
+      const locale = toAppLocale(document.documentElement.lang) ?? defaultLocale;
+      await loadMessages(locale).catch((error) => {
+        console.error("Failed to load the message catalog", error);
+      });
+    },
   });
 
   if (!router.isServer && !sentryInitialized) {

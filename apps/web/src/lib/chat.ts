@@ -12,6 +12,8 @@ import {
 } from "@/lib/chat-message-rows";
 import { createDeniUtilityModel } from "@deniai/ai/deni-api";
 
+const TITLE_TIMEOUT_MS = 15_000;
+
 type ChatUpdateFields = Partial<typeof chats.$inferInsert>;
 
 export async function generateTitle(messages: UIMessage[]): Promise<string> {
@@ -40,6 +42,8 @@ export async function generateTitle(messages: UIMessage[]): Promise<string> {
     system:
       "You are a title generator. Generate a short, concise title (max 50 characters) for the conversation based on the user's first message. Output only the title, nothing else. No quotes, no explanation.",
     prompt: textParts.slice(0, 500),
+    // The chat response waits for the title; a stalled call must not hold it open.
+    abortSignal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
   });
 
   return text.trim().slice(0, 50) || "New Chat";
