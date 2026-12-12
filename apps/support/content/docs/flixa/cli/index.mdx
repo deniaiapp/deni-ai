@@ -8,6 +8,19 @@ You can use it with your Deni AI account or with your own API key from another p
 
 To point Claude Code, Codex, or opencode at Flixa instead, see [Use Flixa with external coding tools](/en/flixa/external-tools).
 
+## Find your way around
+
+This page gets you from the install to your first chat. Each part of the CLI has a page of its own.
+
+| To learn about | Read |
+| --- | --- |
+| Keys, modes, slash commands, questions, and sessions | [Chat with the Flixa CLI](/en/flixa/cli/chat) |
+| Your own API key, switching providers and models, where keys are stored | [Providers and models](/en/flixa/cli/providers) |
+| Running one task start to finish, and share cards | [Ship a task](/en/flixa/cli/ship) |
+| Limiting what commands can change and reach on Windows | [Sandbox shell commands](/en/flixa/cli/sandbox) |
+| Every command, option, environment variable, and file | [Command reference](/en/flixa/cli/reference) |
+| Instructions, skills, permission rules, hooks, sub-agents, and MCP servers | [Set up Flixa's agent](/en/flixa/customize) |
+
 ## Install
 
 ```bash
@@ -131,7 +144,7 @@ Flixa reads `CLAUDE.md`, `AGENTS.md`, and `.claude/CLAUDE.md` from your project 
 - Load skills when a task needs them.
 - Keep a task list, and read public web pages (it asks first and can't reach private or local addresses).
 
-`/agents`, `/skills`, `/permissions`, and `/hooks` show what's set up.
+`/agents`, `/skills`, `/permissions`, and `/hooks` show what's set up. [Chat with the Flixa CLI](/en/flixa/cli/chat) has every key and command.
 
 ## Add your own commands, sub-agents, and skills
 
@@ -144,6 +157,7 @@ Flixa looks in `.flixa/` and `.claude/` folders, in your project and in your hom
 | Skills | `skills/<name>/SKILL.md` | Needs a `description:`. Flixa loads the full text only when it needs it |
 
 Your own commands never replace built-in ones. Sub-agents can't start other sub-agents.
+For MCP servers and the full list of hook events, see [Set up Flixa's agent](/en/flixa/customize).
 
 ## Set permission rules and hooks
 

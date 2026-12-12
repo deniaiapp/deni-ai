@@ -1,0 +1,142 @@
+---
+title: Flixa のエージェントを設定する
+description: Flixa のエージェントに、指示、メモ、スキル、権限ルール、フック、サブエージェント、スラッシュコマンド、MCP サーバーを設定する方法です。同じ設定が CLI、VS Code、Flixa App で使えます。
+---
+
+Flixa のエージェントは、どこで動いても同じ設定を読み込みます。読み込む場所は、ホームフォルダーとプロジェクトにある `.flixa` と `.claude` のフォルダーです。一度用意した設定はすべての Flixa のクライアントで使え、Claude Code のために用意した設定の多くもそのまま使えます。
+
+| クライアント | 設定が使われる場面 |
+| --- | --- |
+| [Flixa CLI](/ja/flixa/cli) | すべてのチャット。プロバイダーは問いません |
+| [VS Code の Flixa](/ja/flixa/vscode) | Agent モード |
+| [Flixa App](/ja/flixa/app) | **Deni AI Flixa** と API キーのプロバイダーのスレッド。Codex、Claude Code、そのほかのエージェントは、それぞれ自身の設定を使います。 |
+
+## ファイルの置き場所
+
+| 内容 | ファイル | 場所 |
+| --- | --- | --- |
+| 指示 | `AGENTS.md`、`CLAUDE.md` | プロジェクトとその上位のすべてのフォルダー、および `~/.flixa/AGENTS.md` |
+| スキル | `skills/<名前>/SKILL.md` | ホームフォルダーまたはプロジェクトの `.flixa` か `.claude` |
+| サブエージェント | `agents/<名前>.md` | ホームフォルダーまたはプロジェクトの `.flixa` か `.claude` |
+| スラッシュコマンド | `commands/<名前>.md` | ホームフォルダーまたはプロジェクトの `.flixa` か `.claude` |
+| 権限ルールとフック | `settings.json` | `~/.flixa`、`~/.claude`、またはプロジェクトの `.flixa` / `.claude` |
+| MCP サーバー | `mcp.json`、`.mcp.json` | `~/.flixa/mcp.json` と、プロジェクトのルートの `.mcp.json` |
+
+## 指示とメモ
+
+エージェントは、プロジェクトとその上位のすべてのフォルダーにある `AGENTS.md` と `CLAUDE.md`、そしてあなた自身の `~/.flixa/AGENTS.md` を読みます。ビルドやテストの方法、規約、触ってはいけないものなど、エージェントに常に知っておいてほしいことを書いてください。
+
+- `/init` は、プロジェクトの `AGENTS.md` を作成、または改善します。
+- `#` で始まる 1 行のメッセージは、送信されずに、プロジェクトの `AGENTS.md` にメモとして保存されます。
+- `/memory` は、メモを表示、または追加します。`/memory user <メモ>` は、個人用のメモを `~/.flixa/AGENTS.md` に保存します。
+
+## スキル
+
+スキルは、`description` を書いた `SKILL.md` を持つフォルダーです。プロンプトに入るのは名前と説明だけで、エージェントは必要な作業のときに全文を読み込みます。
+CLI では、`/skills` で見つかったスキルの一覧を表示できます。
+
+## 権限ルール [#permission-rules]
+
+`settings.json` のルールで、確認なしで実行するもの、必ず確認するもの、決して実行しないものを決めます。同じ場所の `settings.local.json` も読み込まれます。コミットしないルールに使えます。
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(pnpm test:*)", "Read(src/**)"],
+    "ask": ["Write(docs/**)"],
+    "deny": ["Read(.env)", "Bash(git push:*)"]
+  }
+}
+```
+
+- `deny` は `ask` より優先され、`ask` は `allow` より優先されます。
+- 拒否ルールは、どの承認モードでもツール呼び出しを止めます。許可ルールがあると、確認は省かれます。
+- `pnpm test && curl ...` のような複合コマンドは、すべての部分が許可されている場合だけ許可されます。
+- `Read`、`Write`、`Edit`、`Grep`、`Glob` のルールは、それらのツールだけに適用されます。シェルコマンドが同じファイルを読むことは止めません。
+
+CLI では、`/permissions` で有効なルールを表示できます。Flixa App では、承認のときに **常に許可** を使うと、ファイルを書かずに 1 つのスレッドでだけ許可できます。[Flixa App の承認](/ja/flixa/app/approvals)をご覧ください。
+
+## フック
+
+フックは、ターンの決まったタイミングで、あなたが用意したコマンドを実行します。コマンドには、標準入力で JSON が渡されます。
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "pnpm run format" }] }
+    ]
+  }
+}
+```
+
+| イベント | 実行されるタイミング |
+| --- | --- |
+| `PreToolUse`、`PostToolUse` | ツール呼び出しの前と後です。`PreToolUse` のフックが終了コード 2 で終わると、どの承認モードでも呼び出しは止まります。 |
+| `UserPromptSubmit` | メッセージを送信したときです。 |
+| `Stop` | ターンが終わったときです。 |
+| `SessionStart`、`SessionEnd` | 会話の最初のメッセージを送ったときと、クライアントを終了したときです。CLI では、`/clear` でもセッションが終わります。 |
+| `PreCompact` | 会話が要約される前です。 |
+| `SubagentStop` | サブエージェントが作業を終えたときです。 |
+| `Notification` | ツール呼び出しが承認を待っているときです。 |
+
+フックが終了コード 2 で終わると、その操作は止まり、フックが標準エラーに書いた内容がエージェントに伝わります。Claude Code のために `~/.claude/settings.json` に設定したフックも、ここで実行されます。CLI では、`/hooks` で一覧を表示できます。
+
+<Callout title="プロジェクト自身のルールとフックには制限があります" type="warn">
+  クローンしたリポジトリが、開いただけでコードを実行したり、コマンドを事前に許可したりできてはいけません。そのため、プロジェクトのフックと許可ルールは無視されます。プロジェクトの拒否ルールと確認ルールは常に適用されます。信頼して有効にするには、環境変数 `FLIXA_TRUST_PROJECT_HOOKS=1` または `FLIXA_TRUST_PROJECT_SETTINGS=1` を設定してクライアントを起動します。
+</Callout>
+
+## サブエージェント
+
+エージェントは、`Task` ツールで、ひとまとまりの作業をサブエージェントに任せられます。サブエージェントは自分だけの会話で作業し、報告だけを返します。広い範囲の検索などで、メインの会話が埋まるのを防げます。
+
+- `general-purpose` と、読み取り専用の `explore` が組み込まれています。
+- 自分で追加するものは、`agents/` に置く Markdown ファイルです。先頭に `description`（必須）と `tools` を書き、本文がサブエージェントへの指示になります。
+- サブエージェントは、ほかのサブエージェントを起動できません。
+
+CLI では、`/agents` でサブエージェントの一覧を表示できます。Flixa App では、スレッドで `Task` の呼び出しを開くと、サブエージェントが何をしたかを読めます。
+
+## 自分のスラッシュコマンド
+
+`commands` フォルダーに置いた Markdown ファイル `name.md` が、コマンド `/name` になります。ファイルの本文が、送信されるプロンプトです。サブフォルダーに置くと、フォルダー名が前に付きます。`frontend/lint.md` は `/frontend:lint` です。
+
+- `$ARGUMENTS` は名前のあとに入力したすべて、`$1` から `$9` はそれぞれの単語に置き換わります。
+- 先頭の `---` の行のあいだに書いた `description` と `argument-hint` が、メニューに表示されます。
+- 自分のコマンドが、組み込みのコマンドを置き換えることはありません。
+
+## MCP サーバー
+
+エージェントは、[MCP](https://modelcontextprotocol.io) サーバーのツールを使えます。Claude Code と同じ形式で、`mcpServers` の下に定義します。
+
+```json
+{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+    }
+  }
+}
+```
+
+| サーバー | 読み込む場所 |
+| --- | --- |
+| あなた自身のもの | `~/.flixa/mcp.json` と、Claude Code に追加したもの（`~/.claude.json`） |
+| プロジェクトのもの | プロジェクトのルートの `.mcp.json`。`/mcp approve <サーバー>` で一度承認してから起動します。定義が変わると、もう一度承認が必要です。 |
+
+- `/mcp` で、サーバーとそのツールの一覧を表示します。`/mcp reconnect <サーバー>` で、サーバーを起動し直します。
+- `type` は `stdio`（`command` を指定。既定）、`http`、`sse`（`url` を指定）のいずれかです。`${VAR}` は環境変数の値に置き換わります。
+- サーバーのツールは、何も確認しないモード（Flixa App の **フルアクセス**、VS Code の **All Approve**、CLI の yolo）以外のすべてのモードで、実行前に確認します。許可ルールで名前を指定すると確認は省かれます。サーバー全体なら `mcp__<サーバー>`、ツール 1 つなら `mcp__<サーバー>__<ツール>` です。
+- OAuth でのサインインが必要なサーバーには、まだ対応していません。代わりに `headers` でトークンを渡してください。
+
+## ウェブ検索
+
+Deni AI のサインインで使っている場合、エージェントは `WebSearch` ツールでウェブを検索できます。何も確認しないモードの場合と、許可ルールで `WebSearch` を指定している場合を除き、実行前に確認します。検索は Deni AI の使用量から消費されます。
+ご自身の API キーで使っている場合（CLI の BYOK、Flixa App の API キーのプロバイダー）は、ウェブ検索はありません。
+
+## 関連記事
+
+- [Flixa CLI を使う](/ja/flixa/cli)
+- [VS Code で Flixa を使い始める](/ja/flixa/vscode)
+- [Flixa App を使う](/ja/flixa/app)

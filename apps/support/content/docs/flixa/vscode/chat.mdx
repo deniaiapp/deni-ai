@@ -1,0 +1,122 @@
+---
+title: Work with the Flixa chat in VS Code
+description: Give the agent context, attach images, queue messages, use slash commands, review changed files, and edit from the editor with Flixa for VS Code.
+---
+
+This page covers what you can do in the Flixa chat once you're signed in. To install the extension and sign in, see [Get started with Flixa in VS Code](/en/flixa/vscode).
+
+## Agent mode and Chat mode
+
+| Mode | What it does |
+| --- | --- |
+| Agent | Reads and edits files and runs commands to complete the task |
+| Chat | Answers questions without taking any actions |
+
+Switch with the **+** button in the input box, with `/agent` and `/chat`, or with **Flixa: Toggle Agent Mode** in the command palette.
+
+## Give the agent context
+
+- **Files**: type `@` to add a workspace file to your message.
+- **The active file and your selection** are added automatically. Remove them from the input box when they don't belong.
+- **Images**: paste an image, or attach one with the button in the input box.
+- **The workspace**: by default, each prompt also carries your workspace's file list, git status, `package.json`, `tsconfig.json`, and the active file.
+
+The last one is called auto context. These settings control it:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `flixa.autoContext.enabled` | `true` | Turns auto context on or off |
+| `flixa.autoContext.includeFileList` | `true` | Includes the file list |
+| `flixa.autoContext.includeGitStatus` | `true` | Includes the git status |
+| `flixa.autoContext.includePackageInfo` | `true` | Includes `package.json` |
+| `flixa.autoContext.includeTsConfig` | `true` | Includes `tsconfig.json` |
+| `flixa.autoContext.maxFileListDepth` | `4` | How many folder levels the file list goes down |
+| `flixa.autoContext.maxFiles` | `500` | The most files the list holds |
+| `flixa.autoContext.excludePatterns` | `node_modules`, `.git`, `dist`, and others | Files and folders left out of the list |
+
+For instructions the agent should always follow, write them in `AGENTS.md` or `CLAUDE.md`. See [Set up Flixa's agent](/en/flixa/customize).
+
+## While the agent works
+
+- **Queue a message**: a message you send during a run is queued and sent when the run finishes.
+- **Stop**: click the stop button, or send `/stop`.
+- **Approve**: when Flixa needs permission, an **Allow** / **Deny** card appears above the input box. See [Approvals in Flixa for VS Code](/en/flixa/vscode/approvals).
+- **Answer a question**: the agent can ask you instead of guessing. Each question opens as a pick list at the top of the editor; choose an option, or **Other…** to answer in your own words. Closing the list dismisses the question.
+
+## Review what changed
+
+The **Files Changed** list shows every file the agent changed in the chat.
+
+| Button | What it does |
+| --- | --- |
+| **Keep** | Accepts the changes to that file |
+| **Revert** | Puts that file back as it was |
+| **Keep All** | Accepts every change in the list |
+
+Click a file to open it.
+
+## Earlier messages and chats
+
+- **Edit and resend**: you can edit one of your earlier messages and send it again.
+- **Flixa: New Chat** starts a new chat. `/new` does the same.
+- **Flixa: Chat History** lists your saved chats.
+- `/clear` clears the messages in the current chat.
+
+## Slash commands
+
+Type `/` in the input box to see them.
+
+| Command | What it does |
+| --- | --- |
+| `/new` | Start a new chat |
+| `/clear` | Clear the messages in this chat |
+| `/stop` | Stop the running agent |
+| `/agent`, `/chat` | Switch to Agent or Chat mode |
+| `/model [model-id]` | Show or set the model |
+| `/approval [auto\|safe\|manual\|all]` | Show or set the approval mode |
+| `/compact` | Summarize the conversation now to free up context |
+| `/context` | Show what the conversation's context holds |
+| `/init` | Create or improve `AGENTS.md` for the project |
+| `/review` | Review the uncommitted changes |
+| `/memory [project\|user <note>]` | Show or add memory notes |
+| `/mcp [approve\|reconnect <server>]` | Show the MCP servers and their tools |
+| `/help` | List the commands |
+
+Your own commands appear here too: a Markdown file `name.md` in `.flixa/commands` or `.claude/commands` is `/name`. See [Set up Flixa's agent](/en/flixa/customize#your-own-slash-commands).
+
+## Long conversations
+
+When the conversation's context reaches the size in `flixa.compactTokenThreshold` (200,000 estimated tokens by default), Flixa asks the model to summarize it and continues from the summary. Set the setting to `0` to turn this off, or run `/compact` to summarize at any time.
+
+## Edit from the editor
+
+### Inline Edit
+
+1. In the editor, select the code you want to change. Selecting code first focuses the edit on it.
+2. Press `Ctrl+I` (`Cmd+I` on macOS), or run **Flixa: Inline Edit**.
+3. Describe the change.
+4. Review the diff, and apply it.
+
+### Implement a comment
+
+Write a comment that says what you want, such as `// TODO: ...`, `// implement: ...`, `# TODO: ...`, or `@flixa implement ...`. Click **Implement (Flixa)** above it. The result is shown as a diff before anything is applied.
+
+## Commands in the command palette
+
+| Command | What it does |
+| --- | --- |
+| **Flixa: Open Chat** | Opens the chat view |
+| **Flixa: New Chat** | Starts a new chat |
+| **Flixa: Chat History** | Lists your saved chats |
+| **Flixa: Inline Edit** | Edits the selection from a prompt |
+| **Flixa: Implement Comment** | Implements the comment at the cursor |
+| **Flixa: Toggle Agent Mode** | Switches between Agent and Chat mode |
+| **Flixa: Set Approval Mode** | Picks the approval mode |
+| **Deni AI: Login**, **Deni AI: Logout** | Signs in and out |
+| **Deni AI: Refresh Usage** | Reads your plan's usage again |
+
+## Related
+
+- [Get started with Flixa in VS Code](/en/flixa/vscode)
+- [Approvals in Flixa for VS Code](/en/flixa/vscode/approvals)
+- [Set up Flixa's agent](/en/flixa/customize)

@@ -1,0 +1,135 @@
+---
+title: Chat with the Flixa CLI
+description: Keys, modes, slash commands, files, notes, questions, and sessions in the Flixa CLI's chat, and what the agent can do on its own.
+---
+
+`flixa chat` opens a chat with the agent in your terminal, in the folder you run it from. This page covers the chat itself. To install the CLI and sign in, see [Use the Flixa CLI](/en/flixa/cli).
+
+## Start, continue, and resume
+
+| Command | What it does |
+| --- | --- |
+| `flixa chat` | Starts a new conversation in this folder |
+| `flixa chat -c` | Continues the latest conversation in this folder |
+| `flixa resume` | Lets you pick a saved conversation to resume |
+| `flixa resume <sessionId>` | Resumes that conversation |
+
+Inside the chat, `/continue` loads the latest conversation of the folder and `/resume` picks one. `/clear` or `/new` starts fresh.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Enter | Sends your message |
+| Shift+Tab | Cycles through the modes |
+| Tab | Completes the selected slash command or a file path |
+| ← → and Enter | Choose an answer to an approval |
+| Esc | Denies an approval, or dismisses a question |
+| Ctrl+C | Quits when Flixa is idle |
+
+## Modes
+
+The mode decides what Flixa asks you about. Press Shift+Tab to change it, or start in one with `--accept-edits`, `--plan`, `--auto`, or `--yolo-mode`.
+
+| Mode | What Flixa asks you about |
+| --- | --- |
+| default | File edits, shell commands, and web fetches |
+| accept edits | Shell commands and web fetches. File edits go ahead. |
+| plan | Web fetches only. Flixa doesn't edit files or run commands. |
+| auto | Nothing. An AI safety review checks actions instead. |
+| yolo | Nothing. Actions run without approval or a safety review. |
+
+Rules and hooks apply on top of the mode: a deny rule stops an action in every mode, and an `ask` rule still asks in accept edits and auto. See [Set up Flixa's agent](/en/flixa/customize#permission-rules).
+
+## Files and notes
+
+- `@path/to/file` attaches a file, or a folder's listing, to your message. Tab completes paths. Only files inside the workspace are attached.
+- `# note` saves a note to your project's `AGENTS.md` (or `CLAUDE.md` if that's the file you have) instead of sending it.
+- `/memory user <note>` saves a personal note to `~/.flixa/AGENTS.md`.
+
+Flixa reads `CLAUDE.md`, `AGENTS.md`, and `.claude/CLAUDE.md` from your project as instructions.
+
+## While the agent works
+
+A message you type while the agent works joins its turn: the agent reads it after the step it's in. Slash commands wait for the turn to end.
+
+### Answer the agent's questions
+
+The agent can ask you instead of guessing. A question with two to four options appears above the prompt.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | Move between options |
+| Enter | Chooses |
+| Space | Ticks an option, where several can be chosen |
+| Esc | Dismisses the questions |
+
+**Other** lets you type your own answer. Questions aren't offered with `--print`, where nobody is there to answer.
+
+## What the agent can do on its own
+
+- **Run commands in the background**, such as a dev server, and check their output later.
+- **Hand work to sub-agents.** `general-purpose` and a read-only `explore` agent are built in.
+- **Load skills** when a task needs them.
+- **Keep a task list.**
+- **Read public web pages.** It asks first, and can't reach private or local addresses.
+- **Search the web**, with your Deni AI sign-in only. It asks first, and a search is paid from your usage.
+- **Use MCP servers' tools.**
+
+How to add your own sub-agents, skills, commands, and MCP servers is on [Set up Flixa's agent](/en/flixa/customize).
+
+## Slash commands
+
+Type `/` to see them. Tab completes the selected one.
+
+### Conversation
+
+| Command | What it does |
+| --- | --- |
+| `/clear`, `/new` | Starts a fresh conversation |
+| `/continue` | Loads the latest conversation of this folder |
+| `/resume` | Resumes a saved conversation |
+| `/compact [focus]` | Summarizes the conversation to free up context |
+| `/context` | Shows what the conversation's context holds |
+| `/export [path]` | Saves the conversation as Markdown |
+| `/exit`, `/quit` | Quits |
+
+### Your project
+
+| Command | What it does |
+| --- | --- |
+| `/init` | Creates or improves `AGENTS.md` for this repository |
+| `/memory` | Shows or adds project and user notes |
+| `/diff` | Shows a summary of the current git diff |
+| `/rewind [turns\|list]` | Undoes the agent's file edits for the last turns. The conversation stays. |
+| `/ship`, `/run` | Runs a guarded [Ship](/en/flixa/cli/ship) task |
+| `/share`, `/recap` | Makes a share card from the session |
+
+### Setup
+
+| Command | What it does |
+| --- | --- |
+| `/model [id]` | Switches the model |
+| `/usage` | Shows your plan and usage |
+| `/agents`, `/skills` | Lists the sub-agents and skills |
+| `/permissions`, `/hooks` | Shows the permission rules and hooks |
+| `/mcp [approve\|reconnect <server>]` | Shows the MCP servers and their tools |
+| `/doctor` | Checks your setup |
+| `/help` | Lists the commands |
+
+Your own commands appear here too. Built-in commands are never replaced.
+
+## Long conversations
+
+Long conversations are summarized automatically once they pass about 240,000 characters. Set the environment variable `FLIXA_AUTO_COMPACT_CHARS` to change the limit, or to `0` to turn it off. `/compact` summarizes at any time; add what to focus on after it.
+
+## Undo the agent's edits
+
+`/rewind` undoes the agent's file edits for the last turn. `/rewind 3` goes back three turns, and `/rewind list` shows what can be undone.
+Only files change: the conversation stays as it is.
+
+## Related
+
+- [Use the Flixa CLI](/en/flixa/cli)
+- [Flixa CLI command reference](/en/flixa/cli/reference)
+- [Set up Flixa's agent](/en/flixa/customize)

@@ -1,0 +1,113 @@
+---
+title: Providers and models in the Flixa CLI
+description: Use the Flixa CLI with your Deni AI account or your own API key, switch providers and models, and see where keys and settings are stored.
+---
+
+The Flixa CLI can run on your Deni AI plan or on another provider with your own API key (BYOK, "bring your own key"). You can sign in to several providers and switch between them.
+
+## Which provider to use
+
+| | Deni AI (`flixa`) | Your own key (BYOK) |
+| --- | --- | --- |
+| Sign-in | Your Deni AI account, approved in the browser | The provider's API key |
+| Paid from | The usage in your Deni AI plan | Your account with that provider |
+| Web search | Yes | No |
+| `flixa usage` | Shows your plan and limits | Doesn't apply |
+
+## Sign in to a provider
+
+```bash
+flixa login
+```
+
+Pick a provider from the list. To go straight to one:
+
+```bash
+flixa login --provider anthropic
+```
+
+The built-in providers are `flixa`, `openai`, `anthropic`, `google`, `openrouter`, and `custom-openai`. More come from a catalog bundled with the CLI: OpenAI-compatible gateways, Anthropic-compatible endpoints, and others.
+A provider that needs native cloud credentials shows the environment variables it requires. Set those up outside Flixa.
+
+The provider you sign in to becomes your default.
+
+### Your own OpenAI-compatible server
+
+For a local or self-hosted server such as LM Studio or Ollama, use `custom-openai` and pass the server's base URL:
+
+```bash
+flixa login --provider custom-openai --base-url http://localhost:1234/v1
+```
+
+## See and switch providers
+
+| Command | What it does |
+| --- | --- |
+| `flixa providers list` | Lists every provider and whether it's set up |
+| `flixa providers current` | Shows the default provider |
+| `flixa providers set-default <provider>` | Changes the default provider |
+
+To use another provider for one run without changing the default, add `--provider`:
+
+```bash
+flixa chat --provider anthropic
+```
+
+## Pick a model
+
+```bash
+flixa model
+```
+
+This picks the default model for your current provider. To set one directly, or for another provider:
+
+```bash
+flixa model <model-id> --provider anthropic
+```
+
+Inside a chat, `/model` switches the model. For one run, add `--model <model-id>`.
+
+## Where keys and settings are stored
+
+| What | Where |
+| --- | --- |
+| Default provider, base URLs, and default models | `~/.flixa/config.json` |
+| Keys on macOS | The Keychain |
+| Keys on Windows | A file encrypted with Windows' data protection (DPAPI) |
+| Keys on Linux | `secret-tool` when it's installed. Otherwise a file in `~/.flixa/`, with a warning. |
+
+Keys are stored per provider.
+
+## Sign out
+
+```bash
+flixa logout
+```
+
+This removes the saved Flixa key. For another provider, add `--provider`:
+
+```bash
+flixa logout --provider anthropic
+```
+
+Signing out doesn't change the settings `flixa claude-code`, `flixa codex`, or `flixa opencode` wrote into those tools. See [Use Flixa with external coding tools](/en/flixa/external-tools).
+
+## Troubleshooting
+
+**"Already logged in"**
+
+The provider already has a saved key. Run `flixa logout --provider <provider>`, then log in again.
+
+**"Not logged in"**
+
+Run `flixa login`, or `flixa login --provider <provider>` for a BYOK provider.
+
+**A warning about `secret-tool` on Linux**
+
+Without `secret-tool`, keys are kept in a file in `~/.flixa/` instead of the system's secret store. Install `secret-tool` (the `libsecret` tools) to store them there.
+
+## Related
+
+- [Use the Flixa CLI](/en/flixa/cli)
+- [Flixa CLI command reference](/en/flixa/cli/reference)
+- [Plans and usage](/en/billing/plans-and-usage)

@@ -1,6 +1,6 @@
 ---
 title: Use Flixa App
-description: Install the desktop app, sign in, start a thread, run other agents such as OpenCode, and set Flixa up in other tools.
+description: Install the desktop app, sign in, and start a thread, with links to the pages on threads, approvals, git, agents, usage, remote access, and privacy.
 ---
 
 Flixa App is Deni AI's desktop app for coding agents, for Windows, macOS, and Linux.
@@ -19,6 +19,21 @@ The app is open source and collects nothing: no analytics, crash reports, or aut
   The other providers need no Deni AI account.
 </Callout>
 
+## Find your way around
+
+This page gets you from the download to your first thread. Each part of the app has a page of its own.
+
+| To learn about | Read |
+| --- | --- |
+| Messages, files, images, slash commands, queued messages, and the terminal | [Work with threads](/en/flixa/app/threads) |
+| What each approval mode lets an agent do, and **Always allow** | [Approvals](/en/flixa/app/approvals) |
+| Changes, commits, worktrees, pull requests, and rewinding | [Git and changes](/en/flixa/app/git) |
+| Codex, Claude Code, other agents, API keys, and second accounts | [Agents and API keys](/en/flixa/app/agents) |
+| Instructions, skills, permission rules, hooks, and MCP servers | [Set up Flixa's agent](/en/flixa/customize) |
+| The meters in the top bar | [Usage meters](/en/flixa/app/usage) |
+| Using the app from your phone | [Use Flixa App from your phone](/en/flixa/app/remote-access) |
+| What the app sends, and where your data is stored | [Privacy and network traffic](/en/flixa/app/privacy) |
+
 ## Install
 
 Download the app from [deniai.app/flixa-app](https://deniai.app/flixa-app).
@@ -30,7 +45,8 @@ The builds aren't signed with a paid developer certificate, so Windows and macOS
 | macOS | Open the `.dmg` and drag the app into **Applications**. Open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. |
 | Linux | Make the AppImage executable (`chmod +x Flixa-App-*.AppImage`) and run it. |
 
-The app doesn't update itself. **Settings › About › Check for updates** looks for a newer release when you click it; install the new release over the one you have. Your threads, projects, and settings stay.
+The app doesn't update itself, and it never checks for updates by itself. **Settings › About › Check for updates** looks for a newer release when you click it: the click asks GitHub for the public list of releases and sends nothing about you.
+To update, install the new release from the release page over the one you have. Your threads, projects, and settings stay.
 
 ## Sign in
 
@@ -53,6 +69,8 @@ It doesn't use one of your 5 API keys.
 
 Messages you send while the agent is working are queued and sent when it finishes.
 
+A thread without a project has no project folder. Files the agent writes go to a scratch folder that these threads share.
+
 ## Choose an approval mode
 
 The approval mode decides which actions need your OK. Set it under the message box; **Settings › General** sets the mode new threads start with.
@@ -64,7 +82,7 @@ The approval mode decides which actions need your OK. Set it under the message b
 | Auto (AI review) | Shell commands are checked by an AI safety review |
 | Full access | Everything runs without asking |
 
-Other agents map these modes to their own permission settings. Pi doesn't ask before it runs a tool, so the mode doesn't apply to it.
+Other agents map these modes to their own permission settings. Pi doesn't ask before it runs a tool, so the mode doesn't apply to it. [Approvals in Flixa App](/en/flixa/app/approvals) has the table for every provider.
 
 ## Plans and usage
 
@@ -73,6 +91,8 @@ With a Flixa thread open, the meter in the top bar shows how much of your plan y
 Each model has a usage tier that sets how fast it uses your quota, and some models need a higher plan; the model menu shows both.
 
 Threads on other providers don't use your Deni AI usage. They run on that agent's own account or on your API key.
+
+Click the meter to read it again at any time. Codex and Claude Code threads show that agent's plan limits there instead: see [Usage meters in Flixa App](/en/flixa/app/usage).
 
 ## Run OpenCode, Grok Build, and Pi
 
@@ -151,6 +171,7 @@ Sign in to Deni AI Flixa first, on the same page.
 
 ## Related
 
+- [Usage meters in Flixa App](/en/flixa/app/usage)
 - [Get started with Flixa in VS Code](/en/flixa/vscode)
 - [Use the Flixa CLI](/en/flixa/cli)
 - [Use Flixa with external coding tools](/en/flixa/external-tools)

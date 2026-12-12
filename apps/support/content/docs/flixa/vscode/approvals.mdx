@@ -1,0 +1,56 @@
+---
+title: Approvals in Flixa for VS Code
+description: What each approval mode of the Flixa extension lets the agent do without asking, where its commands run, and how to set rules that stay.
+---
+
+In Agent mode, the approval mode decides which of the agent's actions wait for your OK.
+
+## Set the mode
+
+| Way | How |
+| --- | --- |
+| In the chat | Click the **+** button in the input box |
+| Slash command | `/approval auto`, `/approval safe`, `/approval manual`, or `/approval all` |
+| Command palette | **Flixa: Set Approval Mode** |
+| Setting | `flixa.agentApprovalMode`, for the mode new chats start with |
+
+## What each mode does
+
+| Mode | Shell commands | Other actions |
+| --- | --- | --- |
+| All Approve | Run without asking | Run without asking |
+| Auto | Checked by an AI safety review | Run without asking |
+| Safe Approve (default) | You confirm | Run without asking |
+| Manual Approve | You confirm | You confirm |
+
+Some commands are blocked in every mode, **All Approve** included.
+
+Whatever the mode, these ask first unless the mode is **All Approve** or an allow rule names them:
+
+- Web searches
+- Tools of MCP servers
+
+## Answer a request
+
+When an action waits for you, an **Allow** / **Deny** card appears above the input box, with what the agent wants to do. **Deny** tells the agent the action didn't run, and it goes on from there.
+
+## Where commands run
+
+| Mode | Where a shell command runs |
+| --- | --- |
+| Safe Approve, Manual Approve | In a VS Code terminal you can see |
+| All Approve, Auto | In the background. The agent reads the output. |
+
+## The AI safety review
+
+In **Auto**, each shell command goes to a small model that decides whether it's safe to run. A command it doesn't pass doesn't run, and the agent is told why.
+
+## Rules that stay
+
+To allow, always ask about, or block specific commands and files in every chat, add permission rules to a `settings.json`. A deny rule stops an action in every mode, and a hook can do the same. See [Set up Flixa's agent](/en/flixa/customize#permission-rules).
+
+## Related
+
+- [Get started with Flixa in VS Code](/en/flixa/vscode)
+- [Work with the Flixa chat in VS Code](/en/flixa/vscode/chat)
+- [Set up Flixa's agent](/en/flixa/customize)

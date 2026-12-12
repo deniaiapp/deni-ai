@@ -1,0 +1,114 @@
+---
+title: Agents and API keys in Flixa App
+description: Set up Codex, Claude Code, Antigravity, OpenCode, Grok Build, Pi, other ACP agents, and API-key providers, and add a second account of one.
+---
+
+Besides Deni AI Flixa, a thread can run on an agent that's installed on your computer or on a model you reach with your own API key. Each is set up under **Settings › Providers**. These providers don't use your Deni AI usage and need no Deni AI account.
+
+## Agents on your computer
+
+The app starts the agent's own program and shows its conversation. The agent uses its own sign-in, tools, and models; the app never sees its sign-in.
+
+| Agent | Install | Sign in |
+| --- | --- | --- |
+| Codex | `npm i -g @openai/codex` | **Sign in with ChatGPT** on its page, or an OpenAI API key |
+| Claude Code | **Install Claude Code** in the app, or `npm i -g @anthropic-ai/claude-code` | `claude`, then `/login`, in a terminal |
+| Antigravity | The Antigravity CLI (`agy`) from antigravity.google | **Sign in with Google** on its page, or a `GEMINI_API_KEY` |
+| OpenCode | [opencode](https://opencode.ai) | The providers you set up in OpenCode (`opencode auth login`) |
+| Grok Build | xAI's installer (`grok`) | **Sign in with Grok** on its page, `grok login`, or an `XAI_API_KEY` |
+| Pi | `npm install -g @earendil-works/pi-coding-agent pi-acp` | `/login` inside Pi |
+
+An agent that's installed and signed in has its page under **Settings › Providers**. For the others, click **Add provider**.
+If the app can't find an agent's program, set its path on the agent's page.
+
+### Claude Code
+
+The app ships no Claude Code. When it finds none, **Install Claude Code** in Settings and on the new-thread screen runs Anthropic's own installer; the command is shown beside the button.
+
+**Tools and rules** on Claude Code's page picks whose tools a session runs with:
+
+- **Claude Code's** (the default): Claude Code as it is, with its tools, skills, subagents, and settings.
+- **Flixa's**: Claude Code's sign-in and models, with the tools, instructions, and approval rules of Flixa's own agent instead. Claude Code's own tools, the project's Claude settings, and other MCP servers are then left out.
+
+<Callout title="Flixa's tools may put your Claude account at risk" type="warn">
+  Anthropic doesn't let other apps use Claude subscription sign-ins for agents of their own, and may restrict or suspend an account without notice. Flixa App isn't approved by Anthropic for this, and says so before you turn it on. To run Claude models with Flixa's tools without that risk, add an Anthropic API key instead.
+</Callout>
+
+How the app reads Claude Code's plan usage is on [Usage meters in Flixa App](/en/flixa/app/usage).
+
+### Antigravity
+
+<Callout title="Antigravity and your Google account" type="warn">
+  Google can suspend a Google account whose Antigravity sign-in is used from software other than its own. Google staff have said an app like this one, where you write every message yourself, may use it, but its terms don't say so, and Flixa App can't promise how Google treats an account. A Gemini API key (`GEMINI_API_KEY` in Antigravity's environment variables) signs Antigravity in without the Google account.
+</Callout>
+
+To stay inside what Google allows, the app sends Antigravity your messages as you wrote them and nothing else. That's why Antigravity gets none of the earlier conversation after a rewind or a change of provider.
+Antigravity lists its Gemini models here; it shows models from other vendors only in the editors Google names.
+
+### OpenCode, Grok Build, and Pi
+
+Each runs through its Agent Client Protocol (ACP) server.
+
+- **OpenCode** uses the providers and sign-ins you set up in OpenCode.
+- **Grok Build** signs in with your Grok account, or with an xAI API key.
+- **Pi** runs through `pi-acp`, its ACP adapter, so both programs must be installed. Pi doesn't ask before it runs a tool, so a thread's approval mode doesn't apply to it.
+
+### Other ACP agents
+
+Any agent that speaks the Agent Client Protocol can be added, for example Gemini CLI.
+
+1. Open **Settings › Providers** and click **Add provider**, then **ACP agent**.
+2. Enter a name, the command that starts the agent, and its arguments.
+3. Click **Add agent**.
+
+The app answers the agent's permission requests and lets it read and write files inside the project only. An agent that lists its models or thinking levels has them in the model menu.
+
+## API keys
+
+With an API key, the model runs on the provider's servers and the tools are Flixa's own, with Flixa's approval rules.
+
+| Provider | What you need |
+| --- | --- |
+| Anthropic | An Anthropic API key |
+| OpenAI | An OpenAI API key |
+| Google Gemini | A Gemini API key |
+| OpenRouter | An OpenRouter API key |
+| OpenAI-compatible | The server's URL, and a key if it needs one. For Ollama, LM Studio, and the like. |
+
+Each has its page under **Settings › Providers**, in the **API keys** group; click **Add provider** for one that isn't listed yet. Save your key there. Keys are encrypted with your system's keychain and sent only to that provider.
+
+API-key threads differ from Deni AI Flixa in a few ways: nothing summarizes the conversation when the context fills up, **Auto (AI review)** asks you instead of reviewing, and there's no web search.
+
+## Environment variables for an agent
+
+Each agent's page takes `NAME=value` lines under **Environment**. They're set for the processes the app starts for that agent, over the app's own environment, and are encrypted like API keys. A `PATH` set there is also where the app looks for the program.
+Saving ends what the provider has running.
+
+The app's privacy switches for Claude Code stay over your variables. See [Privacy and network traffic](/en/flixa/app/privacy).
+
+## A second account or setup
+
+In **Settings › Providers**, click **Add provider** and pick one under **Another account or setup**. This adds a provider again, up to two more of each: Codex, Claude Code, Antigravity, OpenCode, Grok Build, Pi, and every API-key provider, but not Deni AI Flixa.
+
+Each has its own name, program path, environment variables, sign-in or key, and defaults, and is picked like any other provider.
+
+| For a second | Set this environment variable to another folder |
+| --- | --- |
+| Claude Code account | `CLAUDE_CONFIG_DIR` |
+| Codex account | `CODEX_HOME` |
+
+Removing an added provider deletes its key and variables.
+
+## Rename a provider
+
+**Name** on a provider's page gives it a name of your own. The model menu, threads, and replies then show it, earlier threads included. **Reset** brings a built-in provider's name back.
+
+## Use Flixa in these tools
+
+To point Claude Code, Codex, or OpenCode at Flixa so they run on your Deni AI plan, see [Use Flixa in Claude Code, Codex, and OpenCode](/en/flixa/app#use-flixa-in-claude-code-codex-and-opencode).
+
+## Related
+
+- [Use Flixa App](/en/flixa/app)
+- [Approvals in Flixa App](/en/flixa/app/approvals)
+- [Privacy and network traffic in Flixa App](/en/flixa/app/privacy)

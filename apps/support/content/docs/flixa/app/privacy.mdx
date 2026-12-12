@@ -1,0 +1,80 @@
+---
+title: Privacy and network traffic in Flixa App
+description: What Flixa App sends and where, what the agents it starts are told not to send, and where your threads, keys, and images are stored.
+---
+
+Flixa App collects nothing. There's no analytics, usage tracking, crash reporting, error reporting, or automatic update check. The app is open source, and its tests fail if such a package or call is added.
+
+## What the app connects to
+
+Network traffic is limited to what you ask for.
+
+| When | Goes to |
+| --- | --- |
+| You sign in to Deni AI Flixa, load its models or usage, or run a Flixa thread | `deniai.app` (sign-in) and `flixa-api.deniai.app` |
+| You run a thread on an API key, or load its models | That provider only: Anthropic, OpenAI, Google, OpenRouter, or your own server |
+| You run a thread on Codex, Claude Code, Antigravity, or another agent | Whatever that agent itself calls |
+| You open the pull requests | GitHub, through your own GitHub CLI and its sign-in. The app holds no GitHub token. |
+| You click **Push and create** | The repository's remote, through your own `git`, then GitHub through the GitHub CLI |
+| You click **Install Claude Code** | Anthropic's own installer, which downloads Claude Code. The app sends nothing. |
+| You click **Check for updates** | GitHub: one anonymous read of the public release list. No version, identifier, or token is sent. |
+| You click a link | Your default browser |
+| You turn on **Remote access** | Nothing. The app then listens on the one address you pick, and your paired devices connect to it. |
+| You click **Get a Tailscale certificate** | Whatever your own Tailscale calls to get the certificate. The app sends nothing. |
+
+Requests to Flixa identify the client as `flixa-app`, with its version and your platform, the same as Flixa's other clients.
+
+## Thread titles
+
+A new thread is named from your first message by the provider's light model. The request goes where the message itself goes: to Deni AI for a Flixa thread, to Claude Code or Codex for theirs, to the API-key provider for its own. Antigravity and other ACP agents get no extra request; the thread takes the title the agent gives its session.
+
+**Settings › General › Write thread titles** turns this off.
+
+## What the agents are told not to send
+
+Agents are separate programs with their own telemetry. The app turns off what each one documents a switch for.
+
+| Agent | What the app turns off |
+| --- | --- |
+| Codex | Usage analytics and feedback uploads |
+| Claude Code | Telemetry, error reporting, the `/bug` command, and other non-essential traffic |
+| Antigravity | Telemetry |
+| Grok Build | Usage metrics, crash reports, and product analytics |
+| Pi | Its install ping and its check for a newer version |
+| OpenCode | Nothing to turn off: it collects no usage data |
+
+Every agent the app starts also gets `DO_NOT_TRACK=1`, which many command-line tools take as "send no usage data". For an ACP agent you added yourself, that's all the app can set, so check the agent's own telemetry settings.
+
+To list an agent's models and see whether it's signed in, the app starts Antigravity, OpenCode, Grok Build, and Pi once, with a session that gets no message.
+
+### Claude Code
+
+**Settings › Providers › Claude Code › Allow Claude Code telemetry** is off by default. Turned on, Claude Code may send its own usage data to Anthropic, and it lists its older models too. Error reporting stays off. That data goes from Claude Code to Anthropic, not to Flixa App.
+
+The process that reads Claude Code's plan usage is started with one switch fewer. [Usage meters in Flixa App](/en/flixa/app/usage#claude-code-plan-usage) says which, why, and how to turn the read off.
+
+## Where your data is stored
+
+Everything stays on your computer, in the app's data folder. **Settings › About › Open the data folder** opens it.
+
+| Data | How it's stored |
+| --- | --- |
+| Threads, projects, and settings | JSON files |
+| API keys and agents' environment variables | Encrypted with your system's keychain |
+| Attached images | Files, sent only to the thread's provider and deleted with the thread |
+| Per-turn snapshots | Git objects inside the project's own repository |
+| Worktrees of threads | Folders in the data folder |
+
+The app never sees the sign-in of Codex, Claude Code, Antigravity, or any other agent. Each runs its own sign-in.
+
+## Other safeguards
+
+- Spellcheck is off, because the built-in one downloads dictionaries from Google.
+- The app's window is sandboxed and can't navigate away from the app.
+- Notifications are shown by your system. Nothing is sent to show them.
+
+## Related
+
+- [Use Flixa App](/en/flixa/app)
+- [Usage meters in Flixa App](/en/flixa/app/usage)
+- [Use Flixa App from your phone](/en/flixa/app/remote-access)

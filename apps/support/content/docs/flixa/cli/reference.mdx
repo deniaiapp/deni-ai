@@ -1,0 +1,102 @@
+---
+title: Flixa CLI command reference
+description: Every command and option of the Flixa CLI, the environment variables it reads, and the files it uses.
+---
+
+A list of what the `flixa` command takes. Run `flixa --help`, or `flixa <command> --help`, for the list your installed version has.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `flixa chat [prompt]` | Chats with Flixa in the terminal. See [Chat with the Flixa CLI](/en/flixa/cli/chat). |
+| `flixa resume [sessionId]` | Resumes a saved conversation |
+| `flixa ship [task]`, `flixa run` | Builds, verifies, and summarizes one task. See [Ship a task](/en/flixa/cli/ship). |
+| `flixa share`, `flixa recap` | Creates a redacted share card from a session |
+| `flixa login` | Signs in to Flixa, or saves an API key for another provider |
+| `flixa logout` | Removes saved credentials |
+| `flixa providers list` | Lists the providers and whether each is set up |
+| `flixa providers current` | Shows the default provider |
+| `flixa providers set-default <provider>` | Sets the default provider |
+| `flixa model [modelId]` | Picks or sets a provider's default model |
+| `flixa usage` | Shows your Flixa plan and usage limits |
+| `flixa doctor` | Checks your environment and configuration |
+| `flixa claude-code` | Points Claude Code at Flixa or Anthropic |
+| `flixa codex` | Points Codex at Flixa |
+| `flixa opencode` | Points opencode at Flixa |
+
+The last three are covered in [Use Flixa with external coding tools](/en/flixa/external-tools).
+
+## Options for a chat
+
+These work with `flixa chat`, and with `flixa` followed by a prompt.
+
+| Option | What it does |
+| --- | --- |
+| `-c`, `--continue` | Continues the latest conversation in this folder |
+| `-r`, `--resume [sessionId]` | Resumes a conversation by its id, or lets you pick a recent one |
+| `-p`, `--provider <provider>` | The provider to use for this run |
+| `-m`, `--model <model>` | The model to use for this run |
+| `-s`, `--system <prompt>` | A system prompt |
+| `--base-url <url>` | The API base URL, for providers that take one |
+| `--max-output-tokens <tokens>` | Limits the length of a reply |
+| `--accept-edits` | Starts in accept edits mode |
+| `--plan` | Starts in plan mode |
+| `--auto` | Starts in auto mode |
+| `--yolo-mode` | Starts in yolo mode |
+| `--print` | Runs once without the chat screen. Only the final answer goes to standard output. |
+| `--yolo` | Allows every approval in a one-shot run |
+| `--json` | Prints the raw JSON response |
+| `-V`, `--version` | Prints the version |
+
+## Options of other commands
+
+| Command | Option | What it does |
+| --- | --- | --- |
+| `login` | `-p`, `--provider <provider>` | The provider to sign in to |
+| `login` | `--base-url <url>` | A custom base URL, for providers that take one |
+| `logout` | `-p`, `--provider <provider>` | The provider to sign out of |
+| `model` | `-p`, `--provider <provider>` | The provider to set the model for |
+| `usage` | `--json` | Prints the raw JSON response |
+| `doctor` | `--offline` | Skips the network check |
+| `claude-code` | `-p`, `--provider <flixa\|anthropic>` | Which provider Claude Code should use |
+| `claude-code`, `opencode` | `--dry-run` | Shows the planned changes without writing files |
+| `claude-code`, `codex`, `opencode` | `unset` | Removes what the command wrote |
+
+The options of `ship` and `share` are on [Ship a task](/en/flixa/cli/ship#options).
+
+## Environment variables
+
+| Variable | What it does |
+| --- | --- |
+| `FLIXA_AUTO_COMPACT_CHARS` | The conversation size, in characters, at which it's summarized automatically. About 240,000 by default; `0` turns it off. |
+| `FLIXA_TRUST_PROJECT_HOOKS` | Set to `1` to load a project's hooks |
+| `FLIXA_TRUST_PROJECT_SETTINGS` | Set to `1` to apply a project's allow rules |
+| `FLIXA_TRUST_PROJECT_MCP` | Set to `1` to start a project's MCP servers without approving each |
+| `MCP_TIMEOUT` | How long an MCP server may take to start, in milliseconds. 30 seconds by default. |
+| `MCP_TOOL_TIMEOUT` | How long an MCP tool call may take, in milliseconds. 10 minutes by default. |
+| `FLIXA_BASE_URL` | Another address for the Flixa API |
+
+<Callout title="Trust variables apply to every project you open" type="warn">
+  The three `FLIXA_TRUST_PROJECT_*` variables let a repository run code or approve commands just by being opened. Set them only for repositories you trust.
+</Callout>
+
+## Files
+
+| File | What it holds |
+| --- | --- |
+| `~/.flixa/config.json` | Your default provider, base URLs, and default models |
+| `~/.flixa/AGENTS.md` | Your personal instructions and notes |
+| `~/.flixa/settings.json` | Your permission rules, hooks, and sandbox settings |
+| `~/.flixa/mcp.json` | Your MCP servers |
+| `AGENTS.md`, `CLAUDE.md` | A project's instructions |
+| `.flixa/`, `.claude/` | A project's commands, sub-agents, skills, and settings |
+| `.mcp.json` | A project's MCP servers |
+
+What goes in these files is on [Set up Flixa's agent](/en/flixa/customize). Where keys are stored is on [Providers and models](/en/flixa/cli/providers#where-keys-and-settings-are-stored).
+
+## Related
+
+- [Use the Flixa CLI](/en/flixa/cli)
+- [Chat with the Flixa CLI](/en/flixa/cli/chat)
+- [Providers and models in the Flixa CLI](/en/flixa/cli/providers)

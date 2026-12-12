@@ -1,0 +1,100 @@
+---
+title: Ship a task with the Flixa CLI
+description: Run one coding task from start to finish with flixa ship, verify it, and share a card of the result.
+---
+
+`flixa ship` takes one task and runs it start to finish without a chat: it inspects the repository, makes the change, verifies it, and summarizes what it did.
+
+```bash
+flixa ship "Add a retry budget to the API client"
+```
+
+`flixa run` is another name for the same command. Inside a chat, `/ship` does the same.
+
+## How a Ship run is guarded
+
+By default Ship runs in guarded auto mode: nobody is asked, but file edits and shell commands get an AI safety review, and clearly destructive commands are blocked.
+
+| Option | What changes |
+| --- | --- |
+| `--plan` | Flixa inspects and proposes a plan without editing anything |
+| `--interactive` | Flixa asks you before each file edit and shell command |
+| `--yolo` | Approvals and the safety review are skipped |
+
+<Callout title="Use --yolo with care" type="warn">
+  With `--yolo`, nothing checks a command before it runs. Use it only in a folder and an environment where that's acceptable.
+</Callout>
+
+## Verify the change
+
+`--verify` runs one command of yours after the change, and its result goes into the summary:
+
+```bash
+flixa ship "Fix the failing login flow" --verify "pnpm run build"
+```
+
+## Start from a GitHub issue
+
+Pass an issue's URL as the task:
+
+```bash
+flixa ship https://github.com/org/repo/issues/123
+```
+
+Flixa reads the issue's title, body, and labels before it starts. The issue's text is treated as untrusted context for the task.
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `--plan` | Inspects and proposes a plan without editing |
+| `--interactive` | Asks before each shell command or file edit |
+| `--yolo` | Skips approvals and the safety review for this run |
+| `--verify "<command>"` | Runs one verification command afterward |
+| `-c`, `--continue` | Continues the latest session in this folder |
+| `--share [path]` | Prints a redacted share card, or writes it to a Markdown file |
+| `--share-url` | Publishes the redacted card to Flixa Share |
+| `--json` | Prints machine-readable output |
+| `-p`, `--provider <provider>` | The provider to use |
+| `-m`, `--model <model>` | The model to use |
+
+## Share the result
+
+A share card is a short Markdown summary of a run that you can paste into a pull request.
+
+```bash
+flixa ship "Add a retry budget to the API client" --share
+```
+
+With a path, the card is written to that file. Its Markdown is also copied to your clipboard, and the terminal shows a preview.
+
+To make a card later from your latest session:
+
+```bash
+flixa share
+```
+
+| Option of `flixa share` | What it does |
+| --- | --- |
+| `--session <sessionId>` | Uses a specific saved session |
+| `-o`, `--output <path>` | Writes the card to a Markdown file |
+| `--share-url` | Publishes the card to Flixa Share |
+| `--json` | Prints the card's metadata as JSON |
+
+### Publish a link
+
+`--share-url` publishes the card as an unlisted Flixa Share link. Nothing is published unless you add it.
+
+| A published card contains | It doesn't contain |
+| --- | --- |
+| The list of changed files and the diff stat | Your source code |
+| The verification result | The full text of a GitHub issue (only its title and URL) |
+| The model and the final summary | |
+
+Cards are redacted before they're created.
+
+## Related
+
+- [Use the Flixa CLI](/en/flixa/cli)
+- [Chat with the Flixa CLI](/en/flixa/cli/chat)
+- [Flixa CLI command reference](/en/flixa/cli/reference)

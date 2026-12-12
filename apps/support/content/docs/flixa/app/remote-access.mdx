@@ -1,0 +1,108 @@
+---
+title: Use Flixa App from your phone
+description: Turn on remote access to follow threads, answer approvals, and send messages from a browser on another device, and what a paired device can and can't do.
+---
+
+Remote access lets a browser on another device, such as your phone, use Flixa App while it runs on your computer. From the device you can read replies as they're written, answer approvals and the agent's questions, send and queue messages, stop a run, start threads, change a thread's model, and read the changes.
+
+It's **off by default**. Until you turn it on, the app listens on nothing.
+
+<Callout title="Pair only your own devices" type="warn">
+  A paired device can make agents run commands on your computer, with the approval mode of the thread it writes to.
+</Callout>
+
+## How it works
+
+The app runs a small web server and serves its own interface to the browser. The device connects straight to your computer.
+
+- There's no account, no relay, and no push service. The app contacts nothing for it.
+- The computer must be on with the app running. The device is only a window onto it.
+- The server listens on one address of your computer that you pick, never on all of them. The port is 47821 unless you change it.
+
+## Turn it on
+
+The simplest setup is over [Tailscale](https://tailscale.com), which encrypts the connection between your own devices.
+
+1. Install Tailscale on the computer and on the device, and sign both in to the same tailnet.
+2. In the app, open **Settings › Remote access**.
+3. Under **HTTPS**, click **Get a Tailscale certificate**. The tailnet needs MagicDNS and HTTPS certificates turned on in Tailscale's admin console.
+4. Turn on **Allow paired devices to connect**.
+5. Under **Pair a device**, scan the QR code with the device, or open the link on it.
+
+The device is now paired, and the app's interface opens in its browser.
+
+### Without Tailscale
+
+On a Wi-Fi or wired network the connection must be encrypted with a certificate before the address can be picked. Under **HTTPS** there are three more ways to get one.
+
+| Way | What it takes | Good for |
+| --- | --- | --- |
+| **This app's own authority** | Each device installs the app's certificate authority once. **Pair a device** shows the steps for iOS and Android. | A home network, with notifications on the device |
+| **Self-signed** | Nothing to install, but the browser warns on every visit and notifications don't work. | A quick try |
+| **Use certificate files of your own** | A certificate and key your device's browser already accepts, for example from mkcert. | A setup you already have |
+
+When you install the app's authority on a device, compare the SHA-256 fingerprint the setup page shows with the one in Settings.
+
+## Pair and remove devices
+
+**Pair a device** shows a link and its QR code. Opening it on the device pairs it.
+
+- A link pairs one device and is replaced when it's used.
+- After five wrong attempts in a row, pairing stops until you click **New pairing link**.
+- Up to ten devices can be paired. Each is listed with its browser and when it was last seen.
+- **Remove** ends a device's session at once. A device not used for 30 days is unpaired.
+- On the device, **This device › Sign out** unpairs it from there.
+
+## What a device can't do
+
+Whatever a device sends, it can't read or change:
+
+- Settings, API keys, sign-ins, and agents' environment variables
+- The terminal and the Claude Code installer
+- Projects and their folders
+- **Use Flixa in other tools**
+
+It also can't delete or rewind a thread, restore files, switch branches, commit, or work with pull requests.
+
+Unless you turn on **Remote devices may change approval modes**, a device can't change a thread's approval mode, and a thread it starts asks at least as often as your default mode. A device can still pick the provider of a thread, and Pi never asks.
+
+## Notifications on the device
+
+On the device, **This device › Turn notifications on** shows a notification when a run finishes or needs you while the page is in the background.
+
+- Browsers allow this only over HTTPS.
+- A phone that puts the page to sleep shows none until you come back to it. Nothing is sent through any push service to wake it.
+
+## How the connection is protected
+
+- **HTTPS or an encrypting network.** With a certificate, the server speaks HTTPS only. Plain HTTP is served only where the network itself encrypts: on a Tailscale address, and on "this computer only" for a proxy that adds HTTPS.
+- **Pairing secret.** The pairing link carries 256 random bits in the part after `#`, which browsers don't send to a server by themselves. It's exchanged for a session cookie and taken out of the address bar.
+- **Checks on every request.** The session cookie, the address the request was sent to, and that a request that changes something comes from the app's own page. Another site open in the same browser can't send one.
+- **Storage.** Sessions and the pairing secret are kept like API keys, encrypted with your system's keychain.
+- **The app's authority is limited.** It can vouch only for private network addresses and for no domain name, and only for servers. Its private key is encrypted with your system's keychain. **Delete the authority** removes it; remove it from your devices too.
+
+A Tailscale certificate comes from Let's Encrypt, so your computer's `ts.net` name appears in public certificate logs. It lasts 90 days; click **Renew** to get a new one.
+
+## Troubleshooting
+
+**The address of my Wi-Fi can't be picked**
+
+Set up a certificate under **HTTPS** first. Without one the app serves plain HTTP only on a Tailscale address and on "this computer only".
+
+**The browser warns about the certificate**
+
+With **Self-signed**, it always does. With the app's own authority, install the authority on the device first.
+
+**Notifications don't arrive on the phone**
+
+Notifications need HTTPS, and they stop while the phone has put the page to sleep.
+
+**The device says the computer cannot be reached**
+
+The computer must be on, with the app running and on the same network or tailnet as the device.
+
+## Related
+
+- [Use Flixa App](/en/flixa/app)
+- [Approvals in Flixa App](/en/flixa/app/approvals)
+- [Privacy and network traffic in Flixa App](/en/flixa/app/privacy)

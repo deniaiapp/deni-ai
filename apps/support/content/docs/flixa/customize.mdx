@@ -1,0 +1,142 @@
+---
+title: Set up Flixa's agent
+description: Give Flixa's agent your instructions, notes, skills, permission rules, hooks, sub-agents, slash commands, and MCP servers. The same setup works in the CLI, VS Code, and Flixa App.
+---
+
+Flixa's agent reads one setup wherever it runs, from `.flixa` and `.claude` folders in your home folder and in the project. What you set up once works in every Flixa client, and much of what you set up for Claude Code works too.
+
+| Client | Where this applies |
+| --- | --- |
+| [Flixa CLI](/en/flixa/cli) | Every chat, with any provider |
+| [Flixa for VS Code](/en/flixa/vscode) | Agent mode |
+| [Flixa App](/en/flixa/app) | Threads on **Deni AI Flixa** and on the API-key providers. Codex, Claude Code, and other agents use their own setup. |
+
+## Where the files go
+
+| What | File | Where |
+| --- | --- | --- |
+| Instructions | `AGENTS.md`, `CLAUDE.md` | The project and every folder above it, and `~/.flixa/AGENTS.md` |
+| Skills | `skills/<name>/SKILL.md` | `.flixa` or `.claude`, in your home folder or the project |
+| Sub-agents | `agents/<name>.md` | `.flixa` or `.claude`, in your home folder or the project |
+| Slash commands | `commands/<name>.md` | `.flixa` or `.claude`, in your home folder or the project |
+| Permission rules and hooks | `settings.json` | `~/.flixa`, `~/.claude`, or the project's `.flixa` / `.claude` |
+| MCP servers | `mcp.json`, `.mcp.json` | `~/.flixa/mcp.json`, and `.mcp.json` at the project's root |
+
+## Instructions and notes
+
+The agent reads `AGENTS.md` and `CLAUDE.md` from the project and from every folder above it, and your own `~/.flixa/AGENTS.md`. Use them for what the agent should always know: how to build and test, conventions, what not to touch.
+
+- `/init` creates or improves the project's `AGENTS.md`.
+- A one-line message that begins with `#` is saved as a note to the project's `AGENTS.md` instead of being sent.
+- `/memory` shows or adds notes. `/memory user <note>` saves a personal note to `~/.flixa/AGENTS.md`.
+
+## Skills
+
+A skill is a folder with a `SKILL.md` that has a `description`. Only names and descriptions go into the prompt; the agent loads the full text when a task calls for it.
+In the CLI, `/skills` lists the skills it found.
+
+## Permission rules
+
+Rules in `settings.json` decide what runs without asking, what always asks, and what never runs. A `settings.local.json` beside it is read too, for rules you don't commit.
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(pnpm test:*)", "Read(src/**)"],
+    "ask": ["Write(docs/**)"],
+    "deny": ["Read(.env)", "Bash(git push:*)"]
+  }
+}
+```
+
+- `deny` beats `ask`, and `ask` beats `allow`.
+- A deny rule stops a tool call in every approval mode. An allow rule skips the question.
+- A compound command such as `pnpm test && curl ...` is allowed only if every part is allowed.
+- Rules for `Read`, `Write`, `Edit`, `Grep`, and `Glob` apply to those tools only. They don't stop a shell command from reading the same file.
+
+In the CLI, `/permissions` shows the rules in effect. In Flixa App, **Always allow** on an approval allows something for one thread only, without a file; see [Approvals in Flixa App](/en/flixa/app/approvals).
+
+## Hooks
+
+Hooks run your own commands at set points of a turn, with a JSON payload on standard input:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "pnpm run format" }] }
+    ]
+  }
+}
+```
+
+| Event | When it runs |
+| --- | --- |
+| `PreToolUse`, `PostToolUse` | Before and after a tool call. A `PreToolUse` hook that exits with code 2 stops the call, in every approval mode. |
+| `UserPromptSubmit` | When you send a message. |
+| `Stop` | When a turn ends. |
+| `SessionStart`, `SessionEnd` | With a conversation's first message, and when the client exits. In the CLI, `/clear` ends a session too. |
+| `PreCompact` | Before the conversation is summarized. |
+| `SubagentStop` | When a sub-agent has finished. |
+| `Notification` | When a tool call waits for your approval. |
+
+A hook that exits with code 2 blocks the action and sends what it wrote to standard error back to the agent. Hooks you set up for Claude Code in `~/.claude/settings.json` run here too. In the CLI, `/hooks` lists them.
+
+<Callout title="A project's own rules and hooks are limited" type="warn">
+  A cloned repository must not be able to run code or pre-approve commands just by being opened. So a project's hooks and its allow rules are ignored; its deny and ask rules always apply. To trust them, start the client with the environment variable `FLIXA_TRUST_PROJECT_HOOKS=1` or `FLIXA_TRUST_PROJECT_SETTINGS=1`.
+</Callout>
+
+## Sub-agents
+
+The agent can hand a self-contained task to a sub-agent with the `Task` tool. The sub-agent works in a conversation of its own and gives back only its report, which keeps a broad search out of the main conversation.
+
+- `general-purpose` and the read-only `explore` are built in.
+- Your own are Markdown files in `agents/` with `description` (required) and `tools` at the top; the body is the sub-agent's instructions.
+- Sub-agents can't start other sub-agents.
+
+In the CLI, `/agents` lists the sub-agents. In Flixa App, open a `Task` call in the thread to read what the sub-agent did.
+
+## Your own slash commands
+
+A Markdown file `name.md` in a `commands` folder is the command `/name`. Its text is the prompt that's sent. A file in a subfolder gets the folder's name in front: `frontend/lint.md` is `/frontend:lint`.
+
+- `$ARGUMENTS` stands for everything you type after the name, and `$1` to `$9` for each word.
+- A `description` and an `argument-hint` between `---` lines at the top show in the menu.
+- Your own commands never replace built-in ones.
+
+## MCP servers
+
+The agent can use the tools of [MCP](https://modelcontextprotocol.io) servers. Define them under `mcpServers`, in the format Claude Code uses:
+
+```json
+{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+    }
+  }
+}
+```
+
+| Servers | Where they're read from |
+| --- | --- |
+| Your own | `~/.flixa/mcp.json`, and the ones you added to Claude Code (`~/.claude.json`) |
+| A project's | `.mcp.json` at its root. They start only after you approve them once with `/mcp approve <server>`, and ask again when their definition changes. |
+
+- `/mcp` lists the servers and their tools. `/mcp reconnect <server>` starts one again.
+- `type` is `stdio` (a `command`, the default), `http`, or `sse` (a `url`). `${VAR}` is filled in from your environment.
+- A server's tool asks before it runs in every mode but the one that asks nothing (**Full access** in Flixa App, **All Approve** in VS Code, yolo in the CLI), unless an allow rule names it: `mcp__<server>` for a whole server, or `mcp__<server>__<tool>` for one tool.
+- Servers that need an OAuth sign-in aren't supported yet. Pass a token in `headers` instead.
+
+## Web search
+
+With your Deni AI sign-in, the agent can search the web with its `WebSearch` tool. It asks first, unless the mode asks nothing or an allow rule names `WebSearch`. A search is paid from your Deni AI usage.
+With your own API key (BYOK in the CLI, the API-key providers in Flixa App) there's no web search.
+
+## Related
+
+- [Use the Flixa CLI](/en/flixa/cli)
+- [Get started with Flixa in VS Code](/en/flixa/vscode)
+- [Use Flixa App](/en/flixa/app)
