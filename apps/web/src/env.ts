@@ -154,6 +154,14 @@ export const env = createEnv({
      */
     RUN_ENABLED: z.stringbool().default(true),
     /**
+     * `true` keeps Run mode open for reading only, ahead of switching it off:
+     * `/api/run/*` answers 403 `run_read_only` to everything but reads and
+     * workspace downloads, the composer is disabled, Run pages show the
+     * end-of-service notice and the in-process scheduler and Discord bot never
+     * start. Data stays as it is.
+     */
+    RUN_READ_ONLY: z.stringbool().default(false),
+    /**
      * Oldest Deni AI Desktop version the native client API (`/api/client/v1`)
      * accepts, as a semantic version. Older clients get 426
      * `client_update_required` (bootstrap still answers, with

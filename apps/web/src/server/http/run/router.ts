@@ -886,6 +886,14 @@ function match(path: string[]) {
   return null;
 }
 
+/**
+ * While Run is read-only (`RUN_READ_ONLY`), the writes it still takes: a zip of
+ * workspace files is a POST but only reads.
+ */
+function allowedWhileReadOnly(path: string[], method: Method) {
+  return method === "GET" || (method === "POST" && path.join("/") === "computer/files");
+}
+
 /** Entry point of `/api/run/<splat>`. */
 export async function handleRunApi(request: Request, splat: string): Promise<Response> {
   if (!env.RUN_ENABLED) return runError(404, "run_disabled");
@@ -904,6 +912,9 @@ export async function handleRunApi(request: Request, splat: string): Promise<Res
   const method = request.method.toUpperCase() as Method;
   const handler = found.methods[method];
   if (!handler) return runError(405, "method_not_allowed");
+  if (env.RUN_READ_ONLY && !allowedWhileReadOnly(path, method)) {
+    return runError(403, "run_read_only");
+  }
   const context = await authenticateRun(request, { mutation: method !== "GET" });
   if (context instanceof Response) return context;
   try {

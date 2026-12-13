@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     NEXT_PUBLIC_BETTER_AUTH_URL: "https://app.example",
     DISCORD_BOT_TOKEN: undefined,
     RUN_ENABLED: true,
+    RUN_READ_ONLY: false,
   },
 }));
 
@@ -83,6 +84,7 @@ beforeEach(() => {
   mocks.configured = true;
   mocks.rateAllowed = true;
   mocks.env.RUN_ENABLED = true;
+  mocks.env.RUN_READ_ONLY = false;
   mocks.capabilities = {
     llm: false,
     webSearch: false,
@@ -142,6 +144,16 @@ test("RUN_ENABLED=false answers every Run endpoint with 404 run_disabled", async
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "run_disabled" });
   }
+});
+
+test("RUN_READ_ONLY=true refuses writes with 403 run_read_only and keeps reads", async () => {
+  mocks.env.RUN_READ_ONLY = true;
+  const write = await request("chat", { method: "POST", body: "{}" });
+  expect(write.status).toBe(403);
+  expect(await write.json()).toEqual({ error: "run_read_only" });
+  expect(mocks.handleChat).not.toHaveBeenCalled();
+  const read = await request("computer");
+  expect(read.status).toBe(200);
 });
 
 test("unauthenticated requests get 401", async () => {

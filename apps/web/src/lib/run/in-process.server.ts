@@ -8,7 +8,8 @@ import { onShutdown } from "@/lib/shutdown.server";
 
 /**
  * Runs Deni Run's background work inside the web server instead of the
- * `@deniai/run-worker` service, with `RUN_SCHEDULER_IN_PROCESS=true`:
+ * `@deniai/run-worker` service, with `RUN_SCHEDULER_IN_PROCESS=true` (and never
+ * while Run is read-only, `RUN_READ_ONLY=true`):
  *
  * - the job scheduler (stale-lease recovery, due routines, claiming), started at boot;
  * - with `RUN_DISCORD_ENABLED=true` and `DISCORD_BOT_TOKEN`, the Discord bot and its DMs.
@@ -35,12 +36,14 @@ export type InProcessRunPlan = {
 /** What to start, from the environment; `scheduler: false` means nothing runs here. */
 export function inProcessRunPlan(source: {
   runEnabled: boolean;
+  readOnly: boolean;
   schedulerInProcess: string | undefined;
   discordEnabled: boolean;
   discordToken: string | undefined;
   shutdownTimeoutMs: string | undefined;
 }): InProcessRunPlan {
-  const scheduler = source.runEnabled && source.schedulerInProcess === "true";
+  const scheduler =
+    source.runEnabled && !source.readOnly && source.schedulerInProcess === "true";
   const token = source.discordToken?.trim() || null;
   const timeout = Number(source.shutdownTimeoutMs?.trim() || Number.NaN);
   return {
@@ -54,6 +57,7 @@ export function inProcessRunPlan(source: {
 export async function startInProcessRun(logger: Logger = console) {
   const plan = inProcessRunPlan({
     runEnabled: env.RUN_ENABLED,
+    readOnly: env.RUN_READ_ONLY,
     schedulerInProcess: env.RUN_SCHEDULER_IN_PROCESS,
     discordEnabled: env.RUN_DISCORD_ENABLED,
     discordToken: env.DISCORD_BOT_TOKEN,

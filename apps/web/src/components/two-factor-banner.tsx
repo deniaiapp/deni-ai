@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useRouteContext } from "@tanstack/react-router";
 import { Link, usePathname } from "@/lib/navigation";
 import { useExtracted, useLocale } from "use-intl";
 import { startTransition, useEffect, useState, useSyncExternalStore } from "react";
@@ -26,7 +27,7 @@ import { SidebarTrigger } from "@deniai/ui/components/sidebar";
 const DISMISSED_KEY = "deni-announcements-2026-08-terms";
 const DISMISSED_EVENT = "deni:announcements-dismissed";
 const ANNOUNCEMENT_INTERVAL_MS = 8000;
-// Last day Deni Run is available; shown on every Run page until it is switched off.
+// Last day Deni Run is available; shown on Run pages while Run is read-only.
 const RUN_END_DATE = "2026-12-31T00:00:00Z";
 
 type Announcement = {
@@ -66,8 +67,8 @@ function dismissTwoFactorBanner() {
 /**
  * The header bar of the app sheet: sidebar trigger plus one announcement.
  * Accounts in the two-factor grace period with a deadline see a pinned
- * reminder with the date (it cannot be dismissed); Run pages show a pinned
- * notice of the date Deni Run ends; everyone else sees the rotating
+ * reminder with the date (it cannot be dismissed); while Run is read-only, Run
+ * pages show a pinned notice of the date it ends; everyone else sees the rotating
  * announcements, which can be dismissed.
  */
 export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) {
@@ -75,6 +76,10 @@ export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) 
   const locale = useLocale();
   const pathname = usePathname();
   const session = authClient.useSession();
+  const runReadOnly = useRouteContext({
+    from: "/_app",
+    select: (context) => context.authState.runReadOnly,
+  });
   const dismissed = useSyncExternalStore(
     subscribeDismissed,
     getDismissedSnapshot,
@@ -89,7 +94,7 @@ export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) 
       ? formatAppDate(twoFactor.deadline, locale)
       : null;
   const runEndDate =
-    graceDeadline === null && getAppMode(pathname) === "run"
+    graceDeadline === null && runReadOnly && getAppMode(pathname) === "run"
       ? formatAppDate(RUN_END_DATE, locale, { year: "numeric", month: "long", day: "numeric" })
       : null;
   const pinned = graceDeadline !== null || runEndDate !== null;
@@ -100,7 +105,7 @@ export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) 
         {
           id: "run-shutdown",
           message: t(
-            "Deni Run ends on {date}. Save any conversations or files you need before then.",
+            "Deni Run is now read-only and ends on {date}. Save any conversations you need before then.",
             { date: runEndDate },
           ),
           linkLabel: t("Learn more"),
