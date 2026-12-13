@@ -256,7 +256,12 @@ export const SpeechInput = ({
       if (isListening) {
         recognitionRef.current.stop();
       } else {
-        recognitionRef.current.start();
+        try {
+          recognitionRef.current.start();
+        } catch (error) {
+          // A second press before the "start" event sets isListening: already listening.
+          if (!(error instanceof DOMException && error.name === "InvalidStateError")) throw error;
+        }
       }
     } else if (mode === "media-recorder") {
       if (isListening) {
