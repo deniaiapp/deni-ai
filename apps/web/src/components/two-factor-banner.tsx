@@ -1,6 +1,6 @@
 import {
   ArrowRight,
-  CalendarX2,
+  CalendarClock,
   Code2,
   ShieldAlert,
   ShieldCheck,
@@ -111,7 +111,7 @@ export function TwoFactorBanner({ twoFactor }: { twoFactor?: TwoFactorPolicy }) 
           linkLabel: t("Learn more"),
           href: supportUrl(locale, "/run/get-started"),
           external: true,
-          icon: CalendarX2,
+          icon: CalendarClock,
           iconClassName: "text-foreground",
         },
       ]
