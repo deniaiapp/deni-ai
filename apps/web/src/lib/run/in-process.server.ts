@@ -42,8 +42,7 @@ export function inProcessRunPlan(source: {
   discordToken: string | undefined;
   shutdownTimeoutMs: string | undefined;
 }): InProcessRunPlan {
-  const scheduler =
-    source.runEnabled && !source.readOnly && source.schedulerInProcess === "true";
+  const scheduler = source.runEnabled && !source.readOnly && source.schedulerInProcess === "true";
   const token = source.discordToken?.trim() || null;
   const timeout = Number(source.shutdownTimeoutMs?.trim() || Number.NaN);
   return {
