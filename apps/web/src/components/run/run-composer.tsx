@@ -1,3 +1,4 @@
+import { useRouteContext } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { UsersIcon } from "lucide-react";
@@ -134,6 +135,11 @@ export function RunComposer({
   className?: string;
 }) {
   const t = useExtracted();
+  // While Run is read-only (RUN_READ_ONLY) nothing new can be sent.
+  const readOnly = useRouteContext({
+    from: "/_app",
+    select: (context) => context.authState.runReadOnly,
+  });
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState(-1);
   const [mentionIndex, setMentionIndex] = useState(0);
@@ -255,7 +261,7 @@ export function RunComposer({
         onValueChange={onValueChange}
         onSubmit={(message) => {
           const text = value.trim();
-          if (!text || busy || disabled) return;
+          if (!text || busy || disabled || readOnly) return;
           setCursor(-1);
           const attachments = message.files.flatMap((file) => {
             const attachment = uploaded.current.get(file.url);
@@ -266,8 +272,10 @@ export function RunComposer({
         }}
         onStop={onStop}
         status={busy ? "streaming" : "ready"}
-        isSubmitDisabled={busy ? false : disabled || !value.trim()}
-        placeholder={placeholder}
+        isSubmitDisabled={busy ? false : disabled || readOnly || !value.trim()}
+        placeholder={
+          readOnly ? t("Deni Run is read-only and no longer takes new requests.") : placeholder
+        }
         headerClassName="py-0!"
         globalDrop
         multiple

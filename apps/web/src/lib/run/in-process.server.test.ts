@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   env: {
     RUN_ENABLED: true,
+    RUN_READ_ONLY: false,
     RUN_SCHEDULER_IN_PROCESS: "true" as string | undefined,
     RUN_DISCORD_ENABLED: false,
     DISCORD_BOT_TOKEN: undefined as string | undefined,
@@ -36,6 +37,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   Object.assign(mocks.env, {
     RUN_ENABLED: true,
+    RUN_READ_ONLY: false,
     RUN_SCHEDULER_IN_PROCESS: "true",
     RUN_DISCORD_ENABLED: false,
     DISCORD_BOT_TOKEN: undefined,
@@ -45,6 +47,7 @@ beforeEach(async () => {
 
 const base = {
   runEnabled: true,
+  readOnly: false,
   schedulerInProcess: "true",
   discordEnabled: false,
   discordToken: undefined,
@@ -59,6 +62,7 @@ test("the plan follows RUN_ENABLED, RUN_SCHEDULER_IN_PROCESS and the Discord set
   });
   expect(inProcessRunPlan({ ...base, schedulerInProcess: undefined }).scheduler).toBe(false);
   expect(inProcessRunPlan({ ...base, runEnabled: false }).scheduler).toBe(false);
+  expect(inProcessRunPlan({ ...base, readOnly: true }).scheduler).toBe(false);
   expect(
     inProcessRunPlan({ ...base, discordEnabled: true, discordToken: " token " }).discordToken,
   ).toBe("token");

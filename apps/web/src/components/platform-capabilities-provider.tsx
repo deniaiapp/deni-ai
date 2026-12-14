@@ -1,28 +1,12 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { PlatformCapabilities } from "@/lib/platform-capabilities";
+import {
+  DEFAULT_PLATFORM_CAPABILITIES,
+  type PlatformCapabilities,
+} from "@/lib/platform-capabilities";
 
-const defaultCapabilities: PlatformCapabilities = {
-  models: {
-    openai: true,
-    anthropic: true,
-    google: true,
-    xai: true,
-    deni: true,
-  },
-  features: {
-    webSearch: true,
-    memory: true,
-    billing: true,
-    run: true,
-  },
-  auth: {
-    socialProviders: ["google", "github"],
-    captcha: true,
-    email: true,
-  },
-};
-
-const PlatformCapabilitiesContext = createContext<PlatformCapabilities>(defaultCapabilities);
+const PlatformCapabilitiesContext = createContext<PlatformCapabilities>(
+  DEFAULT_PLATFORM_CAPABILITIES,
+);
 
 export function PlatformCapabilitiesProvider({
   value,

@@ -32,7 +32,8 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   "use no memo";
   const queryClient = useQueryClient();
   const { data, isPending } = authClient.useSession();
-  const identity = isPending ? undefined : (data?.user.id ?? null);
+  // A session response without a user (a proxy or captive portal rewrote it) counts as signed out.
+  const identity = isPending ? undefined : (data?.user?.id ?? null);
   const [mounted, setMounted] = useState<{ shown: ShownIdentity; generation: number }>({
     shown: "none",
     generation: 0,

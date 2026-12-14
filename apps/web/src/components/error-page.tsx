@@ -6,6 +6,7 @@ import { Button } from "@deniai/ui/components/button";
 import { reportError } from "@/lib/sentry-options";
 import {
   isStaleDeploymentError,
+  isStaleDeploymentReloadStarted,
   recoverFromStaleDeployment,
   resetBrowserCachesAndReload,
 } from "@/lib/stale-deployment";
@@ -61,6 +62,12 @@ export function ErrorPage({ error, reset }: ErrorComponentProps) {
   useEffect(() => {
     // A tab left open across a redeploy cannot load the new chunks; recover instead of reporting.
     if (isStaleDeploymentError(error) && recoverFromStaleDeployment()) {
+      return;
+    }
+    // Once the vite:preloadError handler starts a reload it calls preventDefault(), and
+    // Vite then resolves the route chunk's import with undefined, so the router fails
+    // with "reading 'component'". The page is already reloading; nothing to report.
+    if (isStaleDeploymentReloadStarted()) {
       return;
     }
     console.error(error);

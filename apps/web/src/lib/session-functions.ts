@@ -9,6 +9,8 @@ export type AuthState = {
   twoFactor: TwoFactorPolicy;
   /** Run mode is on for this deployment (`RUN_ENABLED`). */
   runEnabled: boolean;
+  /** Run mode is open for reading only (`RUN_READ_ONLY`). */
+  runReadOnly: boolean;
 };
 
 // better-auth pulls in the database, mail templates and Stripe; load it on the
@@ -25,6 +27,7 @@ const getAuthStateFn = createServerFn({ method: "GET" }).handler(async (): Promi
     isAnonymous: Boolean(session?.user?.isAnonymous),
     twoFactor: await getTwoFactorPolicyForUser(session?.user ?? null),
     runEnabled: env.RUN_ENABLED,
+    runReadOnly: env.RUN_READ_ONLY,
   };
 });
 

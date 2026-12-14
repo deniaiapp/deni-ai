@@ -16,6 +16,8 @@ export function useRunErrorText() {
         return t("Sign in to use Run.");
       case "guest_account":
         return t("Guest accounts cannot use Run. Create an account to continue.");
+      case "run_read_only":
+        return t("Deni Run is read-only and no longer takes new requests.");
       case "run_unconfigured":
         return t("Run is not set up on this server yet.");
       case "llm_unconfigured":
