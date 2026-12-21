@@ -356,7 +356,8 @@ function withoutReasoning(message: UIMessage): UIMessage {
  * Anthropic binds each signed thinking block to the exact conversation before it. A final
  * assistant message (a tool loop resumed after an approval) keeps every step's thinking, so its
  * prefix matches what the model saw; earlier turns go without. A block whose prefix still moved
- * is dropped by Anthropic (block_binding drop_block in agent/llm.ts) instead of failing the request.
+ * is dropped by Anthropic (block_binding drop_block in `@deniai/ai/provider`) instead of failing
+ * the request.
  */
 function reasoningForModel(messages: UIMessage[]): UIMessage[] {
   return messages.map((message, index) =>

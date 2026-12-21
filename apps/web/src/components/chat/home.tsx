@@ -10,7 +10,8 @@ import { useNewChat } from "@/hooks/use-new-chat";
 import { setPreferredModel, usePreferredModel } from "@/hooks/use-preferred-model";
 import { defaultModel, getPreferredReasoningEffort, type ReasoningEffort } from "@deniai/ai/models";
 import { authClient } from "@/lib/auth-client";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQuery } from "@tanstack/react-query";
 
 // Storage key for passing initial message data to chat page
 const INITIAL_MESSAGE_STORAGE_KEY = "deni_initial_message:v1";
@@ -33,6 +34,7 @@ export type InitialMessageData = {
 };
 
 export default function ChatHome() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const { push } = useRouter();
   const startNewChat = useNewChat();
@@ -63,7 +65,7 @@ export default function ChatHome() {
   }
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const projectsQuery = trpc.projects.list.useQuery();
+  const projectsQuery = useQuery(trpc.projects.list.queryOptions());
   const isAvailable = (value: string | null): value is string =>
     value !== null && availableModels.some((entry) => entry.value === value);
   // Derive instead of storing a fallback: the plan tier loads after the first

@@ -33,8 +33,9 @@ import { Spinner } from "@deniai/ui/components/spinner";
 import { authClient } from "@/lib/auth-client";
 import { Link } from "@/lib/navigation";
 import { supportUrl } from "@/lib/support-url";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import type { AppRouter } from "@/server/api/root";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 type ApiKeyRow = inferRouterOutputs<AppRouter>["apiKeys"]["list"][number];
 /** Manual keys per account (`MAX_API_KEYS` on the server); sign-ins are not counted. */
@@ -96,36 +97,41 @@ export const Route = createFileRoute("/_app/settings/api-keys")({
 });
 
 function ApiKeysSettingsPage() {
+  const trpc = useTRPC();
   const locale = useLocale();
   const t = useExtracted();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
   const isAnonymous = Boolean(session?.user?.isAnonymous);
 
-  const keysQuery = trpc.apiKeys.list.useQuery();
-  const createMutation = trpc.apiKeys.create.useMutation({
-    onSuccess: (data) => {
-      utils.apiKeys.list.invalidate();
-      setNewKey(data.key);
-      toast.success(t("API key created."));
-    },
-    onError: (error) => {
-      toast.error(localizeError(error));
-    },
-  });
-  const revokeMutation = trpc.apiKeys.revoke.useMutation({
-    onSuccess: () => {
-      utils.apiKeys.list.invalidate();
-      toast.success(
-        revokeTarget?.kind === "device" ? t("App disconnected.") : t("API key revoked."),
-      );
-      setRevokeTarget(null);
-    },
-    onError: (error) => {
-      toast.error(localizeError(error));
-    },
-  });
+  const keysQuery = useQuery(trpc.apiKeys.list.queryOptions());
+  const createMutation = useMutation(
+    trpc.apiKeys.create.mutationOptions({
+      onSuccess: (data) => {
+        queryClient.invalidateQueries(trpc.apiKeys.list.pathFilter());
+        setNewKey(data.key);
+        toast.success(t("API key created."));
+      },
+      onError: (error) => {
+        toast.error(localizeError(error));
+      },
+    }),
+  );
+  const revokeMutation = useMutation(
+    trpc.apiKeys.revoke.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries(trpc.apiKeys.list.pathFilter());
+        toast.success(
+          revokeTarget?.kind === "device" ? t("App disconnected.") : t("API key revoked."),
+        );
+        setRevokeTarget(null);
+      },
+      onError: (error) => {
+        toast.error(localizeError(error));
+      },
+    }),
+  );
 
   const [createOpen, setCreateOpen] = useState(false);
   const [keyName, setKeyName] = useState("");

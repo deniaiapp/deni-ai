@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { UserRound } from "lucide-react";
 import { useExtracted } from "use-intl";
 import { toast } from "sonner";
@@ -12,27 +12,31 @@ import {
 } from "@deniai/ui/components/card";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { useLocalizeError } from "@/hooks/use-localize-error";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { monthDayFormatter } from "./team-utils";
 
 /** Domain users asking to join; shown to owners and admins on the Members page. */
 export function TeamJoinRequests({ organizationId }: { organizationId: string }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
   const queryClient = useQueryClient();
-  const requestsQuery = trpc.teamDomains.joinRequests.useQuery({ organizationId });
-  const decide = trpc.teamDomains.decideJoinRequest.useMutation({
-    onSuccess: async (_result, { approve }) => {
-      toast.success(approve ? t("Request approved.") : t("Request declined."));
-      await Promise.all([
-        utils.teamDomains.joinRequests.invalidate({ organizationId }),
-        // The member list from use-team-settings.
-        approve && queryClient.invalidateQueries({ queryKey: ["team", "organization"] }),
-      ]);
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const requestsQuery = useQuery(trpc.teamDomains.joinRequests.queryOptions({ organizationId }));
+  const decide = useMutation(
+    trpc.teamDomains.decideJoinRequest.mutationOptions({
+      onSuccess: async (_result, { approve }) => {
+        toast.success(approve ? t("Request approved.") : t("Request declined."));
+        await Promise.all([
+          queryClient.invalidateQueries(
+            trpc.teamDomains.joinRequests.queryFilter({ organizationId }),
+          ),
+          // The member list from use-team-settings.
+          approve && queryClient.invalidateQueries({ queryKey: ["team", "organization"] }),
+        ]);
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   const requests = requestsQuery.data ?? [];
   if (requests.length === 0) {

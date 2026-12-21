@@ -12,7 +12,7 @@ import {
 import { Spinner } from "@deniai/ui/components/spinner";
 import { useReloadCooldown } from "@/hooks/use-reload-cooldown";
 import { shouldRetryQuery } from "@/lib/query-client";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { cn } from "@/lib/utils";
 import {
   useAuditActionMeta,
@@ -23,23 +23,27 @@ import {
 import { TeamPaidPlanNotice } from "./team-paid-plan-notice";
 import { useTeamSettingsContext } from "./team-settings-context";
 import { dateTimeFormatter, monthDayYearFormatter } from "./team-utils";
+import { useInfiniteQuery } from "@tanstack/react-query";
 
 export function TeamAuditLogPage() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const { activeOrg, isAdmin, isRoleLoading } = useTeamSettingsContext();
   const getActionMeta = useAuditActionMeta();
   const getActionSentence = useAuditActionSentence();
   const formatChanges = useFormatAuditChanges();
 
-  const auditLogQuery = trpc.organization.teamAuditLog.useInfiniteQuery(
-    { organizationId: activeOrg?.id ?? "", limit: 20 },
-    {
-      enabled: Boolean(activeOrg?.id) && isAdmin,
-      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-      // Without a paid plan the answer will not change on a retry.
-      retry: (failureCount, error) =>
-        error.data?.code !== "PRECONDITION_FAILED" && shouldRetryQuery(failureCount, error),
-    },
+  const auditLogQuery = useInfiniteQuery(
+    trpc.organization.teamAuditLog.infiniteQueryOptions(
+      { organizationId: activeOrg?.id ?? "", limit: 20 },
+      {
+        enabled: Boolean(activeOrg?.id) && isAdmin,
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+        // Without a paid plan the answer will not change on a retry.
+        retry: (failureCount, error) =>
+          error.data?.code !== "PRECONDITION_FAILED" && shouldRetryQuery(failureCount, error),
+      },
+    ),
   );
   const {
     reload: reloadAuditLog,

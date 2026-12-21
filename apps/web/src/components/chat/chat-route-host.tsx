@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { dynamic } from "@/lib/dynamic";
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
@@ -7,7 +7,7 @@ import { ChatInterfaceSkeleton } from "@/components/chat/chat-interface-skeleton
 import { DocumentTitle } from "@/components/document-title";
 import { captureAccountEpoch } from "@/lib/account-query-boundary";
 import { isChatCreationPending, subscribeChatCreations } from "@/lib/chat-creation";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 
 /**
  * SPA-style chat host (chat-js ChatRouteHost pattern).
@@ -36,10 +36,13 @@ function ChatDocumentTitle({
   chatId: string;
   fallbackTitle?: string | null;
 }) {
-  const { data } = trpc.chat.getChats.useQuery(undefined, {
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const trpc = useTRPC();
+  const { data } = useQuery(
+    trpc.chat.getChats.queryOptions(undefined, {
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+    }),
+  );
   const listTitle = data?.find((chat) => chat.id === chatId)?.title;
   const title = (listTitle ?? fallbackTitle)?.trim() || "New Chat";
 
@@ -72,17 +75,19 @@ function nextMountedIds(prev: string[], activeId: string): string[] {
 }
 
 function useChatPanePage(id: string, isActive: boolean, projectIdFromQuery: string | null) {
-  const utils = trpc.useUtils();
+  const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const pageQuery = trpc.chat.getChatPage.useQuery(
-    { id },
-    {
-      staleTime: 30_000,
-      refetchOnWindowFocus: isActive,
-      refetchOnReconnect: isActive,
-    },
+  const pageQuery = useQuery(
+    trpc.chat.getChatPage.queryOptions(
+      { id },
+      {
+        staleTime: 30_000,
+        refetchOnWindowFocus: isActive,
+        refetchOnReconnect: isActive,
+      },
+    ),
   );
 
   // A chat started on this client has no row until its creation succeeds, so a
@@ -112,7 +117,10 @@ function useChatPanePage(id: string, isActive: boolean, projectIdFromQuery: stri
   // `mutate` is stable; the full mutation result changes identity on every
   // status update, which re-ran the effect below and flooded ensureChat.
   // Results started for a previous account must not reach the next one's cache.
-  const { mutate: ensureChat } = trpc.chat.ensureChat.useMutation({
+  // The callbacks read refs, so they go to `useMutation` itself: React Compiler
+  // skips a component that passes them to a plain function during render.
+  const { mutate: ensureChat } = useMutation({
+    ...trpc.chat.ensureChat.mutationOptions<() => boolean>(),
     retry: false,
     onMutate: () => captureAccountEpoch(queryClient),
     onSuccess: (row, variables, isSameAccount) => {
@@ -123,8 +131,8 @@ function useChatPanePage(id: string, isActive: boolean, projectIdFromQuery: stri
       ) {
         return;
       }
-      utils.chat.getChatPage.setData({ id: variables.id }, row);
-      void utils.chat.getChats.invalidate();
+      queryClient.setQueryData(trpc.chat.getChatPage.queryKey({ id: variables.id }), row);
+      void queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
       if (variables.projectId) {
         router.replace(`/chat/${variables.id}`, { scroll: false });
       }
@@ -137,7 +145,7 @@ function useChatPanePage(id: string, isActive: boolean, projectIdFromQuery: stri
       ) {
         return;
       }
-      if (!utils.chat.getChatPage.getData({ id: variables.id })) {
+      if (!queryClient.getQueryData(trpc.chat.getChatPage.queryKey({ id: variables.id }))) {
         window.location.replace("/chat");
       }
     },

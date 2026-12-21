@@ -20,7 +20,8 @@ import { useAvailableModels } from "@/hooks/use-available-models";
 import { INTENT_PREFETCH_DELAY_MS } from "@/hooks/use-intent-prefetch";
 import { useLocalizeError } from "@/hooks/use-localize-error";
 import { useGoToNewChat } from "@/hooks/use-new-chat";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 interface ProjectPageProps {
   projectId: string;
@@ -82,15 +83,16 @@ function ProjectChatList({
 }
 
 export function ProjectPage({ projectId, initialProjectName }: ProjectPageProps) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { push } = useRouter();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const { availableModels } = useAvailableModels();
 
-  const projectQuery = trpc.projects.get.useQuery({ id: projectId });
-  const chatsQuery = trpc.projects.getProjectChats.useQuery({ projectId });
-  const orgsQuery = trpc.projects.organizations.useQuery();
+  const projectQuery = useQuery(trpc.projects.get.queryOptions({ id: projectId }));
+  const chatsQuery = useQuery(trpc.projects.getProjectChats.queryOptions({ projectId }));
+  const orgsQuery = useQuery(trpc.projects.organizations.queryOptions());
 
   const project = projectQuery.data?.project;
   const chats = chatsQuery.data ?? [];
@@ -111,38 +113,46 @@ export function ProjectPage({ projectId, initialProjectName }: ProjectPageProps)
     setSynced(true);
   }
 
-  const updateProject = trpc.projects.update.useMutation({
-    onSuccess: () => {
-      toast.success(t("Project saved"));
-      void utils.projects.list.invalidate();
-      void utils.projects.get.invalidate({ id: projectId });
-    },
-  });
+  const updateProject = useMutation(
+    trpc.projects.update.mutationOptions({
+      onSuccess: () => {
+        toast.success(t("Project saved"));
+        void queryClient.invalidateQueries(trpc.projects.list.pathFilter());
+        void queryClient.invalidateQueries(trpc.projects.get.queryFilter({ id: projectId }));
+      },
+    }),
+  );
 
-  const archiveProject = trpc.projects.archive.useMutation({
-    onSuccess: () => {
-      toast.success(t("Project archived"));
-      void utils.projects.list.invalidate();
-      push("/settings/projects");
-    },
-  });
+  const archiveProject = useMutation(
+    trpc.projects.archive.mutationOptions({
+      onSuccess: () => {
+        toast.success(t("Project archived"));
+        void queryClient.invalidateQueries(trpc.projects.list.pathFilter());
+        push("/settings/projects");
+      },
+    }),
+  );
 
-  const shareProject = trpc.projects.share.useMutation({
-    onSuccess: () => {
-      toast.success(t("Project shared with the team."));
-      void utils.projects.list.invalidate();
-      void utils.projects.get.invalidate({ id: projectId });
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const shareProject = useMutation(
+    trpc.projects.share.mutationOptions({
+      onSuccess: () => {
+        toast.success(t("Project shared with the team."));
+        void queryClient.invalidateQueries(trpc.projects.list.pathFilter());
+        void queryClient.invalidateQueries(trpc.projects.get.queryFilter({ id: projectId }));
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
-  const unshareProject = trpc.projects.unshare.useMutation({
-    onSuccess: () => {
-      toast.success(t("Project is personal again."));
-      void utils.projects.list.invalidate();
-      void utils.projects.get.invalidate({ id: projectId });
-    },
-  });
+  const unshareProject = useMutation(
+    trpc.projects.unshare.mutationOptions({
+      onSuccess: () => {
+        toast.success(t("Project is personal again."));
+        void queryClient.invalidateQueries(trpc.projects.list.pathFilter());
+        void queryClient.invalidateQueries(trpc.projects.get.queryFilter({ id: projectId }));
+      },
+    }),
+  );
 
   const canManage = project?.canManage ?? false;
   // Only the creator moves a project between teams or makes it personal again.

@@ -54,7 +54,8 @@ import { Badge } from "@deniai/ui/components/badge";
 import { Button } from "@deniai/ui/components/button";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { mergeFolderGroups, normalizeTags } from "@/components/app-sidebar-utils";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 
 const DROP_ZONE_UNGROUPED = "__ungrouped__";
 
@@ -202,10 +203,11 @@ function readFolderDropId(id: string | null) {
 }
 
 function ChatItem({ item }: { item: ChatListItem }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const pathname = usePathname();
   const { push } = useRouter();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [draft, setDraft] = useState(() => createChatItemDraft(item));
@@ -220,7 +222,7 @@ function ChatItem({ item }: { item: ChatListItem }) {
 
   // Warm tRPC chat payload on intent so ChatRouteHost can paint without waiting.
   const prefetchChatPageHandlers = useIntentPrefetch(() => {
-    void utils.chat.getChatPage.prefetch({ id: item.id });
+    void queryClient.prefetchQuery(trpc.chat.getChatPage.queryOptions({ id: item.id }));
   });
 
   const openDetails = () => {
@@ -235,24 +237,28 @@ function ChatItem({ item }: { item: ChatListItem }) {
     setIsDetailsOpen(open);
   };
 
-  const deleteChat = trpc.chat.deleteChat.useMutation({
-    onSuccess: async () => {
-      await utils.chat.getChats.invalidate();
-      setIsMenuOpen(false);
-      if (pathname === `/chat/${item.id}`) {
-        push("/chat");
-      }
-    },
-    onError: () => toast.error(t("Failed to delete conversations. Please try again.")),
-  });
+  const deleteChat = useMutation(
+    trpc.chat.deleteChat.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
+        setIsMenuOpen(false);
+        if (pathname === `/chat/${item.id}`) {
+          push("/chat");
+        }
+      },
+      onError: () => toast.error(t("Failed to delete conversations. Please try again.")),
+    }),
+  );
 
-  const updateChat = trpc.chat.updateChat.useMutation({
-    onSuccess: async () => {
-      await utils.chat.getChats.invalidate();
-      setIsDetailsOpen(false);
-      setIsMenuOpen(false);
-    },
-  });
+  const updateChat = useMutation(
+    trpc.chat.updateChat.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
+        setIsDetailsOpen(false);
+        setIsMenuOpen(false);
+      },
+    }),
+  );
 
   const isMenuPending = deleteChat.isPending || updateChat.isPending;
 
@@ -642,8 +648,9 @@ export function AppSidebarChatList({
   activeChatId: string | null;
   onRequestCreateFolder: () => void;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
@@ -662,16 +669,18 @@ export function AppSidebarChatList({
   const folderGroups = mergeFolderGroups(groupChatsByFolder(folderChats), customFolders);
   const recencyGroups = groupChatsByRecency(ungroupedChats);
 
-  const moveChatToFolder = trpc.chat.updateChat.useMutation({
-    onSuccess: async () => {
-      await utils.chat.getChats.invalidate();
-      setActiveDragChat(null);
-    },
-    onError: () => {
-      setActiveDragChat(null);
-      toast.error(t("Failed to move chat. Please try again."));
-    },
-  });
+  const moveChatToFolder = useMutation(
+    trpc.chat.updateChat.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
+        setActiveDragChat(null);
+      },
+      onError: () => {
+        setActiveDragChat(null);
+        toast.error(t("Failed to move chat. Please try again."));
+      },
+    }),
+  );
 
   const handleDragStart = (event: DragStartEvent) => {
     const payload = event.active.data.current;

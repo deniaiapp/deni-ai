@@ -16,7 +16,7 @@
 FROM node:26-alpine AS base
 WORKDIR /app
 # Matches `packageManager` in the root package.json (lockfile format and settings).
-RUN npm install --global pnpm@12.18.0
+RUN npm install --global pnpm@12.30.1
 # Every workspace manifest is copied so the frozen lockfile matches; only the
 # help center is installed.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./

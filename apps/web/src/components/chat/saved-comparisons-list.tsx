@@ -17,8 +17,9 @@ import {
 import { Button } from "@deniai/ui/components/button";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { useLocalizeError } from "@/hooks/use-localize-error";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import type { AppRouter } from "@/server/api/root";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 
 type SavedComparison = inferRouterOutputs<AppRouter>["chat"]["getComparisons"][number];
 
@@ -34,29 +35,35 @@ export function DeleteComparisonDialog({
   /** Called once the comparison is gone, so a page showing it can leave it. */
   onDeleted: (id: string) => void;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   async function forget(id: string) {
     onDeleted(id);
     // Marked stale without a refetch: a page still showing it is navigating away.
-    void utils.chat.getComparison.invalidate({ id }, { refetchType: "none" });
-    await utils.chat.getComparisons.invalidate();
+    void queryClient.invalidateQueries({
+      ...trpc.chat.getComparison.queryFilter({ id }),
+      refetchType: "none",
+    });
+    await queryClient.invalidateQueries(trpc.chat.getComparisons.pathFilter());
     onOpenChange(false);
   }
 
-  const deleteComparison = trpc.chat.deleteComparison.useMutation({
-    onSuccess: async (_deleted, { id }) => {
-      await forget(id);
-      toast.success(t("Comparison deleted."));
-    },
-    onError: async (error, { id }) => {
-      toast.error(localizeError(error, t("Could not delete this comparison. Please try again.")));
-      // Already deleted elsewhere (another tab): it is gone either way.
-      if (error.data?.code === "NOT_FOUND") await forget(id);
-    },
-  });
+  const deleteComparison = useMutation(
+    trpc.chat.deleteComparison.mutationOptions({
+      onSuccess: async (_deleted, { id }) => {
+        await forget(id);
+        toast.success(t("Comparison deleted."));
+      },
+      onError: async (error, { id }) => {
+        toast.error(localizeError(error, t("Could not delete this comparison. Please try again.")));
+        // Already deleted elsewhere (another tab): it is gone either way.
+        if (error.data?.code === "NOT_FOUND") await forget(id);
+      },
+    }),
+  );
 
   return (
     <AlertDialog

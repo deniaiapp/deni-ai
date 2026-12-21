@@ -21,15 +21,15 @@
     "test": "vitest run --fsModuleCachePath node_modules/.vitest-cache"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.112",
-    "@ai-sdk/openai": "^4.0.117",
+    "@ai-sdk/anthropic": "^4.0.127",
+    "@ai-sdk/openai": "^4.0.143",
     "@deniai/billing": "workspace:*",
-    "ai": "^7.0.172",
+    "ai": "^7.1.17",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

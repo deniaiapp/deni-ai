@@ -52,20 +52,17 @@ export function adDeliveryStatus(
     return "invalid";
   try {
     const data: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
-    if (
-      !(
-        typeof data === "object" &&
-        data !== null &&
-        "id" in data &&
-        data.id === id &&
-        "userId" in data &&
-        data.userId === userId &&
-        (url === undefined ||
-          ("destination" in data && data.destination === destinationHash(url))) &&
-        "expires" in data &&
-        typeof data.expires === "number"
-      )
-    )
+    if (!(
+      typeof data === "object" &&
+      data !== null &&
+      "id" in data &&
+      data.id === id &&
+      "userId" in data &&
+      data.userId === userId &&
+      (url === undefined || ("destination" in data && data.destination === destinationHash(url))) &&
+      "expires" in data &&
+      typeof data.expires === "number"
+    ))
       return "invalid";
     return data.expires > Date.now() ? "valid" : "expired";
   } catch {

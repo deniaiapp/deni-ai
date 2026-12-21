@@ -33,8 +33,9 @@ import { getComparisonTurns } from "@/lib/comparison-conversation";
 import { saveComparisonSession } from "@/lib/comparison-session-save";
 import { createModelComparisonTransport } from "@/lib/model-comparison-transport";
 import { isBodyTooLargeError } from "@/lib/trpc/limits";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { cn } from "@/lib/utils";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 function Answer({
   messages,
@@ -84,8 +85,9 @@ type Comparison = {
 };
 
 export function SavedModelComparison({ id }: { id: string }) {
+  const trpc = useTRPC();
   const t = useExtracted();
-  const saved = trpc.chat.getComparison.useQuery({ id }, { retry: false });
+  const saved = useQuery(trpc.chat.getComparison.queryOptions({ id }, { retry: false }));
   if (saved.isPending) return <p className="p-4">{t("Loading…")}</p>;
   if (saved.isError)
     return (
@@ -413,6 +415,7 @@ function ComparisonTurns({
 function useModelComparison(
   initialComparison?: inferRouterOutputs<AppRouter>["chat"]["getComparison"],
 ) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const router = useRouter();
   const { availableModels, platformCapabilities, isAnonymous } = useAvailableModels();
@@ -424,7 +427,7 @@ function useModelComparison(
   const [rightSettings, setRightSettings] = useState(() =>
     comparisonSettingsSchema.parse(initialComparison?.rightSettings ?? {}),
   );
-  const usage = trpc.billing.usage.useQuery(undefined, { enabled: !isAnonymous });
+  const usage = useQuery(trpc.billing.usage.queryOptions(undefined, { enabled: !isAnonymous }));
   const eligible = usage.data?.tier === "pro";
   const [input, setInput] = useState("");
   const [leftSelection, setLeftSelection] = useState("");
@@ -448,8 +451,8 @@ function useModelComparison(
   );
   const [sessionId, setSessionId] = useState(initialComparison?.id);
   const [dirty, setDirty] = useState(false);
-  const history = trpc.chat.getComparisons.useQuery();
-  const saveSession = trpc.chat.saveComparisonSession.useMutation();
+  const history = useQuery(trpc.chat.getComparisons.queryOptions());
+  const saveSession = useMutation(trpc.chat.saveComparisonSession.mutationOptions());
   const [running, setRunning] = useState(false);
   const submitLock = useRef(false);
   const saveLock = useRef(false);
@@ -464,9 +467,9 @@ function useModelComparison(
     messages: initialComparison?.rightMessages,
     throttle: 50,
   });
-  const save = trpc.chat.saveComparison.useMutation();
+  const save = useMutation(trpc.chat.saveComparison.mutationOptions());
   const savedIds = useRef(new Map<string, string>());
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const leftTurns = getComparisonTurns(left.messages);
   const rightTurns = getComparisonTurns(right.messages);
   const limitReached = Math.max(left.messages.length, right.messages.length) >= 199;
@@ -546,7 +549,7 @@ function useModelComparison(
       .finally(() => {
         submitLock.current = false;
         setRunning(false);
-        void utils.billing.usage.invalidate();
+        void queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
       });
   }
 
@@ -594,13 +597,16 @@ function useModelComparison(
         ({ id, recreated }) => {
           // Deleted in another tab or on another device: saved as a new comparison.
           if (recreated && previousId) {
-            void utils.chat.getComparison.invalidate({ id: previousId }, { refetchType: "none" });
+            void queryClient.invalidateQueries({
+              ...trpc.chat.getComparison.queryFilter({ id: previousId }),
+              refetchType: "none",
+            });
           }
           setSessionId(id);
           setDirty(false);
           window.history.replaceState(window.history.state, "", `/compare/${id}`);
-          void utils.chat.getComparisons.invalidate();
-          void utils.chat.getComparison.invalidate({ id });
+          void queryClient.invalidateQueries(trpc.chat.getComparisons.pathFilter());
+          void queryClient.invalidateQueries(trpc.chat.getComparison.queryFilter({ id }));
           toast.success(
             recreated
               ? t("The saved comparison was deleted, so this was saved as a new comparison.")
@@ -648,7 +654,7 @@ function useModelComparison(
             messages: messages as unknown as Record<string, unknown>[],
           });
           savedIds.current.set(id, savedId);
-          void utils.chat.getChats.invalidate();
+          void queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
         }
         router.push(`/chat/${savedId}`);
       })

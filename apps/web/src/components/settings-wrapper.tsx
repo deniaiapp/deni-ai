@@ -30,25 +30,31 @@ import { usePlatformCapabilities } from "@/components/platform-capabilities-prov
 import { authClient } from "@/lib/auth-client";
 import { formatAppDate } from "@/lib/format-date";
 import { isCheckoutSettingsRoute, isStandaloneSettingsRoute } from "@/lib/settings-routes";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { settingsUsageQueryOptions } from "@/lib/usage-query-options";
 import { formatCompactUsageValue } from "@/lib/utils";
 import { Progress } from "@deniai/ui/components/progress";
+import { useQuery } from "@tanstack/react-query";
 
 type SettingsNavEntry = { label: string; href: string; icon: LucideIcon };
 
 /** Plan and usage summary under the settings nav. */
 function SettingsPlanSummary() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const locale = useLocale();
   const { features } = usePlatformCapabilities();
   const billingDisabled = !features.billing;
   const isAnonymous = Boolean(authClient.useSession().data?.user?.isAnonymous);
-  const statusQuery = trpc.billing.status.useQuery(undefined, {
-    enabled: !billingDisabled && !isAnonymous,
-    staleTime: 60_000,
-  });
-  const usageQuery = trpc.billing.usage.useQuery(undefined, settingsUsageQueryOptions);
+  const statusQuery = useQuery(
+    trpc.billing.status.queryOptions(undefined, {
+      enabled: !billingDisabled && !isAnonymous,
+      staleTime: 60_000,
+    }),
+  );
+  const usageQuery = useQuery(
+    trpc.billing.usage.queryOptions(undefined, settingsUsageQueryOptions),
+  );
 
   if (usageQuery.isLoading || (!billingDisabled && !isAnonymous && statusQuery.isLoading)) {
     return (

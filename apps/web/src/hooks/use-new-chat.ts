@@ -3,7 +3,7 @@ import { useRouter } from "@/lib/navigation";
 import { captureAccountEpoch } from "@/lib/account-query-boundary";
 import { trackChatCreation } from "@/lib/chat-creation";
 import { makeTRPCClient } from "@/lib/trpc/client";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 
 type NewChatOptions = {
   projectId?: string | null;
@@ -29,8 +29,8 @@ export function useGoToNewChat() {
  * with no loading flash; ensureChat persists the DB row in the background.
  */
 export function useNewChat() {
+  const trpc = useTRPC();
   const router = useRouter();
-  const utils = trpc.useUtils();
   const queryClient = useQueryClient();
 
   return (options?: NewChatOptions): string => {
@@ -38,7 +38,7 @@ export function useNewChat() {
     const projectId = options?.projectId ?? null;
     const now = new Date();
 
-    utils.chat.getChats.setData(undefined, (old) => [
+    queryClient.setQueryData(trpc.chat.getChats.queryKey(), (old) => [
       {
         id,
         title: "New Chat",
@@ -53,20 +53,17 @@ export function useNewChat() {
     ]);
 
     // Seed SPA host cache so the pane paints without waiting on the network.
-    utils.chat.getChatPage.setData(
-      { id },
-      {
-        id,
-        title: "New Chat",
-        projectId,
-        projectName: null,
-        projectDefaultModel: null,
-        model: null,
-        messages: [],
-        oldestIndex: 0,
-        hasMore: false,
-      },
-    );
+    queryClient.setQueryData(trpc.chat.getChatPage.queryKey({ id }), {
+      id,
+      title: "New Chat",
+      projectId,
+      projectName: null,
+      projectDefaultModel: null,
+      model: null,
+      messages: [],
+      oldestIndex: 0,
+      hasMore: false,
+    });
 
     // Persist row ASAP; sends to this chat wait for it (and retry a failed
     // creation) via ensureChatCreated, since /api/chat needs the row. A row
@@ -74,7 +71,7 @@ export function useNewChat() {
     const isSameAccount = captureAccountEpoch(queryClient);
     void trackChatCreation(id, async () => {
       const row = await makeTRPCClient().chat.ensureChat.mutate({ id, projectId });
-      if (isSameAccount()) utils.chat.getChatPage.setData({ id }, row);
+      if (isSameAccount()) queryClient.setQueryData(trpc.chat.getChatPage.queryKey({ id }), row);
     });
 
     const url = projectId

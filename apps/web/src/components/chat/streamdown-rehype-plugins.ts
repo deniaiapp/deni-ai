@@ -43,11 +43,11 @@ const prefixClobberingProperties = (nodes?: HastNode[]) => {
 };
 
 /**
- * Streamdown's sanitize schema sets `clobberPrefix: ""`, so `id` and `name`
- * from model HTML reach the DOM as written. `<img name="body">` then replaces
- * `document.body` (DOM clobbering), which breaks every portal and the PDF
- * export. Prefix them like hast-util-sanitize does by default, leaving values
- * that already carry the prefix (footnotes) alone.
+ * An `id` or `name` from model HTML that reaches the DOM as written can replace a
+ * document property: `<img name="body">` is then `document.body` (DOM clobbering),
+ * which breaks every portal and the PDF export. Streamdown's sanitize schema prefixes
+ * them since 2.8 (2.7 set `clobberPrefix: ""`); this keeps the guarantee whatever its
+ * schema does, and leaves values that already carry the prefix (footnotes) alone.
  */
 export const preventClobberingRehypePlugin = () => (tree: HastNode) => {
   prefixClobberingProperties(tree.children);

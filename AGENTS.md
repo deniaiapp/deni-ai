@@ -68,7 +68,7 @@ D1 data moves over with `pnpm --filter @deniai/run migrate:d1` (runbook:
   only in `@deniai/billing/server`; the web app and Run bind the same engine.
 - Dockerfiles live next to each app and are built from the repository root
   (`docker build -f apps/web/Dockerfile .`); `<Dockerfile>.dockerignore` next to
-  each Dockerfile applies. Each image installs pnpm 12.18.0 (the root
+  each Dockerfile applies. Each image installs pnpm 12.30.1 (the root
   `packageManager`; bump them together) and runs a frozen install filtered to
   its app (`--filter "@deniai/<app>..."`). They copy `packages/*/package.json`
   before the install and the package sources after it, so source edits keep the

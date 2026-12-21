@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { formatAppDate } from "@/lib/format-date";
 import type { ResetCreditPlanTier } from "@/lib/reset-credits";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@deniai/ui/components/badge";
 import { Button } from "@deniai/ui/components/button";
@@ -33,6 +33,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@deniai/ui/components/card";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 const resetTargetTypes = ["all", "plan", "user"] as const;
 type ResetTargetType = (typeof resetTargetTypes)[number];
@@ -40,52 +41,59 @@ type ResetTargetType = (typeof resetTargetTypes)[number];
 const planTiers = ["free", "go", "plus", "pro"] as const satisfies readonly ResetCreditPlanTier[];
 
 export function BillingResetCard() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const locale = useLocale();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [targetType, setTargetType] = useState<ResetTargetType>("all");
   const [planTier, setPlanTier] = useState<ResetCreditPlanTier>("plus");
   const [userIdentifier, setUserIdentifier] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [open, setOpen] = useState(true);
 
-  const statusQuery = trpc.resetCredits.status.useQuery(undefined, {
-    staleTime: 30_000,
-  });
+  const statusQuery = useQuery(
+    trpc.resetCredits.status.queryOptions(undefined, {
+      staleTime: 30_000,
+    }),
+  );
 
   const invalidateResetData = async () => {
     await Promise.all([
-      utils.resetCredits.status.invalidate(),
-      utils.billing.usage.invalidate(),
-      utils.billing.status.invalidate(),
-      utils.billing.maxModeStatus.invalidate(),
+      queryClient.invalidateQueries(trpc.resetCredits.status.pathFilter()),
+      queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
+      queryClient.invalidateQueries(trpc.billing.status.pathFilter()),
+      queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
     ]);
   };
 
-  const consumeResetCredit = trpc.resetCredits.consume.useMutation({
-    onSuccess: async ({ remaining }) => {
-      toast.success(t("Usage reset."));
-      await invalidateResetData();
-      if (remaining === 0) {
-        toast.info(t("You have used your last reset credit."));
-      }
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const consumeResetCredit = useMutation(
+    trpc.resetCredits.consume.mutationOptions({
+      onSuccess: async ({ remaining }) => {
+        toast.success(t("Usage reset."));
+        await invalidateResetData();
+        if (remaining === 0) {
+          toast.info(t("You have used your last reset credit."));
+        }
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
-  const grantResetCredits = trpc.resetCredits.adminGrant.useMutation({
-    onSuccess: async ({ grantedUsers, quantity: grantedQuantity }) => {
-      toast.success(
-        t("Granted {quantity} reset credits to {count} users.", {
-          quantity: String(grantedQuantity),
-          count: String(grantedUsers),
-        }),
-      );
-      await invalidateResetData();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const grantResetCredits = useMutation(
+    trpc.resetCredits.adminGrant.mutationOptions({
+      onSuccess: async ({ grantedUsers, quantity: grantedQuantity }) => {
+        toast.success(
+          t("Granted {quantity} reset credits to {count} users.", {
+            quantity: String(grantedQuantity),
+            count: String(grantedUsers),
+          }),
+        );
+        await invalidateResetData();
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   if (statusQuery.error) {
     return (

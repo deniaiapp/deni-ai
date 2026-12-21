@@ -25,10 +25,11 @@ import {
 import { Spinner } from "@deniai/ui/components/spinner";
 import { useLocalizeError } from "@/hooks/use-localize-error";
 import { TEAM_DOMAIN_JOIN_MODES, type TeamDomainJoinMode } from "@/lib/team-domain-policy";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import type { AppRouter } from "@/server/api/root";
 import { TeamPaidPlanNotice } from "./team-paid-plan-notice";
 import { useTeamSettingsContext } from "./team-settings-context";
+import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
 
 type TeamDomain = inferRouterOutputs<AppRouter>["teamDomains"]["settings"]["domains"][number];
 
@@ -153,38 +154,46 @@ function TeamDomainsCard({
   domains: TeamDomain[];
   canEdit: boolean;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [domainDraft, setDomainDraft] = useState("");
-  const invalidate = () => utils.teamDomains.settings.invalidate({ organizationId });
+  const invalidate = () =>
+    queryClient.invalidateQueries(trpc.teamDomains.settings.queryFilter({ organizationId }));
 
-  const addDomain = trpc.teamDomains.addDomain.useMutation({
-    onSuccess: async () => {
-      setDomainDraft("");
-      await invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
-  const verifyDomain = trpc.teamDomains.verifyDomain.useMutation({
-    onSuccess: async ({ verified }) => {
-      if (verified) {
-        toast.success(t("Domain verified."));
+  const addDomain = useMutation(
+    trpc.teamDomains.addDomain.mutationOptions({
+      onSuccess: async () => {
+        setDomainDraft("");
         await invalidate();
-      } else {
-        toast.error(
-          t(
-            "The TXT record was not found yet. DNS changes can take a while to appear; try again later.",
-          ),
-        );
-      }
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
-  const removeDomain = trpc.teamDomains.removeDomain.useMutation({
-    onSuccess: invalidate,
-    onError: (error) => toast.error(localizeError(error)),
-  });
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
+  const verifyDomain = useMutation(
+    trpc.teamDomains.verifyDomain.mutationOptions({
+      onSuccess: async ({ verified }) => {
+        if (verified) {
+          toast.success(t("Domain verified."));
+          await invalidate();
+        } else {
+          toast.error(
+            t(
+              "The TXT record was not found yet. DNS changes can take a while to appear; try again later.",
+            ),
+          );
+        }
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
+  const removeDomain = useMutation(
+    trpc.teamDomains.removeDomain.mutationOptions({
+      onSuccess: invalidate,
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   const handleAdd = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -255,16 +264,21 @@ function TeamDomainJoinModeCard({
   joinMode: TeamDomainJoinMode;
   canEdit: boolean;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
-  const updateJoinMode = trpc.teamDomains.updateJoinMode.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Joining setting saved."));
-      await utils.teamDomains.settings.invalidate({ organizationId });
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const queryClient = useQueryClient();
+  const updateJoinMode = useMutation(
+    trpc.teamDomains.updateJoinMode.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Joining setting saved."));
+        await queryClient.invalidateQueries(
+          trpc.teamDomains.settings.queryFilter({ organizationId }),
+        );
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   const joinModeLabels: Record<TeamDomainJoinMode, string> = {
     auto: t("Join automatically"),
@@ -324,14 +338,17 @@ function TeamDomainJoinModeCard({
 }
 
 export function TeamDomainsPage() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { activeOrg, isAdmin, isRoleLoading } = useTeamSettingsContext();
   const organizationId = activeOrg?.id ?? "";
 
-  const settingsQuery = trpc.teamDomains.settings.useQuery(
-    { organizationId },
-    { enabled: Boolean(activeOrg) && isAdmin },
+  const settingsQuery = useQuery(
+    trpc.teamDomains.settings.queryOptions(
+      { organizationId },
+      { enabled: Boolean(activeOrg) && isAdmin },
+    ),
   );
 
   if (!activeOrg) return null;

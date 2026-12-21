@@ -21,10 +21,10 @@
     "db:push": "node --env-file-if-exists=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs push"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4"

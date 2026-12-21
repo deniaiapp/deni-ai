@@ -12,22 +12,26 @@ import {
 } from "@deniai/ui/components/card";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { useLocalizeError } from "@/hooks/use-localize-error";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 /** Offers the team that owns the user's verified email domain, when it takes requests. */
 export function TeamDomainSuggestion() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const { features } = usePlatformCapabilities();
-  const suggestionQuery = trpc.teamDomains.suggestion.useQuery();
-  const requestToJoin = trpc.teamDomains.requestToJoin.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Request sent. A team admin will review it."));
-      await utils.teamDomains.suggestion.invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const suggestionQuery = useQuery(trpc.teamDomains.suggestion.queryOptions());
+  const requestToJoin = useMutation(
+    trpc.teamDomains.requestToJoin.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Request sent. A team admin will review it."));
+        await queryClient.invalidateQueries(trpc.teamDomains.suggestion.pathFilter());
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   const suggestion = suggestionQuery.data;
   if (!suggestion) {

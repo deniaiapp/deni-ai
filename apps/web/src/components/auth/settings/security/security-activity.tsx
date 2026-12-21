@@ -4,12 +4,14 @@ import { useExtracted, useLocale } from "use-intl";
 import { Card, CardContent } from "@deniai/ui/components/card";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { formatAppDate } from "@/lib/format-date";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQuery } from "@tanstack/react-query";
 
 export function SecurityActivity() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const locale = useLocale();
-  const activityQuery = trpc.account.securityActivity.useQuery({ limit: 30 });
+  const activityQuery = useQuery(trpc.account.securityActivity.queryOptions({ limit: 30 }));
   const items = activityQuery.data?.items ?? [];
   const actionLabels: Record<string, string> = {
     signed_in: t("Signed in"),

@@ -8,20 +8,24 @@ import {
 } from "@deniai/ai/models";
 import { isModelProviderAvailable } from "@/lib/platform-capabilities";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { liveUsageQueryOptions } from "@/lib/usage-query-options";
+import { useQuery } from "@tanstack/react-query";
 
 export function useAvailableModels() {
+  const trpc = useTRPC();
   const session = authClient.useSession();
   const isAnonymous = Boolean(session.data?.user?.isAnonymous);
   const platformCapabilities = usePlatformCapabilities();
 
   // Default to free until tier is known so free users never briefly see paid models.
   // Share options with useUsageStatus so both hooks hit the same cached query.
-  const usageQuery = trpc.billing.usage.useQuery(undefined, {
-    ...liveUsageQueryOptions,
-    enabled: Boolean(session.data?.user) && !isAnonymous,
-  });
+  const usageQuery = useQuery(
+    trpc.billing.usage.queryOptions(undefined, {
+      ...liveUsageQueryOptions,
+      enabled: Boolean(session.data?.user) && !isAnonymous,
+    }),
+  );
   const planTier = isAnonymous ? "free" : (usageQuery.data?.tier ?? "free");
   const hasVerifiedPaymentMethod =
     !isAnonymous && Boolean(usageQuery.data?.hasVerifiedPaymentMethod);

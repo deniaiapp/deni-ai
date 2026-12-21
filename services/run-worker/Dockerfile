@@ -7,7 +7,7 @@ FROM node:26-alpine AS build
 
 WORKDIR /app
 
-RUN npm install -g pnpm@12.18.0
+RUN npm install -g pnpm@12.30.1
 
 # Every workspace manifest is copied so the frozen lockfile matches; only the
 # worker and the workspace packages it depends on are installed.

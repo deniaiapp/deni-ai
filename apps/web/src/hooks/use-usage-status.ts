@@ -4,8 +4,9 @@ import { toast } from "sonner";
 import type { ModelOption } from "@/components/chat/chat-composer";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
 import { isMaxPlan, MAX_PLAN_NAME } from "@/lib/billing";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { liveUsageQueryOptions } from "@/lib/usage-query-options";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 export function useUsageStatus(params: {
   model: string;
@@ -13,14 +14,17 @@ export function useUsageStatus(params: {
   /** Pro mode on a Pro-capable model (its usage is scaled, from the same pool). */
   proMode?: boolean;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { model, availableModels } = params;
   const { features } = usePlatformCapabilities();
 
-  const usageQuery = trpc.billing.usage.useQuery(undefined, {
-    ...liveUsageQueryOptions,
-  });
+  const usageQuery = useQuery(
+    trpc.billing.usage.queryOptions(undefined, {
+      ...liveUsageQueryOptions,
+    }),
+  );
 
   const selectedModel = availableModels.find((m) => m.value === model);
   // One shared pool: the summary's single usage entry is what is left of it.
@@ -71,18 +75,20 @@ export function useUsageStatus(params: {
     features.billing && maxModeEligible && !maxModeEnabled && isUsageBlocked && hasMaxModeCredits;
   const isSubmitBlocked = !selectedModel || (isUsageBlocked && !maxModeEnabled);
 
-  const utils = trpc.useUtils();
-  const enableMaxMode = trpc.billing.enableMaxMode.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Max Mode enabled."));
-      await Promise.all([
-        usageQuery.refetch(),
-        utils.billing.maxModeStatus.invalidate(),
-        utils.billing.usage.invalidate(),
-      ]);
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const queryClient = useQueryClient();
+  const enableMaxMode = useMutation(
+    trpc.billing.enableMaxMode.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Max Mode enabled."));
+        await Promise.all([
+          usageQuery.refetch(),
+          queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
+          queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
+        ]);
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   return {
     usageQuery,

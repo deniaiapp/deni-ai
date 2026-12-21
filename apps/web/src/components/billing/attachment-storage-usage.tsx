@@ -1,12 +1,16 @@
 import { useExtracted } from "use-intl";
 import { formatStorageBytes } from "@/lib/attachment-quota";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { Progress } from "@deniai/ui/components/progress";
+import { useQuery } from "@tanstack/react-query";
 
 /** Attachment storage counted against the plan quota; hidden when storage is not configured. */
 export function AttachmentStorageUsage() {
+  const trpc = useTRPC();
   const t = useExtracted();
-  const { data } = trpc.attachments.storageUsage.useQuery(undefined, { staleTime: 60_000 });
+  const { data } = useQuery(
+    trpc.attachments.storageUsage.queryOptions(undefined, { staleTime: 60_000 }),
+  );
   if (!data) return null;
 
   const percent = data.limitBytes > 0 ? Math.min((data.usedBytes / data.limitBytes) * 100, 100) : 0;
