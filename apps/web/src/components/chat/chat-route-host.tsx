@@ -117,38 +117,39 @@ function useChatPanePage(id: string, isActive: boolean, projectIdFromQuery: stri
   // `mutate` is stable; the full mutation result changes identity on every
   // status update, which re-ran the effect below and flooded ensureChat.
   // Results started for a previous account must not reach the next one's cache.
-  const { mutate: ensureChat } = useMutation(
-    trpc.chat.ensureChat.mutationOptions({
-      retry: false,
-      onMutate: () => captureAccountEpoch(queryClient),
-      onSuccess: (row, variables, isSameAccount) => {
-        if (
-          !isSameAccount() ||
-          variables.id !== paneIdRef.current ||
-          (variables.projectId ?? null) !== projectIdRef.current
-        ) {
-          return;
-        }
-        queryClient.setQueryData(trpc.chat.getChatPage.queryKey({ id: variables.id }), row);
-        void queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
-        if (variables.projectId) {
-          router.replace(`/chat/${variables.id}`, { scroll: false });
-        }
-      },
-      onError: (_error, variables, isSameAccount) => {
-        if (
-          !isSameAccount?.() ||
-          variables.id !== paneIdRef.current ||
-          (variables.projectId ?? null) !== projectIdRef.current
-        ) {
-          return;
-        }
-        if (!queryClient.getQueryData(trpc.chat.getChatPage.queryKey({ id: variables.id }))) {
-          window.location.replace("/chat");
-        }
-      },
-    }),
-  );
+  // The callbacks read refs, so they go to `useMutation` itself: React Compiler
+  // skips a component that passes them to a plain function during render.
+  const { mutate: ensureChat } = useMutation({
+    ...trpc.chat.ensureChat.mutationOptions<() => boolean>(),
+    retry: false,
+    onMutate: () => captureAccountEpoch(queryClient),
+    onSuccess: (row, variables, isSameAccount) => {
+      if (
+        !isSameAccount() ||
+        variables.id !== paneIdRef.current ||
+        (variables.projectId ?? null) !== projectIdRef.current
+      ) {
+        return;
+      }
+      queryClient.setQueryData(trpc.chat.getChatPage.queryKey({ id: variables.id }), row);
+      void queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
+      if (variables.projectId) {
+        router.replace(`/chat/${variables.id}`, { scroll: false });
+      }
+    },
+    onError: (_error, variables, isSameAccount) => {
+      if (
+        !isSameAccount?.() ||
+        variables.id !== paneIdRef.current ||
+        (variables.projectId ?? null) !== projectIdRef.current
+      ) {
+        return;
+      }
+      if (!queryClient.getQueryData(trpc.chat.getChatPage.queryKey({ id: variables.id }))) {
+        window.location.replace("/chat");
+      }
+    },
+  });
 
   // Request each (chat, project) pair once per pane, even if the effect re-runs.
   const ensuredKeyRef = useRef<string | null>(null);

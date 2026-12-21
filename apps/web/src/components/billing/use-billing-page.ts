@@ -82,7 +82,7 @@ export function useBillingPage() {
     trpc.billing.createPortalSession.mutationOptions({
       onSuccess: (data) => {
         if (data.url) {
-          window.location.href = data.url;
+          window.location.assign(data.url);
           return;
         }
         toast.error(t("Stripe did not return a billing portal URL."));
