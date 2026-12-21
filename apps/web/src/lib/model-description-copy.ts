@@ -38,11 +38,17 @@ export function useModelDescriptionCopy() {
     "Anthropic's flagship for agentic coding, computer use, and knowledge work.": t(
       "Anthropic's flagship for agentic coding, computer use, and knowledge work.",
     ),
+    "Previous Anthropic flagship for agentic coding, computer use, and knowledge work.": t(
+      "Previous Anthropic flagship for agentic coding, computer use, and knowledge work.",
+    ),
     "Anthropic's most capable model for demanding reasoning and long-horizon agentic work.": t(
       "Anthropic's most capable model for demanding reasoning and long-horizon agentic work.",
     ),
     "Fast, balanced model for coding, agents, and everyday knowledge work.": t(
       "Fast, balanced model for coding, agents, and everyday knowledge work.",
+    ),
+    "Previous fast, balanced model for coding, agents, and everyday knowledge work.": t(
+      "Previous fast, balanced model for coding, agents, and everyday knowledge work.",
     ),
     "Fast, lightweight Claude 5 model for everyday chat and quick reasoning.": t(
       "Fast, lightweight Claude 5 model for everyday chat and quick reasoning.",

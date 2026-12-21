@@ -7,7 +7,6 @@ import { getModelDefinition } from "@deniai/ai/models";
 import {
   createCatalogLanguageModel,
   isCatalogProviderUnavailableError,
-  type CatalogAnthropicOptions,
   type CatalogProviderKeys,
 } from "@deniai/ai/provider";
 import {
@@ -66,18 +65,11 @@ export async function effectiveRunMode(userId: string, runMode?: RunMode): Promi
   return runModeForAccount(mode, access);
 }
 
-/** Run's own request options for Anthropic models, tuned for long tool loops. */
-const ANTHROPIC_OPTIONS: CatalogAnthropicOptions = {
-  // A signed thinking block whose earlier conversation changed (trimming, slimmed tool output)
-  // is dropped by Anthropic instead of failing the whole request. The AI SDK adds the beta
-  // header it needs, and the Deni AI API passes both on to Anthropic as they are.
-  thinking: { type: "adaptive", blockBinding: { prefixMismatchBehavior: "drop_block" } },
-};
-
 /**
  * The language model of a Run turn. `modelId` is the catalog id usage is charged for. Models
  * are the chat catalog's and are called like chat's, through the Deni AI API
- * (`@deniai/ai/provider`); Anthropic models also get Run's own request options.
+ * (`@deniai/ai/provider`). There, a signed thinking block whose earlier conversation changed
+ * (trimming, slimmed tool output) is dropped by Anthropic instead of failing the request.
  */
 export async function getDeniModel(userId: string, runMode?: RunMode) {
   const mode = await effectiveRunMode(userId, runMode);
@@ -93,7 +85,6 @@ export async function getDeniModel(userId: string, runMode?: RunMode) {
       model: definition,
       reasoningEffort,
       keys: providerKeys(),
-      anthropicOptions: ANTHROPIC_OPTIONS,
     });
     return {
       model: resolved.model,

@@ -143,7 +143,7 @@ export function formatModelDeprecationDate(date: string, locale: string): string
 // multiplier of twice its standard input price per 1M tokens, and takes the tier at or
 // just under that value: up to $0.50 = Tier 1 (1x), $1 = Tier 2 (2x), $2 = Tier 3 (4x),
 // $4 = Tier 4 (8x), $8 = Tier 5 (16x). Chat and Flixa use the same tier for a model.
-// Only the current model of each line is offered.
+// The current model of each line is offered, and the previous one where a note below says so.
 // Rates checked 2026-11-25 against:
 // https://developers.openai.com/api/docs/pricing
 // https://platform.claude.com/docs/en/about-claude/pricing
@@ -151,12 +151,29 @@ export function formatModelDeprecationDate(date: string, locale: string): string
 // https://api-docs.deepseek.com/quick_start/pricing (checked 2026-12-01)
 // Pro/Fast mode and long-context multipliers are applied separately.
 const catalogModels: readonly ModelDefinition[] = [
+  // Claude Opus 5.6 and Claude Sonnet 5.6 standard rates verified 2026-12-21: what the 5.5
+  // models cost, Opus $4 / $20 (Tier 4) and Sonnet $2 / $10 (Tier 3) per 1M input / output
+  // tokens; 1M context. Thinking is always on and its effort is low to max. The 5.5 models
+  // stay next to them.
+  // https://platform.claude.com/docs/en/about-claude/pricing
+  // https://platform.claude.com/docs/en/about-claude/models/overview
+  {
+    name: "Claude Opus 5.6",
+    value: "claude-opus-5.6",
+    usageTier: 4,
+    author: "anthropic",
+    description: "Anthropic's flagship for agentic coding, computer use, and knowledge work.",
+    featured: true,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    contextWindow: 1_000_000,
+  },
   {
     name: "Claude Opus 5.5",
     value: "claude-opus-5.5",
     usageTier: 4,
     author: "anthropic",
-    description: "Anthropic's flagship for agentic coding, computer use, and knowledge work.",
+    description:
+      "Previous Anthropic flagship for agentic coding, computer use, and knowledge work.",
     featured: true,
     efforts: ["low", "medium", "high", "max"],
     contextWindow: 1_000_000,
@@ -174,11 +191,21 @@ const catalogModels: readonly ModelDefinition[] = [
     contextWindow: 1_000_000,
   },
   {
+    name: "Claude Sonnet 5.6",
+    value: "claude-sonnet-5.6",
+    usageTier: 3,
+    author: "anthropic",
+    description: "Fast, balanced model for coding, agents, and everyday knowledge work.",
+    featured: true,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    contextWindow: 1_000_000,
+  },
+  {
     name: "Claude Sonnet 5.5",
     value: "claude-sonnet-5.5",
     usageTier: 3,
     author: "anthropic",
-    description: "Fast, balanced model for coding, agents, and everyday knowledge work.",
+    description: "Previous fast, balanced model for coding, agents, and everyday knowledge work.",
     featured: true,
     efforts: ["low", "medium", "high", "xhigh", "max"],
     contextWindow: 1_000_000,

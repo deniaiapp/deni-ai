@@ -114,12 +114,47 @@ describe("model access", () => {
     assert.equal(getEffectiveTokenMultiplier("deepseek-v4.1-flash", 500_000), 2);
   });
 
-  test("offers the current model of each line, and GPT-6.2 Astra", () => {
+  test("Claude Opus 5.6 and Sonnet 5.6 cost and unlock like the 5.5 models they sit next to", () => {
+    for (const [current, previous] of [
+      ["claude-opus-5.6", "claude-opus-5.5"],
+      ["claude-sonnet-5.6", "claude-sonnet-5.5"],
+    ] as const) {
+      const model = models.find((candidate) => candidate.value === current);
+      assert.equal(model?.author, "anthropic");
+      assert.equal(model?.provider, "deni");
+      assert.equal(model?.contextWindow, 1_000_000);
+      assert.deepEqual(model?.efforts, ["low", "medium", "high", "xhigh", "max"]);
+      assert.equal(getModelTokenMultiplier(current), getModelTokenMultiplier(previous));
+      // No launch discount, and no OpenAI long-context surcharge.
+      assert.equal(getUsagePromotion(current), null);
+      assert.equal(getEffectiveTokenMultiplier(current, 500_000), getModelTokenMultiplier(current));
+      for (const [tier, verified] of [
+        ["free", false],
+        ["free", true],
+        ["go", false],
+        ["plus", false],
+      ] as const) {
+        assert.equal(
+          isModelAllowedForAccount(current, tier, verified),
+          isModelAllowedForAccount(previous, tier, verified),
+        );
+      }
+    }
+    // Opus $4 per 1M input tokens: 8x. Sonnet $2: 4x.
+    assert.equal(getModelTokenMultiplier("claude-opus-5.6"), 8);
+    assert.equal(getModelTokenMultiplier("claude-sonnet-5.6"), 4);
+    assert.equal(isModelAllowedForAccount("claude-opus-5.6", "free"), false);
+    assert.equal(isModelAllowedForAccount("claude-opus-5.6", "go"), true);
+  });
+
+  test("offers the current model of each line, and the previous Opus, Sonnet and Astra", () => {
     assert.deepEqual(
       models.map((model) => model.value),
       [
+        "claude-opus-5.6",
         "claude-opus-5.5",
         "claude-fable-5.2",
+        "claude-sonnet-5.6",
         "claude-sonnet-5.5",
         "claude-haiku-5.5",
         "gpt-6.3-astra",

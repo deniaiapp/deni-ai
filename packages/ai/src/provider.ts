@@ -25,6 +25,18 @@ export type CatalogProviderOptions = NonNullable<
 /** Anthropic request options (`providerOptions.anthropic`). */
 export type CatalogAnthropicOptions = AnthropicLanguageModelOptions;
 
+/**
+ * Adaptive thinking. Anthropic binds a thinking block to the system prompt, tools and
+ * messages it was written with, and Claude Opus 5.6, Sonnet 5.6 and Fable 5.2 refuse the
+ * request (400) when one comes back after any of them changed: a turn continued after
+ * midnight, a new memory or another tool set. `drop_block` has Anthropic drop such a block
+ * and answer. The AI SDK adds the beta header it needs.
+ */
+const ADAPTIVE_THINKING = {
+  type: "adaptive",
+  blockBinding: { prefixMismatchBehavior: "drop_block" },
+} as const satisfies NonNullable<CatalogAnthropicOptions["thinking"]>;
+
 export type CatalogProviderKeys = {
   deniApiKey?: string | null;
   deniApiBaseUrl?: string | null;
@@ -83,7 +95,7 @@ export function createCatalogLanguageModel({
     const options: CatalogAnthropicOptions = {
       // Automatic prompt caching: the breakpoint follows the growing conversation.
       cacheControl: { type: "ephemeral" },
-      ...(effort ? { effort, thinking: { type: "adaptive" } } : {}),
+      ...(effort ? { effort, thinking: ADAPTIVE_THINKING } : {}),
       ...anthropicOptions,
     };
     return {

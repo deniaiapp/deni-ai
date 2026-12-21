@@ -60,6 +60,8 @@ describe("getAnthropicModelId", () => {
     expect(getAnthropicModelId("anthropic/claude-haiku-5.5")).toBe("claude-haiku-5-5");
     expect(getAnthropicModelId("claude-fable-5.2")).toBe("claude-fable-5-2");
     expect(getAnthropicModelId("claude-opus-5.5")).toBe("claude-opus-5-5");
+    expect(getAnthropicModelId("claude-opus-5.6")).toBe("claude-opus-5-6");
+    expect(getAnthropicModelId("claude-sonnet-5.6")).toBe("claude-sonnet-5-6");
   });
 });
 
@@ -91,9 +93,6 @@ describe("createCatalogLanguageModel", () => {
       model: catalogModel("claude-sonnet-5.5"),
       reasoningEffort: "high",
       keys,
-      anthropicOptions: {
-        thinking: { type: "adaptive", blockBinding: { prefixMismatchBehavior: "drop_block" } },
-      },
     });
     await generateText({ model, providerOptions, prompt: "hi" });
     expect(sent[0]!.body).toMatchObject({
@@ -108,6 +107,39 @@ describe("createCatalogLanguageModel", () => {
     expect(sent[0]!.headers.get("anthropic-beta")).toContain(
       "thinking-binding-controls-2026-08-01",
     );
+  });
+
+  test("calls Claude Opus 5.6 and Sonnet 5.6 with what they accept", async () => {
+    const sent = mockDeniApi();
+    for (const id of ["claude-opus-5.6", "claude-sonnet-5.6"]) {
+      const { model, providerOptions } = createCatalogLanguageModel({
+        model: catalogModel(id),
+        reasoningEffort: "xhigh",
+        keys,
+      });
+      await generateText({ model, providerOptions, prompt: "hi" });
+    }
+    expect(sent.map((request) => request.body.model)).toEqual([
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
+    ]);
+    for (const { body, headers } of sent) {
+      expect(body).toMatchObject({
+        max_tokens: 128_000,
+        cache_control: { type: "ephemeral" },
+        output_config: { effort: "xhigh" },
+        // A thinking block whose conversation changed is dropped, not refused with a 400.
+        thinking: {
+          type: "adaptive",
+          block_binding: { prefix_mismatch_behavior: "drop_block" },
+        },
+      });
+      expect(headers.get("anthropic-beta")).toContain("thinking-binding-controls-2026-08-01");
+      // Both models refuse sampling parameters and a forced tool choice.
+      for (const key of ["temperature", "top_p", "top_k", "tool_choice"]) {
+        expect(body).not.toHaveProperty(key);
+      }
+    }
   });
 
   test("sends OpenAI models their effort, without Anthropic's options", async () => {
