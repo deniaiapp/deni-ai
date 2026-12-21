@@ -20,7 +20,7 @@
     "@deniai/db": "workspace:*"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "drizzle-orm": "^0.45.4",
     "typescript": "^7.1.2",
