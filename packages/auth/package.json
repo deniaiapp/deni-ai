@@ -20,19 +20,19 @@
     "test": "vitest run --fsModuleCachePath node_modules/.vitest-cache"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.23",
-    "@better-auth/oauth-provider": "1.7.23",
-    "@better-auth/passkey": "^1.7.23",
+    "@better-auth/drizzle-adapter": "^1.7.31",
+    "@better-auth/oauth-provider": "1.7.31",
+    "@better-auth/passkey": "^1.7.31",
     "@deniai/db": "workspace:*",
     "@deniai/emails": "workspace:*",
-    "better-auth": "^1.7.23"
+    "better-auth": "^1.7.31"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "react": "19.3.1",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react": "^19.3.1"

@@ -27,7 +27,7 @@ cd deni-ai
 ### 2. Install dependencies
 
 ```bash
-npm install --global pnpm@12.18.0
+npm install --global pnpm@12.30.1
 pnpm install --frozen-lockfile
 ```
 
@@ -492,7 +492,7 @@ transaction (default 200). Rerunning is safe.
 
 A multi-stage `Dockerfile` is included for self-hosting (e.g. Dokploy):
 
-- **Install:** pnpm 12.18.0 with the monorepo root `pnpm-lock.yaml` and `pnpm-workspace.yaml`, with a frozen lockfile (only `@deniai/web` and its workspace packages are installed). The build context is the monorepo root.
+- **Install:** pnpm 12.30.1 with the monorepo root `pnpm-lock.yaml` and `pnpm-workspace.yaml`, with a frozen lockfile (only `@deniai/web` and its workspace packages are installed). The build context is the monorepo root.
 - **Build:** Node 26 runs `vite build`, which writes the Nitro Node.js server to `.output/` (server bundle, traced `node_modules`, and public assets). The build does not typecheck — run `pnpm run typecheck` locally or in CI.
 - Dependencies are installed in the build stage itself, so `node_modules` is an ordinary cached layer (reused while `pnpm-lock.yaml` is unchanged).
 - **Run:** Node 26 runs `node .output/server/index.mjs` on port **3000** (`PORT`; bind address `HOST`)

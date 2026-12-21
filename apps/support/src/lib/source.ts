@@ -1,6 +1,6 @@
 import { llms, loader } from 'fumadocs-core/source';
 import { defineDocs } from 'fumadocs-mdx/macro';
-import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
+import { lucideIconsPlugin } from 'fumadocs-core/source/plugins/lucide-icons';
 import { i18n } from './i18n';
 import { docsRoute } from './shared';
 

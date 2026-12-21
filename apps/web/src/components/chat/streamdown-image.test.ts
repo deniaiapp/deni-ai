@@ -69,12 +69,14 @@ test("model HTML cannot clobber document properties with name or id", () => {
     createElement(
       Streamdown,
       { mode: "static", rehypePlugins: streamdownRehypePlugins },
-      'Done <img name="body" id="cookie" src="https://example.com/a.png"> <span id="dataLayer">x</span>',
+      'Done <img name="body" id="cookie" src="https://example.com/a.png"> <span name="body" id="dataLayer">x</span>',
     ),
   );
 
   expect(html).not.toMatch(/\b(name|id)="(body|cookie|dataLayer)"/);
-  expect(html).toContain('name="user-content-body"');
+  // Streamdown drops the name of an image; other elements keep theirs with the prefix.
+  expect(html).toMatch(/<span[^>]* name="user-content-body"/);
+  expect(html).not.toMatch(/<img[^>]* name=/);
   expect(html).toContain('id="user-content-cookie"');
   expect(html).toContain('id="user-content-dataLayer"');
 });

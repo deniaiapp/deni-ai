@@ -19,27 +19,27 @@
     "email:unlinked-exports": "tsx scripts/email-unlinked-exports.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1168.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@deniai/ai": "workspace:*",
     "@deniai/billing": "workspace:*",
     "@deniai/db": "workspace:*",
-    "ai": "^7.0.172",
+    "ai": "^7.1.16",
     "discord.js": "^14.28.1",
-    "e2b": "^2.63.0",
+    "e2b": "^2.68.0",
     "emoji-regex": "^11.0.0",
-    "playwright-core": "^1.65.0",
-    "postgres": "^3.4.9",
-    "steel-sdk": "^0.23.0",
+    "playwright-core": "^1.66.1",
+    "postgres": "^4.3.0",
+    "steel-sdk": "^0.26.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.16",
-    "@types/node": "^26.6.6",
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^26.6.12",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4"

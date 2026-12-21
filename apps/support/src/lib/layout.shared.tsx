@@ -15,7 +15,6 @@ export const translations = i18n
       displayName: '日本語',
       'Back to Home(404 not found page)': 'ホームに戻る',
       'Choose a language(language switcher)': '言語を選択',
-      'Choose a language(language switcher)(aria-label)': '言語を選択',
       'Close Search(search dialog)(aria-label)': '検索を閉じる',
       'Close Sidebar(aria-label)': 'サイドバーを閉じる',
       'Close Sidebar(sidebar)(aria-label)': 'サイドバーを閉じる',
