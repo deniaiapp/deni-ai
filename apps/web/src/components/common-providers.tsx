@@ -5,7 +5,7 @@ import { ThemePresetProvider } from "@/hooks/use-theme-preset";
 import type { PlatformCapabilities } from "@/lib/platform-capabilities";
 import { getQueryClient } from "@/lib/query-client";
 import { makeTRPCClient } from "@/lib/trpc/client";
-import { trpc } from "@/lib/trpc/react";
+import { TRPCProvider } from "@/lib/trpc/react";
 import { PlatformCapabilitiesProvider } from "./platform-capabilities-provider";
 import { ServiceWorkerRegistration } from "./pwa/service-worker-registration";
 import { TooltipProvider } from "@deniai/ui/components/tooltip";
@@ -33,9 +33,9 @@ export function CommonProviders({
       <ThemePresetProvider>
         <TooltipProvider>
           <QueryClientProvider client={queryClient}>
-            <trpc.Provider client={trpcClient} queryClient={queryClient}>
+            <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
               {children}
-            </trpc.Provider>
+            </TRPCProvider>
           </QueryClientProvider>
         </TooltipProvider>
       </ThemePresetProvider>

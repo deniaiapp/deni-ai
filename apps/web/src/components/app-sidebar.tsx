@@ -46,8 +46,9 @@ import type { ChatListItem } from "@/components/app-sidebar-chat-list";
 import { normalizeTags } from "@/components/app-sidebar-utils";
 import DeniAIIcon from "@/components/deni-ai-icon";
 import { isCheckoutSettingsRoute } from "@/lib/settings-routes";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { useGoToNewChat } from "@/hooks/use-new-chat";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 const AppSidebarChatList = dynamic(
   () => import("@/components/app-sidebar-chat-list").then((mod) => mod.AppSidebarChatList),
@@ -150,13 +151,14 @@ function updateCustomFolders(updater: (current: string[]) => string[]) {
 }
 
 export function AppSidebar({ onOpenChatSearch }: { onOpenChatSearch: () => void }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { push } = useRouter();
   const pathname = usePathname();
   const isCheckoutRoute = isCheckoutSettingsRoute(pathname);
   const isRunMode = getAppMode(pathname) === "run";
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const startNewChat = useGoToNewChat();
   const { isMobile, setOpenMobile } = useSidebar();
   const [isDeleteAllDialogOpen, setIsDeleteAllDialogOpen] = useState(false);
@@ -168,11 +170,13 @@ export function AppSidebar({ onOpenChatSearch }: { onOpenChatSearch: () => void 
     getServerCustomFoldersSnapshot,
   );
   const konamiIndexRef = useRef(0);
-  const { isLoading, error, data } = trpc.chat.getChats.useQuery(undefined, {
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-  });
+  const { isLoading, error, data } = useQuery(
+    trpc.chat.getChats.queryOptions(undefined, {
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+      refetchOnMount: false,
+    }),
+  );
 
   const chats: ChatListItem[] = (data ?? []).map((item) => ({
     ...item,
@@ -189,20 +193,25 @@ export function AppSidebar({ onOpenChatSearch }: { onOpenChatSearch: () => void 
     startNewChat();
   };
 
-  const deleteAllChats = trpc.chat.deleteAllChats.useMutation({
-    onSuccess: async () => {
-      await Promise.all([utils.chat.getChats.invalidate(), utils.chat.getComparisons.invalidate()]);
-      setIsDeleteAllDialogOpen(false);
-      if (pathname?.startsWith("/chat/")) {
-        push("/chat");
-      }
-      toast.success(t("All conversations have been deleted."));
-    },
-    onError: (mutationError) => {
-      console.error("Failed to delete all chats", mutationError);
-      toast.error(t("Failed to delete conversations. Please try again."));
-    },
-  });
+  const deleteAllChats = useMutation(
+    trpc.chat.deleteAllChats.mutationOptions({
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries(trpc.chat.getChats.pathFilter()),
+          queryClient.invalidateQueries(trpc.chat.getComparisons.pathFilter()),
+        ]);
+        setIsDeleteAllDialogOpen(false);
+        if (pathname?.startsWith("/chat/")) {
+          push("/chat");
+        }
+        toast.success(t("All conversations have been deleted."));
+      },
+      onError: (mutationError) => {
+        console.error("Failed to delete all chats", mutationError);
+        toast.error(t("Failed to delete conversations. Please try again."));
+      },
+    }),
+  );
 
   useEffect(() => {
     if (isCheckoutRoute) {

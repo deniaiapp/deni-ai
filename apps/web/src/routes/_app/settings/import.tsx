@@ -14,7 +14,8 @@ import {
 } from "@deniai/ui/components/card";
 import { SettingsPageShell } from "@/components/settings-page-shell";
 import { Spinner } from "@deniai/ui/components/spinner";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_app/settings/import")({
   component: ImportSettingsPage,
@@ -70,34 +71,37 @@ function useImportWarningText() {
 }
 
 function ImportSettingsPage() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const warningText = useImportWarningText();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isReading, setIsReading] = useState(false);
   const [lastResult, setLastResult] = useState<ImportResult | null>(null);
 
-  const importMutation = trpc.migration.import.useMutation({
-    onSuccess: (result) => {
-      setLastResult(result);
-      if (result.success) {
-        toast.success(
-          t("Imported {chats, number} chats ({messages, number} messages).", {
-            chats: result.importedChats,
-            messages: result.importedMessages,
-          }),
-        );
-        utils.chat.invalidate();
-      } else {
-        toast.error(t("No conversations found to import."));
-      }
-    },
-    onError: (error) => {
-      setLastResult(null);
-      toast.error(localizeError(error, t("Import failed.")));
-    },
-  });
+  const importMutation = useMutation(
+    trpc.migration.import.mutationOptions({
+      onSuccess: (result) => {
+        setLastResult(result);
+        if (result.success) {
+          toast.success(
+            t("Imported {chats, number} chats ({messages, number} messages).", {
+              chats: result.importedChats,
+              messages: result.importedMessages,
+            }),
+          );
+          queryClient.invalidateQueries(trpc.chat.pathFilter());
+        } else {
+          toast.error(t("No conversations found to import."));
+        }
+      },
+      onError: (error) => {
+        setLastResult(null);
+        toast.error(localizeError(error, t("Import failed.")));
+      },
+    }),
+  );
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

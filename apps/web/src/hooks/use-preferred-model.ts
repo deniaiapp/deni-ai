@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { makeTRPCClient } from "@/lib/trpc/client";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQuery } from "@tanstack/react-query";
 
 const STORAGE_KEY = "deni-preferred-model";
 const PREFERRED_MODEL_EVENT = "deni:preferred-model";
@@ -65,7 +66,8 @@ export function setPreferredModel(value: string) {
  * browser only) is uploaded once. Mount once in the signed-in app shell.
  */
 export function usePreferredModelSync() {
-  const { data } = trpc.preferences.get.useQuery(undefined, { staleTime: Infinity });
+  const trpc = useTRPC();
+  const { data } = useQuery(trpc.preferences.get.queryOptions(undefined, { staleTime: Infinity }));
   const saved = data?.preferredModel;
   useEffect(() => {
     if (data === undefined) return;

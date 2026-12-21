@@ -7,12 +7,14 @@ import type { BillingPlanId, ClientPlan, IndividualPlanId } from "@/lib/billing"
 import { isIndividualPlanId, isMaxPlan, isTeamPlan, MAX_PLAN_NAME } from "@/lib/billing";
 import type { CancellationFeedback } from "@/lib/cancellation-feedback";
 import { formatAppDate } from "@/lib/format-date";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { settingsUsageQueryOptions } from "@/lib/usage-query-options";
 import { isLiveBillingStatus, useBillingReceiptCopy } from "./billing-utils";
 import type { SubscriptionReceiptData } from "./subscription-receipt-data";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 export function useBillingPage() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const locale = useLocale();
   const localizeError = useLocalizeError();
@@ -26,13 +28,15 @@ export function useBillingPage() {
   // The amount chosen on Max for the change being confirmed.
   const [pendingQuantity, setPendingQuantity] = useState<number | undefined>(undefined);
 
-  const estimateQuery = trpc.billing.estimatePlanChange.useQuery(
-    { planId: pendingPlanId ?? "plus_monthly", quantity: pendingQuantity },
-    {
-      enabled: Boolean(pendingPlanId),
-      refetchOnWindowFocus: false,
-      retry: false,
-    },
+  const estimateQuery = useQuery(
+    trpc.billing.estimatePlanChange.queryOptions(
+      { planId: pendingPlanId ?? "plus_monthly", quantity: pendingQuantity },
+      {
+        enabled: Boolean(pendingPlanId),
+        refetchOnWindowFocus: false,
+        retry: false,
+      },
+    ),
   );
 
   const isChangePlanOpen =
@@ -48,7 +52,7 @@ export function useBillingPage() {
     }
   };
 
-  const createCheckout = trpc.billing.createCheckoutSession.useMutation();
+  const createCheckout = useMutation(trpc.billing.createCheckoutSession.mutationOptions());
 
   const handleCheckout = async (planId: IndividualPlanId, quantity?: number) => {
     try {
@@ -61,58 +65,68 @@ export function useBillingPage() {
     }
   };
 
-  const utils = trpc.useUtils();
-  const statusQuery = trpc.billing.status.useQuery(undefined, {
-    staleTime: 60_000,
-  });
-  const plansQuery = trpc.billing.plans.useQuery();
-  const usageQuery = trpc.billing.usage.useQuery(undefined, {
-    ...settingsUsageQueryOptions,
-  });
+  const queryClient = useQueryClient();
+  const statusQuery = useQuery(
+    trpc.billing.status.queryOptions(undefined, {
+      staleTime: 60_000,
+    }),
+  );
+  const plansQuery = useQuery(trpc.billing.plans.queryOptions());
+  const usageQuery = useQuery(
+    trpc.billing.usage.queryOptions(undefined, {
+      ...settingsUsageQueryOptions,
+    }),
+  );
 
-  const portal = trpc.billing.createPortalSession.useMutation({
-    onSuccess: (data) => {
-      if (data.url) {
-        window.location.href = data.url;
-        return;
-      }
-      toast.error(t("Stripe did not return a billing portal URL."));
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const portal = useMutation(
+    trpc.billing.createPortalSession.mutationOptions({
+      onSuccess: (data) => {
+        if (data.url) {
+          window.location.href = data.url;
+          return;
+        }
+        toast.error(t("Stripe did not return a billing portal URL."));
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
-  const changePlan = trpc.billing.changePlan.useMutation({
-    onSuccess: async (result) => {
-      toast.success(
-        result.pendingPlanChange
-          ? t("Your plan will change on {date}.", {
-              date: formatAppDate(result.pendingPlanChange.effectiveAt, locale, {
-                month: "short",
-                day: "numeric",
-              }),
-            })
-          : t("Plan updated."),
-      );
-      await utils.billing.status.invalidate();
-      await utils.billing.maxModeStatus.invalidate();
-      await utils.billing.usage.invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-    onSettled: () => {
-      setChangeTarget(null);
-      setPendingPlanId(null);
-      setPendingQuantity(undefined);
-      setHasAgreed(false);
-    },
-  });
+  const changePlan = useMutation(
+    trpc.billing.changePlan.mutationOptions({
+      onSuccess: async (result) => {
+        toast.success(
+          result.pendingPlanChange
+            ? t("Your plan will change on {date}.", {
+                date: formatAppDate(result.pendingPlanChange.effectiveAt, locale, {
+                  month: "short",
+                  day: "numeric",
+                }),
+              })
+            : t("Plan updated."),
+        );
+        await queryClient.invalidateQueries(trpc.billing.status.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
+      },
+      onError: (error) => toast.error(localizeError(error)),
+      onSettled: () => {
+        setChangeTarget(null);
+        setPendingPlanId(null);
+        setPendingQuantity(undefined);
+        setHasAgreed(false);
+      },
+    }),
+  );
 
-  const cancelPlanChange = trpc.billing.cancelPlanChange.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Your current plan will renew."));
-      await utils.billing.status.invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const cancelPlanChange = useMutation(
+    trpc.billing.cancelPlanChange.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Your current plan will renew."));
+        await queryClient.invalidateQueries(trpc.billing.status.pathFilter());
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   const handleDialogOpenChange = (open: boolean) => {
     if (changePlan.isPending) return;
@@ -138,45 +152,55 @@ export function useBillingPage() {
     setShredOpen(true);
   };
 
-  const cancel = trpc.billing.cancelSubscription.useMutation({
-    onSuccess: async () => {
-      await utils.billing.status.invalidate();
-      await utils.billing.maxModeStatus.invalidate();
-      await utils.billing.usage.invalidate();
-    },
-  });
+  const cancel = useMutation(
+    trpc.billing.cancelSubscription.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries(trpc.billing.status.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
+      },
+    }),
+  );
 
-  const resume = trpc.billing.resumeSubscription.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Subscription resumed."));
-      await utils.billing.status.invalidate();
-      await utils.billing.maxModeStatus.invalidate();
-      await utils.billing.usage.invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const resume = useMutation(
+    trpc.billing.resumeSubscription.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Subscription resumed."));
+        await queryClient.invalidateQueries(trpc.billing.status.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
-  const maxModeQuery = trpc.billing.maxModeStatus.useQuery(undefined, {
-    staleTime: 60_000,
-  });
+  const maxModeQuery = useQuery(
+    trpc.billing.maxModeStatus.queryOptions(undefined, {
+      staleTime: 60_000,
+    }),
+  );
 
-  const enableMaxMode = trpc.billing.enableMaxMode.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Max Mode enabled."));
-      await utils.billing.maxModeStatus.invalidate();
-      await utils.billing.usage.invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const enableMaxMode = useMutation(
+    trpc.billing.enableMaxMode.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Max Mode enabled."));
+        await queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
-  const disableMaxMode = trpc.billing.disableMaxMode.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Max Mode disabled."));
-      await utils.billing.maxModeStatus.invalidate();
-      await utils.billing.usage.invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const disableMaxMode = useMutation(
+    trpc.billing.disableMaxMode.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Max Mode disabled."));
+        await queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   // Back from a credit checkout opened before credits stopped being sold: the webhook
   // may still be granting the credits.
@@ -187,11 +211,11 @@ export function useBillingPage() {
     url.searchParams.delete("credits");
     window.history.replaceState(window.history.state, "", url);
     const timeout = setTimeout(() => {
-      void utils.billing.maxModeStatus.invalidate();
-      void utils.billing.usage.invalidate();
+      void queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter());
+      void queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
     }, 3_000);
     return () => clearTimeout(timeout);
-  }, [t, utils]);
+  }, [trpc, t, queryClient]);
 
   const handleMaxModeToggle = (enabled: boolean) => {
     if (enabled) {

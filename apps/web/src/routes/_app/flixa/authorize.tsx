@@ -13,8 +13,9 @@ import {
 } from "@deniai/ui/components/card";
 import { useLocalizeError } from "@/hooks/use-localize-error";
 import { authClient } from "@/lib/auth-client";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { signInPath } from "@/lib/sign-in-redirect";
+import { useQuery } from "@tanstack/react-query";
 
 type Status = "idle" | "success" | "error";
 
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/_app/flixa/authorize")({
 });
 
 function FlixaAuthorizeContent() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const searchParams = useSearchParams();
@@ -54,9 +56,11 @@ function FlixaAuthorizeContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   // Flixa App, CLI, VS Code and Zed all sign in here: name the one that asked.
-  const clientQuery = trpc.apiKeys.signInClient.useQuery(
-    { userCode: code ?? "" },
-    { enabled: Boolean(code) && Boolean(session) && !isAnonymous, retry: false },
+  const clientQuery = useQuery(
+    trpc.apiKeys.signInClient.queryOptions(
+      { userCode: code ?? "" },
+      { enabled: Boolean(code) && Boolean(session) && !isAnonymous, retry: false },
+    ),
   );
   const appName = clientQuery.data?.name ?? "Flixa";
 

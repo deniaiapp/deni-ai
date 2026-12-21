@@ -3,7 +3,8 @@ import { useRouter } from "@/lib/navigation";
 import { useExtracted } from "use-intl";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient } from "@tanstack/react-query";
 
 /**
  * Auto-memory extraction runs in an after() task once the chat SSE closes
@@ -25,9 +26,10 @@ export function useMemorySaveNotice({
   status: ChatStatus;
   enabled?: boolean;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const router = useRouter();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const previousStatusRef = useRef(status);
   const knownIdsRef = useRef<Set<string> | null>(null);
   const autoMemoryRef = useRef(true);
@@ -47,8 +49,8 @@ export function useMemorySaveNotice({
     // Baseline before the turn can add anything, so the diff below only ever
     // reports memories produced by the message that was just sent.
     if (isInFlight && !wasInFlight) {
-      void utils.memory.get
-        .fetch(undefined, FRESH_FETCH)
+      void queryClient
+        .fetchQuery(trpc.memory.get.queryOptions(undefined, FRESH_FETCH))
         .then((data) => {
           autoMemoryRef.current = data.profile.autoMemory;
           knownIdsRef.current = new Set(data.items.map((item) => item.id));
@@ -68,7 +70,9 @@ export function useMemorySaveNotice({
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const poll = async (attempt: number) => {
-      const data = await utils.memory.get.fetch(undefined, FRESH_FETCH).catch(() => null);
+      const data = await queryClient
+        .fetchQuery(trpc.memory.get.queryOptions(undefined, FRESH_FETCH))
+        .catch(() => null);
       if (cancelled || !data) {
         return;
       }
@@ -79,7 +83,7 @@ export function useMemorySaveNotice({
       knownIdsRef.current = new Set(data.items.map((item) => item.id));
 
       if (saved.length > 0) {
-        utils.memory.get.setData(undefined, data);
+        queryClient.setQueryData(trpc.memory.get.queryKey(), data);
         toast.success(t("Saved to memory"), {
           description: saved.map((item) => item.content).join("\n"),
           action: {
@@ -104,5 +108,5 @@ export function useMemorySaveNotice({
         clearTimeout(timer);
       }
     };
-  }, [enabled, router, status, t, utils]);
+  }, [trpc, enabled, router, status, t, queryClient]);
 }

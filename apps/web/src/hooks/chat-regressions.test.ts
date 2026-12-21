@@ -15,10 +15,19 @@ const harness = vi.hoisted(() => {
     pageFetch,
     pageInvalidate,
     usageInvalidate,
-    // `useUtils` returns the same object on every render.
-    utils: {
-      chat: { getChatPage: { fetch: pageFetch, invalidate: pageInvalidate } },
-      billing: { usage: { invalidate: usageInvalidate } },
+    // `useTRPC` and `useQueryClient` return the same object on every render.
+    trpc: {
+      chat: {
+        getChatPage: {
+          queryOptions: (input: unknown, opts?: object) => ({ input, opts }),
+          queryFilter: (input: unknown) => ({ invalidate: () => pageInvalidate(input) }),
+        },
+      },
+      billing: { usage: { pathFilter: () => ({ invalidate: () => usageInvalidate() }) } },
+    },
+    queryClient: {
+      fetchQuery: ({ input, opts }: { input: unknown; opts?: object }) => pageFetch(input, opts),
+      invalidateQueries: async (filter: { invalidate: () => unknown }) => filter.invalidate(),
     },
   };
 });
@@ -77,8 +86,10 @@ vi.mock("@/lib/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
   useSearchParams: () => harness.query,
 }));
-vi.mock("@/lib/trpc/react", () => ({
-  trpc: { useUtils: () => harness.utils },
+vi.mock("@/lib/trpc/react", () => ({ useTRPC: () => harness.trpc }));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => harness.queryClient,
 }));
 
 import { groupMessages, useChatBranches } from "./use-chat-branches";

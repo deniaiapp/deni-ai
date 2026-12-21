@@ -28,7 +28,7 @@ import { usePlatformCapabilities } from "@/components/platform-capabilities-prov
 import { authClient } from "@/lib/auth-client";
 import { CombinedUsageBar } from "@/components/billing/product-usage";
 import { isMaxPlan, MAX_PLAN_NAME } from "@/lib/billing";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { liveUsageQueryOptions } from "@/lib/usage-query-options";
 import { cn } from "@/lib/utils";
 import { supportUrl } from "@/lib/support-url";
@@ -39,6 +39,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@deniai/ui/components/tooltip";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 type UsageCategoryItem = {
   category: "basic" | "premium";
@@ -95,6 +96,7 @@ function AccountUsageRow({
 }
 
 export function AccountMenu() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const locale = useLocale();
   const localizeError = useLocalizeError();
@@ -103,7 +105,7 @@ export function AccountMenu() {
   const [isGuestSignOutOpen, setIsGuestSignOutOpen] = useState(false);
   const { push } = useRouter();
   const { isMobile } = useSidebar();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const session = authClient.useSession();
   const isAnonymous = Boolean(session.data?.user?.isAnonymous);
   const { features } = usePlatformCapabilities();
@@ -112,35 +114,46 @@ export function AccountMenu() {
   // A guest's stored name ("Anonymous") and placeholder address are not theirs to see.
   const displayName = isAnonymous ? t("Guest") : (session.data?.user?.name ?? t("User"));
 
-  const usageQuery = trpc.billing.usage.useQuery(undefined, {
-    enabled: hasSession,
-    ...liveUsageQueryOptions,
-  });
+  const usageQuery = useQuery(
+    trpc.billing.usage.queryOptions(undefined, {
+      enabled: hasSession,
+      ...liveUsageQueryOptions,
+    }),
+  );
 
-  const maxModeQuery = trpc.billing.maxModeStatus.useQuery(undefined, {
-    enabled: !billingDisabled && !isAnonymous,
-    staleTime: 60_000,
-  });
+  const maxModeQuery = useQuery(
+    trpc.billing.maxModeStatus.queryOptions(undefined, {
+      enabled: !billingDisabled && !isAnonymous,
+      staleTime: 60_000,
+    }),
+  );
 
   const invalidateMaxMode = async () => {
-    await Promise.all([utils.billing.maxModeStatus.invalidate(), utils.billing.usage.invalidate()]);
+    await Promise.all([
+      queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
+      queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
+    ]);
   };
 
-  const enableMaxMode = trpc.billing.enableMaxMode.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Max Mode enabled."));
-      await invalidateMaxMode();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const enableMaxMode = useMutation(
+    trpc.billing.enableMaxMode.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Max Mode enabled."));
+        await invalidateMaxMode();
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
-  const disableMaxMode = trpc.billing.disableMaxMode.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Max Mode disabled."));
-      await invalidateMaxMode();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const disableMaxMode = useMutation(
+    trpc.billing.disableMaxMode.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Max Mode disabled."));
+        await invalidateMaxMode();
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   const maxModePending = enableMaxMode.isPending || disableMaxMode.isPending;
   const isMenuPending = maxModePending || isSigningOut;

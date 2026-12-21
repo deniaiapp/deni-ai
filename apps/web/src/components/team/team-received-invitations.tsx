@@ -16,10 +16,11 @@ import {
 import { Button } from "@deniai/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@deniai/ui/components/card";
 import { Spinner } from "@deniai/ui/components/spinner";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { cn } from "@/lib/utils";
 import type { ReceivedInvitation } from "./team-types";
 import { useRoleLabel } from "./use-role-label";
+import { useQuery } from "@tanstack/react-query";
 
 function TeamAcceptInvitationDialog({
   invitation,
@@ -30,12 +31,19 @@ function TeamAcceptInvitationDialog({
   onOpenChange: (open: boolean) => void;
   onConfirm: (invitationId: string) => void;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const roleLabel = useRoleLabel();
   const { features } = usePlatformCapabilities();
-  const impactQuery = trpc.organization.invitationBillingImpact.useQuery(
-    { invitationId: invitation?.id ?? "" },
-    { enabled: features.billing && invitation !== null, refetchOnWindowFocus: false, retry: false },
+  const impactQuery = useQuery(
+    trpc.organization.invitationBillingImpact.queryOptions(
+      { invitationId: invitation?.id ?? "" },
+      {
+        enabled: features.billing && invitation !== null,
+        refetchOnWindowFocus: false,
+        retry: false,
+      },
+    ),
   );
   // If the check itself fails, warn anyway rather than let someone join unwarned.
   const cancelsPersonalSubscription =

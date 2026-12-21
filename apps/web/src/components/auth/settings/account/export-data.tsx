@@ -7,7 +7,8 @@ import { Spinner } from "@deniai/ui/components/spinner";
 import { useLocalizeError } from "@/hooks/use-localize-error";
 import { triggerDownload } from "@/lib/chat-export";
 import { formatAppDate } from "@/lib/format-date";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 /** How often the status is refetched while an export is being built. */
 const EXPORT_POLL_INTERVAL_MS = 4000;
@@ -25,45 +26,52 @@ function formatExportSize(bytes: number, locale: string) {
 }
 
 export function ExportData() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const locale = useLocale();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
-  const statusQuery = trpc.account.exportStatus.useQuery(undefined, {
-    // Only while the export is being built: stops once it is ready or failed.
-    refetchInterval: (query) =>
-      query.state.data?.status === "pending" ? EXPORT_POLL_INTERVAL_MS : false,
-  });
+  const queryClient = useQueryClient();
+  const statusQuery = useQuery(
+    trpc.account.exportStatus.queryOptions(undefined, {
+      // Only while the export is being built: stops once it is ready or failed.
+      refetchInterval: (query) =>
+        query.state.data?.status === "pending" ? EXPORT_POLL_INTERVAL_MS : false,
+    }),
+  );
   const latest = statusQuery.data ?? null;
 
-  const requestExport = trpc.account.requestExport.useMutation({
-    onSuccess: (result) => {
-      if (result.mode === "download") {
-        triggerDownload(
-          JSON.stringify(result.payload, null, 2),
-          result.fileName,
-          "application/json",
-        );
-        toast.success(t("Your data export has been downloaded."));
-        return;
-      }
-      // Shows the pending state (and starts polling) right away.
-      utils.account.exportStatus.setData(undefined, result.export);
-    },
-    onError: (error) => {
-      toast.error(localizeError(error, t("Failed to export account data.")));
-      void utils.account.exportStatus.invalidate();
-    },
-  });
+  const requestExport = useMutation(
+    trpc.account.requestExport.mutationOptions({
+      onSuccess: (result) => {
+        if (result.mode === "download") {
+          triggerDownload(
+            JSON.stringify(result.payload, null, 2),
+            result.fileName,
+            "application/json",
+          );
+          toast.success(t("Your data export has been downloaded."));
+          return;
+        }
+        // Shows the pending state (and starts polling) right away.
+        queryClient.setQueryData(trpc.account.exportStatus.queryKey(), result.export);
+      },
+      onError: (error) => {
+        toast.error(localizeError(error, t("Failed to export account data.")));
+        void queryClient.invalidateQueries(trpc.account.exportStatus.pathFilter());
+      },
+    }),
+  );
 
-  const downloadExport = trpc.account.exportDownloadUrl.useMutation({
-    // The file is served as a download, so the page stays open.
-    onSuccess: ({ url }) => window.location.assign(url),
-    onError: (error) => {
-      toast.error(localizeError(error, t("Failed to download the export.")));
-      void utils.account.exportStatus.invalidate();
-    },
-  });
+  const downloadExport = useMutation(
+    trpc.account.exportDownloadUrl.mutationOptions({
+      // The file is served as a download, so the page stays open.
+      onSuccess: ({ url }) => window.location.assign(url),
+      onError: (error) => {
+        toast.error(localizeError(error, t("Failed to download the export.")));
+        void queryClient.invalidateQueries(trpc.account.exportStatus.pathFilter());
+      },
+    }),
+  );
 
   const isBuilding = latest?.status === "pending";
   const isRequesting = requestExport.isPending || isBuilding;

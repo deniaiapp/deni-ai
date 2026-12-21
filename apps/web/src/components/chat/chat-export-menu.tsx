@@ -18,7 +18,8 @@ import {
   resolveExportMessages,
   triggerDownload,
 } from "@/lib/chat-export";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface ChatExportMenuProps {
   chatId: string;
@@ -27,8 +28,9 @@ interface ChatExportMenuProps {
 }
 
 export function ChatExportMenu({ chatId, messages, chatTitle }: ChatExportMenuProps) {
+  const trpc = useTRPC();
   const t = useExtracted();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [exporting, setExporting] = useState<"markdown" | "json" | "pdf" | null>(null);
   const filename = chatTitle ?? "chat";
@@ -38,7 +40,10 @@ export function ChatExportMenu({ chatId, messages, chatTitle }: ChatExportMenuPr
     resolveExportMessages(
       messages,
       // staleTime 0: a cached transcript would miss messages sent since the last export.
-      () => utils.chat.getChatTranscript.fetch({ id: chatId }, { staleTime: 0 }),
+      () =>
+        queryClient.fetchQuery(
+          trpc.chat.getChatTranscript.queryOptions({ id: chatId }, { staleTime: 0 }),
+        ),
       requireFullTranscript,
     );
 

@@ -2,7 +2,8 @@ import type { ChatStatus, UIMessage } from "ai";
 import { useEffect, useRef, useState } from "react";
 import { isChatCreationPending } from "@/lib/chat-creation";
 import { mergeServerWindow } from "@/lib/chat-messages";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient } from "@tanstack/react-query";
 
 /** Delay before re-reading the page after a failed recovery fetch (`fetch` does not retry). */
 const RECOVERY_RETRY_DELAY_MS = 1000;
@@ -18,6 +19,7 @@ export function useChatPageSync(params: {
   /** Called once the saved page has been read back after the generation ended. */
   onRecovered?: () => void;
 }) {
+  const trpc = useTRPC();
   const {
     id,
     status,
@@ -28,7 +30,7 @@ export function useChatPageSync(params: {
     setMessages,
     onRecovered,
   } = params;
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const lastRecoveredStatusRef = useRef<number | null>(null);
   const previousStatusRef = useRef(status);
   const [recoveryRetry, setRecoveryRetry] = useState(0);
@@ -55,8 +57,8 @@ export function useChatPageSync(params: {
 
     // The pane loaded this page (with the pending answer) moments ago, so a
     // cached read would still be fresh and return that same pending snapshot.
-    void utils.chat.getChatPage
-      .fetch({ id }, { staleTime: 0 })
+    void queryClient
+      .fetchQuery(trpc.chat.getChatPage.queryOptions({ id }, { staleTime: 0 }))
       .then((chat) => {
         settled = true;
         if (cancelled) {
@@ -113,6 +115,7 @@ export function useChatPageSync(params: {
       }
     };
   }, [
+    trpc,
     activeGenerationId,
     id,
     isStatusSuccess,
@@ -121,7 +124,7 @@ export function useChatPageSync(params: {
     recoveredAt,
     recoveryRetry,
     setMessages,
-    utils,
+    queryClient,
   ]);
 
   useEffect(() => {
@@ -135,12 +138,12 @@ export function useChatPageSync(params: {
       return;
     }
 
-    void utils.billing.usage.invalidate();
+    void queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
     // A request also settles when the chat's row could not be created. The
     // server has no page for it then, and refetching would replace the seeded
     // page with null, unmounting the prompt, its attachments and the error.
     if (!isChatCreationPending(id)) {
-      void utils.chat.getChatPage.invalidate({ id });
+      void queryClient.invalidateQueries(trpc.chat.getChatPage.queryFilter({ id }));
     }
-  }, [id, status, utils]);
+  }, [trpc, id, status, queryClient]);
 }

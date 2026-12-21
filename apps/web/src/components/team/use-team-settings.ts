@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "@/lib/navigation";
 import { useExtracted } from "use-intl";
 import { startTransition, useEffect, useState } from "react";
@@ -9,7 +9,7 @@ import type { TeamPlanId } from "@/lib/billing";
 import type { CancellationFeedback } from "@/lib/cancellation-feedback";
 import { useReloadCooldown } from "@/hooks/use-reload-cooldown";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import {
   isInvitation,
   isMember,
@@ -21,6 +21,7 @@ import { runWithLoading } from "@/lib/run-with-loading";
 import { createTeamSlug, escapeCsvCell, parseTokenLimit } from "./team-utils";
 
 export function useTeamSettings() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { push, replace } = useRouter();
@@ -132,17 +133,25 @@ export function useTeamSettings() {
     isReloading: isReloadingMembers,
     isCoolingDown: isMembersReloadCoolingDown,
   } = useReloadCooldown(() => refetchOrgDetails());
-  const createPortal = trpc.organization.createTeamPortalSession.useMutation();
-  const createTeamCheckout = trpc.organization.createTeamCheckoutSession.useMutation();
-  const changeTeamPlan = trpc.organization.changeTeamPlan.useMutation();
-  const cancelTeamPlanChange = trpc.organization.cancelTeamPlanChange.useMutation();
-  const cancelSub = trpc.organization.cancelTeamSubscription.useMutation();
-  const resumeSub = trpc.organization.resumeTeamSubscription.useMutation();
-  const updateTeamMaxMode = trpc.organization.updateTeamMaxModeEnabled.useMutation();
-  const updateTeamMaxModeDefaultPolicy =
-    trpc.organization.updateTeamMaxModeDefaultPolicy.useMutation();
-  const updateMemberMaxModePolicy = trpc.organization.updateTeamMemberMaxModePolicy.useMutation();
-  const utils = trpc.useUtils();
+  const createPortal = useMutation(trpc.organization.createTeamPortalSession.mutationOptions());
+  const createTeamCheckout = useMutation(
+    trpc.organization.createTeamCheckoutSession.mutationOptions(),
+  );
+  const changeTeamPlan = useMutation(trpc.organization.changeTeamPlan.mutationOptions());
+  const cancelTeamPlanChange = useMutation(
+    trpc.organization.cancelTeamPlanChange.mutationOptions(),
+  );
+  const cancelSub = useMutation(trpc.organization.cancelTeamSubscription.mutationOptions());
+  const resumeSub = useMutation(trpc.organization.resumeTeamSubscription.mutationOptions());
+  const updateTeamMaxMode = useMutation(
+    trpc.organization.updateTeamMaxModeEnabled.mutationOptions(),
+  );
+  const updateTeamMaxModeDefaultPolicy = useMutation(
+    trpc.organization.updateTeamMaxModeDefaultPolicy.mutationOptions(),
+  );
+  const updateMemberMaxModePolicy = useMutation(
+    trpc.organization.updateTeamMemberMaxModePolicy.mutationOptions(),
+  );
   const members = (orgDetailsData?.members ?? []).filter(isMember);
   const invitations = (orgDetailsData?.invitations ?? []).filter(isInvitation);
   const pendingInvitations = invitations.filter((inv) => inv.status === "pending");
@@ -151,13 +160,17 @@ export function useTeamSettings() {
   const isAdmin = currentUserRole === "admin" || isOwner;
   // The role comes from the member list, so admin-only UI is unknown until it loads.
   const isRoleLoading = orgDetailsLoading;
-  const teamBillingQuery = trpc.organization.teamBillingStatus.useQuery(
-    { organizationId: activeOrg?.id ?? "" },
-    { enabled: features.billing && Boolean(activeOrg?.id) && isAdmin },
+  const teamBillingQuery = useQuery(
+    trpc.organization.teamBillingStatus.queryOptions(
+      { organizationId: activeOrg?.id ?? "" },
+      { enabled: features.billing && Boolean(activeOrg?.id) && isAdmin },
+    ),
   );
-  const teamMaxModeQuery = trpc.organization.teamMaxModeSettings.useQuery(
-    { organizationId: activeOrg?.id ?? "" },
-    { enabled: features.billing && Boolean(activeOrg?.id) && isAdmin },
+  const teamMaxModeQuery = useQuery(
+    trpc.organization.teamMaxModeSettings.queryOptions(
+      { organizationId: activeOrg?.id ?? "" },
+      { enabled: features.billing && Boolean(activeOrg?.id) && isAdmin },
+    ),
   );
   // Back from a paid team credit checkout: the webhook may still be granting the credits.
   useEffect(() => {
@@ -167,24 +180,28 @@ export function useTeamSettings() {
     url.searchParams.delete("credits");
     window.history.replaceState(window.history.state, "", url);
     const timeout = setTimeout(
-      () => void utils.organization.teamMaxModeSettings.invalidate(),
+      () => void queryClient.invalidateQueries(trpc.organization.teamMaxModeSettings.pathFilter()),
       3_000,
     );
     return () => clearTimeout(timeout);
-  }, [t, utils]);
-  const teamPlansQuery = trpc.organization.teamPlans.useQuery(undefined, {
-    enabled: features.billing && Boolean(activeOrg?.id) && isAdmin,
-  });
-  const teamPlanEstimateQuery = trpc.organization.estimateTeamPlanChange.useQuery(
-    { organizationId: activeOrg?.id ?? "", planId: pendingTeamPlanId ?? "pro_team_monthly" },
-    {
-      enabled: features.billing && Boolean(activeOrg?.id) && pendingTeamPlanId !== null,
-      // The owner confirms this exact charge, so every open fetches a fresh preview.
-      staleTime: 0,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-      retry: false,
-    },
+  }, [trpc, t, queryClient]);
+  const teamPlansQuery = useQuery(
+    trpc.organization.teamPlans.queryOptions(undefined, {
+      enabled: features.billing && Boolean(activeOrg?.id) && isAdmin,
+    }),
+  );
+  const teamPlanEstimateQuery = useQuery(
+    trpc.organization.estimateTeamPlanChange.queryOptions(
+      { organizationId: activeOrg?.id ?? "", planId: pendingTeamPlanId ?? "pro_team_monthly" },
+      {
+        enabled: features.billing && Boolean(activeOrg?.id) && pendingTeamPlanId !== null,
+        // The owner confirms this exact charge, so every open fetches a fresh preview.
+        staleTime: 0,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        retry: false,
+      },
+    ),
   );
   const isChangePlanDialogOpen =
     pendingTeamPlanId !== null &&
@@ -621,7 +638,9 @@ export function useTeamSettings() {
     try {
       await cancelTeamPlanChange.mutateAsync({ organizationId: activeOrg.id });
       toast.success(t("The current team plan will renew."));
-      await utils.organization.teamBillingStatus.invalidate({ organizationId: activeOrg.id });
+      await queryClient.invalidateQueries(
+        trpc.organization.teamBillingStatus.queryFilter({ organizationId: activeOrg.id }),
+      );
     } catch (error) {
       console.error("Failed to cancel the team plan change", error);
       toast.error(localizeError(error, t("Failed to change team plan.")));
@@ -647,12 +666,16 @@ export function useTeamSettings() {
           : t("Team plan updated."),
       );
       await Promise.all([
-        utils.organization.teamBillingStatus.invalidate({ organizationId: activeOrg.id }),
-        utils.organization.teamPlans.invalidate(),
-        utils.organization.teamMaxModeSettings.invalidate({ organizationId: activeOrg.id }),
-        utils.billing.maxModeStatus.invalidate(),
-        utils.billing.status.invalidate(),
-        utils.billing.usage.invalidate(),
+        queryClient.invalidateQueries(
+          trpc.organization.teamBillingStatus.queryFilter({ organizationId: activeOrg.id }),
+        ),
+        queryClient.invalidateQueries(trpc.organization.teamPlans.pathFilter()),
+        queryClient.invalidateQueries(
+          trpc.organization.teamMaxModeSettings.queryFilter({ organizationId: activeOrg.id }),
+        ),
+        queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
+        queryClient.invalidateQueries(trpc.billing.status.pathFilter()),
+        queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
       ]);
     } catch (error) {
       console.error("Failed to change team plan", error);
@@ -693,22 +716,28 @@ export function useTeamSettings() {
       organizationId: activeOrg.id,
       feedback: cancelFeedback,
     });
-    utils.organization.teamBillingStatus.setData({ organizationId: activeOrg.id }, (current) =>
-      current
-        ? {
-            ...current,
-            status: result.status ?? "canceled",
-            cancelAt: result.cancelAt ?? current.cancelAt,
-            currentPeriodEnd: result.currentPeriodEnd ?? current.currentPeriodEnd,
-          }
-        : current,
+    queryClient.setQueryData(
+      trpc.organization.teamBillingStatus.queryKey({ organizationId: activeOrg.id }),
+      (current) =>
+        current
+          ? {
+              ...current,
+              status: result.status ?? "canceled",
+              cancelAt: result.cancelAt ?? current.cancelAt,
+              currentPeriodEnd: result.currentPeriodEnd ?? current.currentPeriodEnd,
+            }
+          : current,
     );
     await Promise.all([
-      utils.organization.teamBillingStatus.invalidate({ organizationId: activeOrg.id }),
-      utils.organization.teamMaxModeSettings.invalidate({ organizationId: activeOrg.id }),
-      utils.billing.maxModeStatus.invalidate(),
-      utils.billing.usage.invalidate(),
-      utils.billing.status.invalidate(),
+      queryClient.invalidateQueries(
+        trpc.organization.teamBillingStatus.queryFilter({ organizationId: activeOrg.id }),
+      ),
+      queryClient.invalidateQueries(
+        trpc.organization.teamMaxModeSettings.queryFilter({ organizationId: activeOrg.id }),
+      ),
+      queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
+      queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
+      queryClient.invalidateQueries(trpc.billing.status.pathFilter()),
     ]);
   }
 
@@ -718,11 +747,15 @@ export function useTeamSettings() {
       await resumeSub.mutateAsync({ organizationId: activeOrg.id });
       toast.success(t("Subscription resumed."));
       await Promise.all([
-        utils.organization.teamBillingStatus.invalidate({ organizationId: activeOrg.id }),
-        utils.organization.teamMaxModeSettings.invalidate({ organizationId: activeOrg.id }),
-        utils.billing.status.invalidate(),
-        utils.billing.maxModeStatus.invalidate(),
-        utils.billing.usage.invalidate(),
+        queryClient.invalidateQueries(
+          trpc.organization.teamBillingStatus.queryFilter({ organizationId: activeOrg.id }),
+        ),
+        queryClient.invalidateQueries(
+          trpc.organization.teamMaxModeSettings.queryFilter({ organizationId: activeOrg.id }),
+        ),
+        queryClient.invalidateQueries(trpc.billing.status.pathFilter()),
+        queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
+        queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
       ]);
     } catch (error) {
       console.error("Failed to resume", error);
@@ -736,9 +769,11 @@ export function useTeamSettings() {
       await updateTeamMaxMode.mutateAsync({ organizationId: activeOrg.id, enabled });
       toast.success(enabled ? t("Max Mode enabled.") : t("Max Mode disabled."));
       await Promise.all([
-        utils.organization.teamMaxModeSettings.invalidate({ organizationId: activeOrg.id }),
-        utils.billing.maxModeStatus.invalidate(),
-        utils.billing.usage.invalidate(),
+        queryClient.invalidateQueries(
+          trpc.organization.teamMaxModeSettings.queryFilter({ organizationId: activeOrg.id }),
+        ),
+        queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
+        queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
       ]);
     } catch (error) {
       console.error("Failed to update team Max Mode", error);
@@ -759,9 +794,11 @@ export function useTeamSettings() {
         ...input,
       });
       await Promise.all([
-        utils.organization.teamMaxModeSettings.invalidate({ organizationId: activeOrg.id }),
-        utils.billing.maxModeStatus.invalidate(),
-        utils.billing.usage.invalidate(),
+        queryClient.invalidateQueries(
+          trpc.organization.teamMaxModeSettings.queryFilter({ organizationId: activeOrg.id }),
+        ),
+        queryClient.invalidateQueries(trpc.billing.maxModeStatus.pathFilter()),
+        queryClient.invalidateQueries(trpc.billing.usage.pathFilter()),
       ]);
       toast.success(t("Member Max Mode policy updated."));
     } catch (error) {
@@ -781,7 +818,9 @@ export function useTeamSettings() {
         organizationId: activeOrg.id,
         ...input,
       });
-      await utils.organization.teamMaxModeSettings.invalidate({ organizationId: activeOrg.id });
+      await queryClient.invalidateQueries(
+        trpc.organization.teamMaxModeSettings.queryFilter({ organizationId: activeOrg.id }),
+      );
       toast.success(t("Default Max Mode policy updated."));
     } catch (error) {
       console.error("Failed to update default Max Mode policy", error);

@@ -31,29 +31,26 @@ vi.mock("@/hooks/use-localize-error", () => ({
     error.message ?? fallback,
 }));
 vi.mock("@/lib/trpc/react", () => ({
-  trpc: {
-    useUtils: () => ({
-      chat: {
-        getComparison: {
-          invalidate: async (input: { id: string }, filters: { refetchType: string }) => {
-            mocks.events.push(`stale comparison ${input.id} (refetch: ${filters.refetchType})`);
-          },
-        },
-        getComparisons: {
-          invalidate: async () => {
-            mocks.events.push("refresh list");
-          },
-        },
-      },
-    }),
+  useTRPC: () => ({
     chat: {
-      deleteComparison: {
-        useMutation: (options: MutationOptions) => {
-          mocks.mutation = options;
-          return { isPending: false, mutate: () => {} };
-        },
+      getComparison: {
+        queryFilter: (input: { id: string }) => ({ event: `stale comparison ${input.id}` }),
       },
+      getComparisons: { pathFilter: () => ({ event: "refresh list" }) },
+      deleteComparison: { mutationOptions: (options: MutationOptions) => options },
     },
+  }),
+}));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({
+    invalidateQueries: async ({ event, refetchType }: { event: string; refetchType?: string }) => {
+      mocks.events.push(refetchType ? `${event} (refetch: ${refetchType})` : event);
+    },
+  }),
+  useMutation: (options: MutationOptions) => {
+    mocks.mutation = options;
+    return { isPending: false, mutate: () => {} };
   },
 }));
 

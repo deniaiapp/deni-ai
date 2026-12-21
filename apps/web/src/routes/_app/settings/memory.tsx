@@ -18,18 +18,22 @@ import {
 import { SettingsPageShell } from "@/components/settings-page-shell";
 import { usePlatformCapabilities } from "@/components/platform-capabilities-provider";
 import { Card, CardDescription, CardHeader, CardTitle } from "@deniai/ui/components/card";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_app/settings/memory")({
   component: MemorySettingsPage,
 });
 
 function MemorySettingsPage() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { features } = usePlatformCapabilities();
-  const utils = trpc.useUtils();
-  const memoryQuery = trpc.memory.get.useQuery(undefined, { enabled: features.memory });
+  const queryClient = useQueryClient();
+  const memoryQuery = useQuery(
+    trpc.memory.get.queryOptions(undefined, { enabled: features.memory }),
+  );
   const [memoryUi, dispatchMemoryUi] = useReducer(memoryUiReducer, {
     profile: DEFAULT_PROFILE,
     instructionsDraft: "",
@@ -69,39 +73,45 @@ function MemorySettingsPage() {
     profileInitialized,
   ]);
 
-  const saveProfile = trpc.memory.upsertProfile.useMutation();
+  const saveProfile = useMutation(trpc.memory.upsertProfile.mutationOptions());
 
-  const addItem = trpc.memory.addItem.useMutation({
-    onSuccess: async () => {
-      dispatchMemoryUi({ type: "setNewMemory", value: "" });
-      await utils.memory.get.invalidate();
-      toast.success(t("Memory added."));
-    },
-    onError: (error) => {
-      toast.error(localizeError(error, t("Failed to add memory.")));
-    },
-  });
+  const addItem = useMutation(
+    trpc.memory.addItem.mutationOptions({
+      onSuccess: async () => {
+        dispatchMemoryUi({ type: "setNewMemory", value: "" });
+        await queryClient.invalidateQueries(trpc.memory.get.pathFilter());
+        toast.success(t("Memory added."));
+      },
+      onError: (error) => {
+        toast.error(localizeError(error, t("Failed to add memory.")));
+      },
+    }),
+  );
 
-  const deleteItem = trpc.memory.deleteItem.useMutation({
-    onSuccess: async () => {
-      await utils.memory.get.invalidate();
-      toast.success(t("Memory removed."));
-    },
-    onError: (error) => {
-      toast.error(localizeError(error, t("Failed to remove memory.")));
-    },
-  });
+  const deleteItem = useMutation(
+    trpc.memory.deleteItem.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries(trpc.memory.get.pathFilter());
+        toast.success(t("Memory removed."));
+      },
+      onError: (error) => {
+        toast.error(localizeError(error, t("Failed to remove memory.")));
+      },
+    }),
+  );
 
-  const clearItems = trpc.memory.clearItems.useMutation({
-    onSuccess: async () => {
-      dispatchMemoryUi({ type: "setClearDialogOpen", value: false });
-      await utils.memory.get.invalidate();
-      toast.success(t("All saved memories cleared."));
-    },
-    onError: (error) => {
-      toast.error(localizeError(error, t("Failed to clear memories.")));
-    },
-  });
+  const clearItems = useMutation(
+    trpc.memory.clearItems.mutationOptions({
+      onSuccess: async () => {
+        dispatchMemoryUi({ type: "setClearDialogOpen", value: false });
+        await queryClient.invalidateQueries(trpc.memory.get.pathFilter());
+        toast.success(t("All saved memories cleared."));
+      },
+      onError: (error) => {
+        toast.error(localizeError(error, t("Failed to clear memories.")));
+      },
+    }),
+  );
 
   const persistProfileInstant = (nextProfile: ProfileState) => {
     dispatchMemoryUi({ type: "setProfile", profile: nextProfile });
@@ -127,7 +137,7 @@ function MemorySettingsPage() {
     saveProfile.mutate(nextProfile, {
       onSuccess: async () => {
         dispatchMemoryUi({ type: "setProfile", profile: nextProfile });
-        await utils.memory.get.invalidate();
+        await queryClient.invalidateQueries(trpc.memory.get.pathFilter());
         toast.success(t("Personalization saved."));
       },
       onError: (error) => {

@@ -15,7 +15,8 @@ import {
 } from "@deniai/ui/components/select";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { useLocalizeError } from "@/hooks/use-localize-error";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 const projectColorClass: Record<string, string> = {
   amber: "bg-amber-500",
@@ -128,45 +129,54 @@ function ProjectListRow({
 }
 
 export function ProjectsSettingsPage() {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { push } = useRouter();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [createScope, setCreateScope] = useState("__personal__");
-  const projectsQuery = trpc.projects.list.useQuery({ includeArchived: true });
-  const orgsQuery = trpc.projects.organizations.useQuery();
+  const projectsQuery = useQuery(trpc.projects.list.queryOptions({ includeArchived: true }));
+  const orgsQuery = useQuery(trpc.projects.organizations.queryOptions());
 
   const invalidate = async () => {
-    await utils.projects.list.invalidate();
+    await queryClient.invalidateQueries(trpc.projects.list.pathFilter());
   };
 
-  const createProject = trpc.projects.create.useMutation({
-    onSuccess: async (project) => {
-      await invalidate();
-      if (project?.id) {
-        push(`/projects/${project.id}`);
-      }
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const createProject = useMutation(
+    trpc.projects.create.mutationOptions({
+      onSuccess: async (project) => {
+        await invalidate();
+        if (project?.id) {
+          push(`/projects/${project.id}`);
+        }
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
-  const archiveProject = trpc.projects.archive.useMutation({
-    onSuccess: () => {
-      void invalidate();
-    },
-  });
+  const archiveProject = useMutation(
+    trpc.projects.archive.mutationOptions({
+      onSuccess: () => {
+        void invalidate();
+      },
+    }),
+  );
 
-  const restoreProject = trpc.projects.restore.useMutation({
-    onSuccess: () => {
-      void invalidate();
-    },
-  });
+  const restoreProject = useMutation(
+    trpc.projects.restore.mutationOptions({
+      onSuccess: () => {
+        void invalidate();
+      },
+    }),
+  );
 
-  const deleteProject = trpc.projects.delete.useMutation({
-    onSuccess: () => {
-      void invalidate();
-    },
-  });
+  const deleteProject = useMutation(
+    trpc.projects.delete.mutationOptions({
+      onSuccess: () => {
+        void invalidate();
+      },
+    }),
+  );
 
   const handleCreateProject = () => {
     createProject.mutate({

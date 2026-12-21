@@ -1,6 +1,6 @@
 import { authQueryKeys } from "@better-auth-ui/core";
 import { useAuth, useAuthPlugin, useDeleteUser, useListAccounts } from "@better-auth-ui/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { Link } from "@/lib/navigation";
 import { useExtracted } from "use-intl";
@@ -25,7 +25,7 @@ import { Input } from "@deniai/ui/components/input";
 import { Label } from "@deniai/ui/components/label";
 import { Spinner } from "@deniai/ui/components/spinner";
 import { deleteUserPlugin } from "@/lib/auth/delete-user-plugin";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 import { cn } from "@/lib/utils";
 
 export type DeleteAccountProps = {
@@ -36,6 +36,7 @@ export type DeleteAccountProps = {
  * Danger-zone card to delete the authenticated account, with a confirmation dialog and toasts.
  */
 export function DeleteAccount({ className }: DeleteAccountProps) {
+  const trpc = useTRPC();
   const { authClient, basePaths, localization, viewPaths, navigate } = useAuth();
   const t = useExtracted();
   const localizeError = useLocalizeError();
@@ -49,10 +50,12 @@ export function DeleteAccount({ className }: DeleteAccountProps) {
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [password, setPassword] = useState("");
-  const deletionStatus = trpc.billing.accountDeletionStatus.useQuery(undefined, {
-    enabled: confirmOpen,
-    refetchOnMount: "always",
-  });
+  const deletionStatus = useQuery(
+    trpc.billing.accountDeletionStatus.queryOptions(undefined, {
+      enabled: confirmOpen,
+      refetchOnMount: "always",
+    }),
+  );
 
   const hasCredentialAccount = accounts?.some((account) => account.providerId === "credential");
   const needsPassword = !sendDeleteAccountVerification && hasCredentialAccount;

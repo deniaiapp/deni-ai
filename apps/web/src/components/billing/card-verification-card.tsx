@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { stripeJsPromise } from "@/lib/stripe-js";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
 
 import { runWithLoading } from "@/lib/run-with-loading";
 import { USAGE_POOL_USD, VERIFIED_FREE_POOL_USD } from "@deniai/billing";
@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from "@deniai/ui/components/dialog";
 import { Spinner } from "@deniai/ui/components/spinner";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 
 type Props = {
   isFreeTier: boolean;
@@ -114,17 +115,20 @@ function CardActions({
   dialogOpen: boolean;
   setDialogOpen: (open: boolean) => void;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
-  const utils = trpc.useUtils();
-  const removeCard = trpc.billing.removeVerifiedCard.useMutation({
-    onSuccess: async () => {
-      toast.success(t("Card removed."));
-      await utils.billing.usage.invalidate();
-      await utils.billing.status.invalidate();
-    },
-    onError: (error) => toast.error(localizeError(error)),
-  });
+  const queryClient = useQueryClient();
+  const removeCard = useMutation(
+    trpc.billing.removeVerifiedCard.mutationOptions({
+      onSuccess: async () => {
+        toast.success(t("Card removed."));
+        await queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.status.pathFilter());
+      },
+      onError: (error) => toast.error(localizeError(error)),
+    }),
+  );
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -180,10 +184,11 @@ function CardSetupDialog({
 }
 
 function CardSetupIntentLoader({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const { resolvedTheme } = useTheme();
-  const createIntent = trpc.billing.createCardSetupIntent.useMutation();
+  const createIntent = useMutation(trpc.billing.createCardSetupIntent.mutationOptions());
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
 
@@ -244,12 +249,13 @@ function CardSetupForm({
   paymentIntentId: string;
   onDone: () => void;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const localizeError = useLocalizeError();
   const stripe = useStripe();
   const elements = useElements();
-  const utils = trpc.useUtils();
-  const confirmSetup = trpc.billing.confirmCardSetup.useMutation();
+  const queryClient = useQueryClient();
+  const confirmSetup = useMutation(trpc.billing.confirmCardSetup.mutationOptions());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -277,8 +283,8 @@ function CardSetupForm({
             ? t("Card verified (prepaid).")
             : t("Card verified. Free tier boosted."),
         );
-        await utils.billing.usage.invalidate();
-        await utils.billing.status.invalidate();
+        await queryClient.invalidateQueries(trpc.billing.usage.pathFilter());
+        await queryClient.invalidateQueries(trpc.billing.status.pathFilter());
         onDone();
       } catch (err) {
         setError(localizeError(err, t("Failed to confirm card.")));

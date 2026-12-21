@@ -26,7 +26,8 @@ import { CHAT_OLDER_MESSAGE_COUNT, mergeMessageWindow } from "@/lib/chat-message
 import type { QuestionnaireToolOutput } from "@deniai/ai/tools/questionnaire";
 import { defaultModel, getPreferredReasoningEffort, type ReasoningEffort } from "@deniai/ai/models";
 import { GA_ID } from "@/lib/constants";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 const ArtifactPreviewPanel = dynamic(
   () => import("@/components/chat/artifact-preview-panel").then((mod) => mod.ArtifactPreviewPanel),
@@ -163,6 +164,7 @@ export function ChatInterface({
   initialModel = null,
   isActive = true,
 }: ChatInterfaceProps) {
+  const trpc = useTRPC();
   const session = authClient.useSession();
   const isAnonymous = Boolean(session.data?.user?.isAnonymous);
   const [input, setInput] = useState("");
@@ -172,7 +174,7 @@ export function ChatInterface({
   const [proModeOverride, setProMode] = useState<boolean | null>(null);
   const [fastModeOverride, setFastMode] = useState<boolean | null>(null);
   const [deepResearchOverride, setDeepResearch] = useState<boolean | null>(null);
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const { availableModels, platformCapabilities } = useAvailableModels();
   const { features } = platformCapabilities;
   const billingDisabled = !features.billing;
@@ -250,11 +252,13 @@ export function ChatInterface({
     isLoadingOlderRef.current = true;
     setIsLoadingOlder(true);
     try {
-      const page = await utils.chat.getOlderMessages.fetch({
-        id,
-        beforeIndex: oldestIndexRef.current,
-        limit: CHAT_OLDER_MESSAGE_COUNT,
-      });
+      const page = await queryClient.fetchQuery(
+        trpc.chat.getOlderMessages.queryOptions({
+          id,
+          beforeIndex: oldestIndexRef.current,
+          limit: CHAT_OLDER_MESSAGE_COUNT,
+        }),
+      );
       oldestIndexRef.current = page.oldestIndex;
       hasMoreRef.current = page.hasMore;
       setHasMore(page.hasMore);
@@ -263,7 +267,7 @@ export function ChatInterface({
       isLoadingOlderRef.current = false;
       setIsLoadingOlder(false);
     }
-  }, [id, setMessages, utils.chat.getOlderMessages]);
+  }, [id, queryClient, setMessages, trpc]);
 
   // A conversation reopens with its own model while the plan still offers it.
   const chatModel =
@@ -295,7 +299,7 @@ export function ChatInterface({
     availableModelValues,
     sendMessage,
     onMessageSent: () => {
-      void utils.chat.getChats.invalidate();
+      void queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
     },
     onDraft: setInput,
   });
@@ -368,16 +372,18 @@ export function ChatInterface({
     status !== "streaming" &&
     status !== "submitted" &&
     (isRecoveringStream || isPendingMessage(lastMessage));
-  const chatStatusQuery = trpc.chat.getChatStatus.useQuery(
-    { id },
-    {
-      enabled: isWaitingForResponse,
-      staleTime: 0,
-      refetchOnMount: "always",
-      refetchOnReconnect: true,
-      refetchIntervalInBackground: true,
-      refetchInterval: isWaitingForResponse ? 1000 : false,
-    },
+  const chatStatusQuery = useQuery(
+    trpc.chat.getChatStatus.queryOptions(
+      { id },
+      {
+        enabled: isWaitingForResponse,
+        staleTime: 0,
+        refetchOnMount: "always",
+        refetchOnReconnect: true,
+        refetchIntervalInBackground: true,
+        refetchInterval: isWaitingForResponse ? 1000 : false,
+      },
+    ),
   );
 
   useChatPageSync({
@@ -418,7 +424,7 @@ export function ChatInterface({
       usageTier,
       sendMessage,
       invalidateChats: () => {
-        void utils.chat.getChats.invalidate();
+        void queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
       },
       setInput,
     });
@@ -439,7 +445,7 @@ export function ChatInterface({
             usageTier,
             sendMessage,
             invalidateChats: () => {
-              void utils.chat.getChats.invalidate();
+              void queryClient.invalidateQueries(trpc.chat.getChats.pathFilter());
             },
             setInput: () => undefined,
           }),
@@ -471,7 +477,7 @@ export function ChatInterface({
     return indexMap;
   }, [messages]);
 
-  const { mutate: saveChatModel } = trpc.chat.setChatModel.useMutation();
+  const { mutate: saveChatModel } = useMutation(trpc.chat.setChatModel.mutationOptions());
   const startNewChat = useGoToNewChat();
   const handleNewChat = useCallback(() => startNewChat(), [startNewChat]);
   const handleModelChange = useCallback(

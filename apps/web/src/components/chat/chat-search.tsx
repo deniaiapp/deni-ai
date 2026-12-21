@@ -12,7 +12,8 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@deniai/ui/components/command";
-import { trpc } from "@/lib/trpc/react";
+import { useTRPC } from "@/lib/trpc/react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 
 function normalizeTags(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -29,15 +30,18 @@ export function ChatSearch({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const trpc = useTRPC();
   const t = useExtracted();
   const router = useRouter();
-  const { data } = trpc.chat.getChats.useQuery(undefined, {
-    enabled: open,
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const { data } = useQuery(
+    trpc.chat.getChats.queryOptions(undefined, {
+      enabled: open,
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+    }),
+  );
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   // Warm route shell + first chat page payload for SPA host.
   useEffect(() => {
@@ -48,9 +52,9 @@ export function ChatSearch({
     const firstId = data?.[0]?.id;
     if (firstId) {
       router.prefetch(`/chat/${firstId}`);
-      void utils.chat.getChatPage.prefetch({ id: firstId });
+      void queryClient.prefetchQuery(trpc.chat.getChatPage.queryOptions({ id: firstId }));
     }
-  }, [open, data, router, utils.chat.getChatPage]);
+  }, [open, data, queryClient, router, trpc]);
 
   // Parent AppShell closes this dialog on pathname changes.
   const handleSelect = (href: string) => {
