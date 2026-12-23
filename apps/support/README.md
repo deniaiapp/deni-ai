@@ -114,7 +114,8 @@ pnpm run db:migrate:dev
 Production runs on minidock as the `support` app, built from
 `apps/support/Dockerfile` with the monorepo root as the build context (port 3000,
 domain support.deniai.app). Set the support variables above as runtime
-environment variables; no build arguments are needed. Schema changes: run
+environment variables; no build arguments are needed. The image can also come
+from GitHub Actions (`docs/production-images.md` in the monorepo root). Schema changes: run
 `pnpm run db:migrate` against the production database (`DATABASE_URL`) before
 the deploy that needs them. The `support` schema keeps its own journal
 (`support.__drizzle_migrations`), separate from the web app's migrations.

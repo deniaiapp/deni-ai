@@ -108,7 +108,8 @@ e.g. an uncommitted `apps/web/messages/en.json` change), the Playwright
 end-to-end tests of `apps/web` against a `postgres:18` service, and a job that runs
 `drizzle-kit generate` for `@deniai/db` offline and fails on
 pending migrations. `react-doctor.yml` scans `apps/web` when the web app or a
-package changes; `claude.yaml` answers `@claude` mentions. Renovate reads the
+package changes; `production-images.yml` builds the production images on pushes to
+`master` (`docs/production-images.md`). `claude.yaml` answers `@claude` mentions. Renovate reads the
 root `renovate.json`.
 
 ## Verification
