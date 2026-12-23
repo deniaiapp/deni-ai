@@ -1,0 +1,159 @@
+# Builds the production images of apps/web and apps/support, pushes them to ghcr.io and
+# tells minidock to pull and start them. Setup and cutover: docs/production-images.md.
+#
+# - Push to `master`: builds the apps whose files changed since their published image.
+# - Manual run on `master`: builds both.
+# - Pull request that touches this file or a Dockerfile: builds without publishing.
+
+name: Production images
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+    paths:
+      - ".github/workflows/production-images.yml"
+      - "apps/web/Dockerfile*"
+      - "apps/support/Dockerfile*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Image (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: web
+            service: deni-ai
+            secret: MINIDOCK_DENI_AI_SECRET
+          - app: support
+            service: support
+            secret: MINIDOCK_SUPPORT_SECRET
+    # A running release is never cancelled. A waiting one may be replaced by a newer commit:
+    # changes are compared with the published image, so nothing is missed.
+    concurrency:
+      group: production-image-${{ matrix.app }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      APP: ${{ matrix.app }}
+      IMAGE: ghcr.io/deniaiapp/deni-ai-${{ matrix.app }}
+      HOOK: https://minidock.deniai.app/hooks/${{ matrix.service }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Log in to ghcr.io
+        if: env.PUBLISH == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Decide whether to build
+        id: plan
+        run: |
+          build() { echo "build=$1" >> "$GITHUB_OUTPUT"; echo "::notice title=$APP::$2"; exit 0; }
+
+          if [ "$PUBLISH" != true ]; then build true "Test build, nothing is published"; fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then build true "Manual run"; fi
+
+          published=$(docker buildx imagetools inspect "$IMAGE:production" --format '{{json .Image}}' 2>/dev/null |
+            jq -r '[.. | .Labels? // empty | .["org.opencontainers.image.revision"] // empty][0] // ""' || true)
+          if [ -z "$published" ]; then build true "No published image yet"; fi
+          if ! git merge-base --is-ancestor "$published" "$GITHUB_SHA"; then
+            build false "Skipped: the published image ($published) is not older than this commit"
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then build true "Re-run"; fi
+          # Everything the Dockerfiles copy into the build.
+          if git diff --quiet "$published" "$GITHUB_SHA" -- \
+            package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json \
+            'apps/*/package.json' 'services/*/package.json' packages "apps/$APP" \
+            .github/workflows/production-images.yml; then
+            build false "Skipped: no change since the published image ($published)"
+          fi
+          build true "Changed since $published"
+
+      # The public values are baked into the browser bundle, so an image without them would
+      # start and pass the health check with sign-in and payments broken.
+      - name: Check the build settings
+        if: steps.plan.outputs.build == 'true' && env.PUBLISH == 'true' && matrix.app == 'web'
+        env:
+          NEXT_PUBLIC_BETTER_AUTH_URL: ${{ vars.NEXT_PUBLIC_BETTER_AUTH_URL }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          missing=0
+          for name in NEXT_PUBLIC_BETTER_AUTH_URL NEXT_PUBLIC_TURNSTILE_SITE_KEY NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::Repository variable $name is not set"; missing=1; fi
+          done
+          for name in NEXT_PUBLIC_SENTRY_DSN SENTRY_ORG SENTRY_PROJECT SENTRY_AUTH_TOKEN; do
+            if [ -z "${!name}" ]; then echo "::warning::$name is not set: Sentry reports or source maps will be missing"; fi
+          done
+          exit $missing
+
+      # No layer cache: a fresh install takes seconds here, about as long as restoring it would.
+      - name: Build
+        if: steps.plan.outputs.build == 'true'
+        env:
+          NEXT_PUBLIC_BETTER_AUTH_URL: ${{ vars.NEXT_PUBLIC_BETTER_AUTH_URL }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_BILLING_DISABLED: ${{ vars.NEXT_PUBLIC_BILLING_DISABLED }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          # Only for published images: a test build must not upload source maps.
+          SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.SENTRY_AUTH_TOKEN || '' }}
+        run: |
+          args=()
+          if [ "$APP" = web ]; then
+            for name in NEXT_PUBLIC_BETTER_AUTH_URL NEXT_PUBLIC_TURNSTILE_SITE_KEY \
+              NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY NEXT_PUBLIC_BILLING_DISABLED NEXT_PUBLIC_SENTRY_DSN \
+              SENTRY_ORG SENTRY_PROJECT; do
+              args+=(--build-arg "$name")
+            done
+            if [ -n "$SENTRY_AUTH_TOKEN" ]; then args+=(--secret id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN); fi
+          fi
+          docker build --progress=plain --provenance=false \
+            --file "apps/$APP/Dockerfile" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGE:sha-$GITHUB_SHA" --tag "$IMAGE:production" \
+            "${args[@]}" .
+
+      - name: Push
+        if: steps.plan.outputs.build == 'true' && env.PUBLISH == 'true'
+        run: |
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:production"
+
+      - name: Deploy
+        if: steps.plan.outputs.build == 'true'
+        env:
+          MINIDOCK_SECRET: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets[matrix.secret] || '' }}
+        run: |
+          if [ -n "$MINIDOCK_SECRET" ]; then
+            curl -fsS --max-time 30 --retry 3 -X POST -H "Authorization: Bearer $MINIDOCK_SECRET" "$HOOK"
+            exit
+          fi
+          # Not switched over yet, or a test build: only check that minidock can be reached from
+          # here. It answers 401 without a secret; anything else is Cloudflare or an outage.
+          status=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$HOOK" || true)
+          if [ "$status" = 401 ]; then
+            echo "::notice title=$APP::Not deployed (no minidock secret); the webhook is reachable"
+          else
+            echo "::warning title=$APP::Not deployed; the webhook answered $status instead of 401, so deploys from here would fail"
+          fi

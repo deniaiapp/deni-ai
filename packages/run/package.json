@@ -19,11 +19,11 @@
     "email:unlinked-exports": "tsx scripts/email-unlinked-exports.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/client-s3": "^3.1196.0",
     "@deniai/ai": "workspace:*",
     "@deniai/billing": "workspace:*",
     "@deniai/db": "workspace:*",
-    "ai": "^7.1.17",
+    "ai": "^7.1.18",
     "discord.js": "^14.28.1",
     "e2b": "^2.68.0",
     "emoji-regex": "^11.0.0",
