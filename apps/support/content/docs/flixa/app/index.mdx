@@ -12,7 +12,7 @@ Each thread uses one provider:
 - **Agents on your computer**: Codex, Claude Code, Antigravity, OpenCode, Grok Build, Pi, and other ACP agents, each with its own sign-in.
 - **API keys**: Anthropic, OpenAI, Google Gemini, OpenRouter, or an OpenAI-compatible server, with your own key.
 
-The app is open source and collects nothing: no analytics, crash reports, or automatic update checks.
+The app is open source and collects nothing: no analytics and no crash reports. It checks for updates by itself only if you turn that on.
 
 <Callout title="Sign in with a Deni AI account">
   Deni AI Flixa works on every plan, but guest accounts can't use it. Sign in with a permanent account first.
@@ -45,8 +45,40 @@ The builds aren't signed with a paid developer certificate, so Windows and macOS
 | macOS | Open the `.dmg` and drag the app into **Applications**. Open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. |
 | Linux | Make the AppImage executable (`chmod +x Flixa-App-*.AppImage`) and run it. |
 
-The app doesn't update itself, and it never checks for updates by itself. **Settings › About › Check for updates** looks for a newer release when you click it: the click asks GitHub for the public list of releases and sends nothing about you.
-To update, install the new release from the release page over the one you have. Your threads, projects, and settings stay.
+## Update the app and your agents
+
+From version 0.15.0, **Settings › Updates** updates the app and the coding agents on your computer. Nothing is installed until you click.
+
+### The app
+
+1. Open **Settings › Updates** and click **Check for updates**.
+2. If there's a newer version, click **Install and restart**.
+
+The app downloads the installer from GitHub, checks its size and SHA-256 against the ones GitHub lists, replaces itself, and restarts. Your threads, projects, and settings stay.
+
+If this copy of the app can't replace itself, for example because it runs from its disk image, you get **Open the release page** instead. Install the new release from there over the one you have.
+
+<Callout title="Updating from a version before 0.15.0">
+  Older versions can't install an update. Download the new release from [deniai.app/flixa-app](https://deniai.app/flixa-app) and install it over the one you have.
+</Callout>
+
+### Coding agents
+
+**Coding agents** on the same page lists the ones installed on your computer, with their versions: Codex, Claude Code, Antigravity, OpenCode, Grok Build, and Pi.
+**Check for updates** there looks for newer versions, and the update button beside an agent runs the command shown under its name: the package manager it was installed with, or the agent's own updater. **Update all** updates every agent that has a newer version.
+Where no command is shown, update the agent the way you installed it.
+
+An update doesn't start while a thread it would interrupt is running.
+
+### Check automatically
+
+Two switches on the page, both off by default, make the app check when it starts and once a day:
+
+- **Check for app updates automatically**
+- **Check for agent updates automatically**
+
+When a check finds something, the sidebar says so above **Settings**. Installing it still takes your click.
+[Privacy and network traffic](/en/flixa/app/privacy#what-the-app-connects-to) lists what each check contacts.
 
 ## Sign in
 
@@ -148,6 +180,14 @@ See [opencode](/en/flixa/external-tools/opencode) for the other ways to set Open
 **Windows or macOS won't open the app**
 
 The builds aren't signed with a paid certificate. Follow the steps under [Install](#install).
+
+**There's no "Updates" in Settings**
+
+You have a version before 0.15.0. Install the new release by hand: see [Update the app and your agents](#update-the-app-and-your-agents).
+
+**An agent has the same version after an update**
+
+The package manager may be holding back a recent release. Try again later.
 
 **The authorization page says "Sign in required"**
 

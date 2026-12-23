@@ -3,7 +3,9 @@ title: Privacy and network traffic in Flixa App
 description: What Flixa App sends and where, what the agents it starts are told not to send, and where your threads, keys, and images are stored.
 ---
 
-Flixa App collects nothing. There's no analytics, usage tracking, crash reporting, error reporting, or automatic update check. The app is open source, and its tests fail if such a package or call is added.
+Flixa App collects nothing. There's no analytics, usage tracking, crash reporting, or error reporting. The app is open source, and its tests fail if such a package or call is added.
+
+It checks for updates when you click **Check for updates** in **Settings › Updates**. Two switches there, both off by default, make it check by itself when it starts and once a day: one for the app, one for the coding agents. Nothing is installed without your click.
 
 ## What the app connects to
 
@@ -17,7 +19,10 @@ Network traffic is limited to what you ask for.
 | You open the pull requests | GitHub, through your own GitHub CLI and its sign-in. The app holds no GitHub token. |
 | You click **Push and create** | The repository's remote, through your own `git`, then GitHub through the GitHub CLI |
 | You click **Install Claude Code** | Anthropic's own installer, which downloads Claude Code. The app sends nothing. |
-| You click **Check for updates** | GitHub: one anonymous read of the public release list. No version, identifier, or token is sent. |
+| The app checks for its own updates | GitHub: one anonymous read of the public release list. No version, identifier, or token is sent. |
+| The app checks for agent updates | The npm registry, Google's release list for Antigravity, and Grok Build's own `grok update --check`, for the agents you have installed. The app sends no installed version. |
+| You click **Install and restart** | GitHub, to download the release's installer |
+| You update an agent | Whatever the command shown there calls: npm, pnpm, or Bun, or the agent's own updater |
 | You click a link | Your default browser |
 | You turn on **Remote access** | Nothing. The app then listens on the one address you pick, and your paired devices connect to it. |
 | You click **Get a Tailscale certificate** | Whatever your own Tailscale calls to get the certificate. The app sends nothing. |
