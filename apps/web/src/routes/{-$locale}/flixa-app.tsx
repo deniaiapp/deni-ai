@@ -151,7 +151,9 @@ function FlixaAppPage() {
     t("Use Deni AI Flixa, Claude Code, Codex, ACP agents or your own API keys, one per thread."),
     t("Every risky step is shown for approval, with four approval modes."),
     t("See what each turn changed, and rewind a thread together with its files."),
-    t("No telemetry: no analytics, crash reports or update checks."),
+    t(
+      "No telemetry: no analytics or crash reports. It checks for updates by itself only if you turn that on.",
+    ),
   ];
 
   const install = [
@@ -257,7 +259,7 @@ function FlixaAppPage() {
         </ul>
         <p className="mt-6 text-sm text-muted-foreground">
           {t(
-            "The app does not update itself. To update, install a newer release over the one you have; your threads and settings stay.",
+            "From version 0.15.0, you can update the app from Settings › Updates. To update an older version, install a newer release over the one you have. Your threads and settings stay either way.",
           )}{" "}
           <a
             href={SOURCE_URL}
