@@ -3,10 +3,10 @@
 `.github/workflows/production-images.yml` builds the production images on GitHub Actions
 and pushes them to ghcr.io; minidock only pulls and starts them.
 
-| App (minidock service)          | Image                                        |
-| ------------------------------- | -------------------------------------------- |
-| `deni-ai` (deniai.app)          | `ghcr.io/deniaiapp/deni-ai-web:production`     |
-| `support` (support.deniai.app)  | `ghcr.io/deniaiapp/deni-ai-support:production` |
+| App (minidock service)         | Image                                          |
+| ------------------------------ | ---------------------------------------------- |
+| `deni-ai` (deniai.app)         | `ghcr.io/deniaiapp/deni-ai-web:production`     |
+| `support` (support.deniai.app) | `ghcr.io/deniaiapp/deni-ai-support:production` |
 
 A push to `master` builds the apps whose files changed since their published image (read
 from its `org.opencontainers.image.revision` label), pushes `production` and
@@ -23,14 +23,14 @@ Deliveries.
 Repository variables (Settings → Secrets and variables → Actions → Variables). Use the
 values of the `deni-ai` app's Build-time Arguments in minidock:
 
-| Variable                             | Without it                         |
-| ------------------------------------ | ---------------------------------- |
-| `NEXT_PUBLIC_BETTER_AUTH_URL`        | The build stops                    |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`     | The build stops                    |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | The build stops                    |
-| `NEXT_PUBLIC_SENTRY_DSN`             | Warning: no browser error reports  |
-| `SENTRY_ORG`, `SENTRY_PROJECT`       | Warning: no source maps in Sentry  |
-| `NEXT_PUBLIC_BILLING_DISABLED`       | Optional                           |
+| Variable                             | Without it                        |
+| ------------------------------------ | --------------------------------- |
+| `NEXT_PUBLIC_BETTER_AUTH_URL`        | The build stops                   |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`     | The build stops                   |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | The build stops                   |
+| `NEXT_PUBLIC_SENTRY_DSN`             | Warning: no browser error reports |
+| `SENTRY_ORG`, `SENTRY_PROJECT`       | Warning: no source maps in Sentry |
+| `NEXT_PUBLIC_BILLING_DISABLED`       | Optional                          |
 
 Repository secrets:
 
