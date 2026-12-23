@@ -1,5 +1,5 @@
 # Builds the production images of apps/web and apps/support, pushes them to ghcr.io and
-# tells minidock to pull and start them. Setup and cutover: docs/production-images.md.
+# asks minidock to pull and start them. Setup and cutover: docs/production-images.md.
 #
 # - Push to `master`: builds the apps whose files changed since their published image.
 # - Manual run on `master`: builds both.
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # sends the repository dispatch that deploys
   packages: write
 
 jobs:
@@ -29,13 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: web
-            service: deni-ai
-            secret: MINIDOCK_DENI_AI_SECRET
-          - app: support
-            service: support
-            secret: MINIDOCK_SUPPORT_SECRET
+        app: [web, support]
     # A running release is never cancelled. A waiting one may be replaced by a newer commit:
     # changes are compared with the published image, so nothing is missed.
     concurrency:
@@ -44,7 +38,6 @@ jobs:
     env:
       APP: ${{ matrix.app }}
       IMAGE: ghcr.io/deniaiapp/deni-ai-${{ matrix.app }}
-      HOOK: https://minidock.deniai.app/hooks/${{ matrix.service }}
       PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
     steps:
       - uses: actions/checkout@v7
@@ -140,20 +133,12 @@ jobs:
           docker push "$IMAGE:sha-$GITHUB_SHA"
           docker push "$IMAGE:production"
 
+      # GitHub passes this on to minidock through its GitHub App. Calling minidock from here
+      # does not work: Cloudflare's Bot Fight Mode challenges requests from Actions runners.
       - name: Deploy
-        if: steps.plan.outputs.build == 'true'
+        if: steps.plan.outputs.build == 'true' && env.PUBLISH == 'true'
         env:
-          MINIDOCK_SECRET: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets[matrix.secret] || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$MINIDOCK_SECRET" ]; then
-            curl -fsS --max-time 30 --retry 3 -X POST -H "Authorization: Bearer $MINIDOCK_SECRET" "$HOOK"
-            exit
-          fi
-          # Not switched over yet, or a test build: only check that minidock can be reached from
-          # here. It answers 401 without a secret; anything else is Cloudflare or an outage.
-          status=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$HOOK" || true)
-          if [ "$status" = 401 ]; then
-            echo "::notice title=$APP::Not deployed (no minidock secret); the webhook is reachable"
-          else
-            echo "::warning title=$APP::Not deployed; the webhook answered $status instead of 401, so deploys from here would fail"
-          fi
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=minidock-deploy \
+            -f "client_payload[image]=$IMAGE:production" -f "client_payload[commit]=$GITHUB_SHA"
