@@ -5,6 +5,9 @@ import type { DiagramPlugin } from "streamdown";
 type MermaidInstance = ReturnType<DiagramPlugin["getMermaid"]>;
 type MermaidConfig = Parameters<MermaidInstance["initialize"]>[0];
 
+/** Mermaid 12 defaults to the ELK layout and the "neo" look; keep the diagrams as they were. */
+const DIAGRAM_STYLE: MermaidConfig = { layout: "dagre", look: "classic" };
+
 /**
  * `@streamdown/mermaid` imports the mermaid bundle at module scope, so importing
  * it directly ships roughly 900 kB of diagram code to every chat page even though
@@ -41,7 +44,7 @@ export const lazyMermaid: DiagramPlugin = {
       },
       async render(id: string, source: string) {
         const plugin = await loading;
-        return plugin.getMermaid(pendingConfig).render(id, source);
+        return plugin.getMermaid({ ...DIAGRAM_STYLE, ...pendingConfig }).render(id, source);
       },
     };
   },
