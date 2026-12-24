@@ -128,7 +128,34 @@ The agent can use the tools of [MCP](https://modelcontextprotocol.io) servers. D
 - `/mcp` lists the servers and their tools. `/mcp reconnect <server>` starts one again.
 - `type` is `stdio` (a `command`, the default), `http`, or `sse` (a `url`). `${VAR}` is filled in from your environment.
 - A server's tool asks before it runs in every mode but the one that asks nothing (**Full access** in Flixa App, **All Approve** in VS Code, yolo in the CLI), unless an allow rule names it: `mcp__<server>` for a whole server, or `mcp__<server>__<tool>` for one tool.
-- Servers that need an OAuth sign-in aren't supported yet. Pass a token in `headers` instead.
+- For an `http` or `sse` server that wants your account, `/mcp` says it needs you to sign in. See [Sign in to a server](#sign-in-to-a-server).
+
+### Sign in to a server
+
+Define the server with its URL alone, then run `/mcp login <server>`. Your browser opens the service's sign-in page; once you allow access there, Flixa connects. If no page opens, open the address Flixa shows.
+
+```json
+{
+  "mcpServers": {
+    "notion": { "type": "http", "url": "https://mcp.notion.com/mcp" }
+  }
+}
+```
+
+- Flixa keeps the sign-in in `~/.flixa/mcp-auth.json` on your computer and renews it by itself. `/mcp logout <server>` removes it.
+- A sign-in page never opens by itself: you start it with `/mcp login`.
+- Some services don't let an app register itself (GitHub and Slack, for example). `/mcp login` then says so. Register an OAuth app with the service, set its redirect URL to `http://127.0.0.1:<port>/callback`, and add it to the definition:
+
+  ```json
+  {
+    "type": "http",
+    "url": "https://api.githubcopilot.com/mcp/",
+    "oauth": { "clientId": "<your app's client ID>", "callbackPort": 8765 }
+  }
+  ```
+
+  `oauth` also takes `clientSecret` (use `${VAR}` to keep it out of the file) and `scopes`.
+- To use a token instead, pass it in `headers` (`"Authorization": "Bearer ${TOKEN}"`). A server with that header doesn't use the sign-in.
 
 ## Web search
 
