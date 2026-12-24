@@ -44,7 +44,7 @@ Offers, Max Mode and status use Tailwind palette colours (amber, emerald, sky,
 blue) directly.
 
 The usage pool bar (`components/billing/product-usage.tsx`) has its own
-`usage-chat` (indigo), `usage-flixa` (yellow), `usage-run` (teal) and
+`usage-chat` (indigo), `usage-flixa` (yellow), `usage-run` (teal), `usage-one` (pink) and
 `usage-track` tokens, because the grey chart series cannot be told apart on a
 grey track. Theme presets do not change them.
 

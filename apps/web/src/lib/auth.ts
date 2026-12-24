@@ -23,6 +23,7 @@ import {
 } from "@/lib/security-activity";
 import { recordSignupAttribution } from "@/lib/signup-attribution-record";
 import { checkSignupLimits, recordSignupRisk } from "@/lib/signup-risk";
+import { accountDeletionOneHooks } from "@/lib/one/account-deletion.server";
 import { accountDeletionRunHooks } from "@/lib/run/account-deletion.server";
 import {
   cancelPersonalSubscription,
@@ -103,5 +104,6 @@ export const auth = createAuth({
     accountDeletionSeatHooks,
     accountDeletionAttachmentHooks,
     accountDeletionRunHooks,
+    accountDeletionOneHooks,
   },
 });

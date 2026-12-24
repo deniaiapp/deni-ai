@@ -3,7 +3,7 @@ import { productUsage } from "@deniai/db";
 
 import type { UsageEngineDatabase } from "./database";
 
-export type UsageProduct = "chat" | "flixa" | "run";
+export type UsageProduct = "chat" | "flixa" | "run" | "one";
 
 export type ProductUsageDatabase = Pick<UsageEngineDatabase, "select" | "insert">;
 
@@ -11,8 +11,8 @@ export type ProductUsageDatabase = Pick<UsageEngineDatabase, "select" | "insert"
  * Add `amount` to the owner's per-product total (`public.product_usage`) of the usage
  * period keyed `periodStart` (`usagePeriodAt(...).start`, or `usagePeriodStart` of a
  * quota row's `period_end`). Chat and Flixa record their share of the shared quota
- * here when a reservation settles; Deni Run records its spend (micro-dollars) here
- * directly.
+ * here when a reservation settles; Deni Run and Deni One record their time-based spend
+ * (micro-dollars) here directly.
  */
 export async function recordProductUsage(
   {

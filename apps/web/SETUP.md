@@ -273,6 +273,8 @@ Open [http://localhost:3000](http://localhost:3000).
 | `pnpm run db:migrate:dev`              | Migrate using `.env.local`                                 |
 | `pnpm run db:migrate:canary`           | Migrate using `.env.canary`                                |
 | `pnpm run db:push`                     | Push schema (dev)                                          |
+| `pnpm run db:studio`                   | Drizzle Studio using `.env.local`                          |
+| `pnpm run db:studio:prod`              | Drizzle Studio using `.env` (production data, editable)    |
 | `pnpm run auth:generate`               | Regenerate better-auth schema                              |
 | `pnpm run disposable:refresh`          | Refresh disposable-email domain list                       |
 | `pnpm run tools:codename`              | Generate version codenames                                 |

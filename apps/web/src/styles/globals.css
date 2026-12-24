@@ -58,6 +58,7 @@
   --usage-chat: oklch(0.48 0.16 272);
   --usage-flixa: oklch(0.76 0.15 78);
   --usage-run: oklch(0.6 0.11 185);
+  --usage-one: oklch(0.6 0.17 350);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -131,6 +132,7 @@ body {
   --usage-chat: oklch(0.72 0.12 272);
   --usage-flixa: oklch(0.82 0.14 80);
   --usage-run: oklch(0.74 0.11 185);
+  --usage-one: oklch(0.76 0.13 350);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -174,6 +176,7 @@ body {
   --color-usage-chat: var(--usage-chat);
   --color-usage-flixa: var(--usage-flixa);
   --color-usage-run: var(--usage-run);
+  --color-usage-one: var(--usage-one);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

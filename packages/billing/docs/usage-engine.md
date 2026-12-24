@@ -108,6 +108,18 @@ loop. `getUsageSummary` splits the quota rows between chat, Flixa and Run by the
 ledger rows. Run uses the chat model catalog with the chat plan access rules
 (`getRunBudget` returns `hasVerifiedPaymentMethod` and `maxModeEnabled` for them).
 
+## Deni One on the platform
+
+Deni One (`@deniai/one`) is the fourth product on the pool. Its model calls go through
+the reservation path of chat with `product: "one"` (settled in `product_usage`, product
+`one`, metric `basic`, unit `units`; Max Mode credits pay for what goes past the pool),
+and `recordOneCost({ userId, metric: "computer", costUsd })` adds its sandbox time to
+`product_usage` (product `one`, micro-dollars) the way `recordRunCost` does for Run:
+after it is incurred, never from Max Mode credits. `getUsageSummary` reports it as
+`pool.used.one`, a category's limit subtracts it, `getRunBudget` counts it in
+`usedUsd` (`poolUsd.one`), and a usage reset clears it. `product_usage.product` and
+`usage_reservation.product` are text columns, so `one` needed no migration.
+
 ## Schema change
 
 `public.usage_reservation` gained a `product` column so settlement and recovery

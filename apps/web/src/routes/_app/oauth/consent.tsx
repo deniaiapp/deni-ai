@@ -13,7 +13,7 @@ import {
 } from "@deniai/ui/components/card";
 import { authClient } from "@/lib/auth-client";
 
-type ConsentResult = { redirectUri: string } | { error: string };
+type ConsentResult = { redirectUri: string | null } | { error: string };
 
 // Plain helper so the React Compiler does not lower try/catch control flow.
 async function submitConsent(accept: boolean): Promise<ConsentResult> {
@@ -21,7 +21,9 @@ async function submitConsent(accept: boolean): Promise<ConsentResult> {
     // oauthProviderClient() attaches the signed authorization query of this page.
     const { data, error } = await authClient.oauth2.consent({ accept });
     if (error || !data?.url) return { error: error?.message ?? "Consent failed" };
-    return { redirectUri: data.url };
+    // With `redirect`, the auth client is already on its way there. A second navigation
+    // would find a desktop app's one-time loopback listener closed.
+    return { redirectUri: data.redirect ? null : data.url };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Consent failed" };
   }
@@ -61,6 +63,8 @@ function OAuthConsentContent() {
         return t("Read your email address");
       case "offline_access":
         return t("Stay signed in");
+      case "chat":
+        return t("Use your chats, projects, personalization and Run, and spend your usage");
       default:
         return scope;
     }
@@ -71,7 +75,7 @@ function OAuthConsentContent() {
     setErrorMessage("");
     const result = await submitConsent(accept);
     if ("redirectUri" in result) {
-      window.location.assign(result.redirectUri);
+      if (result.redirectUri) window.location.assign(result.redirectUri);
       return;
     }
     setErrorMessage(result.error);

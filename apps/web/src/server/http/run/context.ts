@@ -42,19 +42,24 @@ export function errorMessage(error: unknown) {
 /**
  * Authenticate a Run API request. Guests cannot use Run (it spends the account's
  * shared pool and keeps data per account). Mutations must come from this site.
+ * `options.userId` is a non-guest user the caller already authenticated (the native
+ * client API, which also did the same-origin check for cookie sessions).
  */
 export async function authenticateRun(
   request: Request,
-  options: { mutation?: boolean } = {},
+  options: { mutation?: boolean; userId?: string } = {},
 ): Promise<RunRequestContext | Response> {
-  if (options.mutation) {
-    const rejected = guardMutationRequest(request);
-    if (rejected) return rejected;
+  let userId = options.userId;
+  if (!userId) {
+    if (options.mutation) {
+      const rejected = guardMutationRequest(request);
+      if (rejected) return rejected;
+    }
+    const session = await auth.api.getSession({ headers: request.headers });
+    userId = session?.session?.userId;
+    if (!userId) return runError(401, "unauthorized");
+    if (session?.user?.isAnonymous) return runError(403, "guest_account");
   }
-  const session = await auth.api.getSession({ headers: request.headers });
-  const userId = session?.session?.userId;
-  if (!userId) return runError(401, "unauthorized");
-  if (session?.user?.isAnonymous) return runError(403, "guest_account");
   const setup = ensureRunConfigured();
   if (!setup.ok) return runError(503, "run_unconfigured");
   const preferred = getPreferredLocale();

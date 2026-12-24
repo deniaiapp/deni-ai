@@ -54,6 +54,17 @@ export function HomePage() {
       title: t("Desktop app"),
       body: t("Deni AI for Windows and macOS."),
     },
+    ...(features.one
+      ? [
+          {
+            href: "/one",
+            title: "Deni One",
+            body: t(
+              "An always-on personal agent with its own computer that works while you are away. Sign in to use it.",
+            ),
+          },
+        ]
+      : []),
     ...(features.run
       ? [
           {

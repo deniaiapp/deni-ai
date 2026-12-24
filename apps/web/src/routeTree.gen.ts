@@ -15,6 +15,7 @@ import { Route as GettingStartedRouteImport } from './routes/getting-started'
 import { Route as Icon192x192RouteImport } from './routes/icon-192x192'
 import { Route as Icon512x512RouteImport } from './routes/icon-512x512'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
+import { Route as OneRouteRouteImport } from './routes/one/route'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as Char123LocaleChar125RouteRouteImport } from './routes/{-$locale}/route'
@@ -23,6 +24,11 @@ import { Route as AppSettingsRouteRouteImport } from './routes/_app/settings/rou
 import { Route as ApiDeviceAuthRouteImport } from './routes/api/device-auth'
 import { Route as ApiUploadAttachmentRouteImport } from './routes/api/upload-attachment'
 import { Route as NewMessageRouteImport } from './routes/new/$message'
+import { Route as OneIndexRouteImport } from './routes/one/index'
+import { Route as OneActivityRouteImport } from './routes/one/activity'
+import { Route as OneAppsRouteImport } from './routes/one/apps'
+import { Route as OneSchedulesRouteImport } from './routes/one/schedules'
+import { Route as OneSettingsRouteImport } from './routes/one/settings'
 import { Route as Char123LocaleChar125IndexRouteImport } from './routes/{-$locale}/index'
 import { Route as Char123LocaleChar125ChangelogRouteImport } from './routes/{-$locale}/changelog'
 import { Route as Char123LocaleChar125ContactRouteImport } from './routes/{-$locale}/contact'
@@ -66,6 +72,7 @@ import { Route as ApiCronModelHealthRouteImport } from './routes/api/cron/model-
 import { Route as ApiCronStorageCleanupRouteImport } from './routes/api/cron/storage-cleanup'
 import { Route as ApiCronSubscriptionEndingReminderRouteImport } from './routes/api/cron/subscription-ending-reminder'
 import { Route as ApiCronUsageAndMeterRouteImport } from './routes/api/cron/usage-and-meter'
+import { Route as ApiOneSplatRouteImport } from './routes/api/one/$'
 import { Route as ApiRunSplatRouteImport } from './routes/api/run/$'
 import { Route as ApiStatusModelsRouteImport } from './routes/api/status/models'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
@@ -123,6 +130,11 @@ const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
   path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OneRouteRoute = OneRouteRouteImport.update({
+  id: '/one',
+  path: '/one',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
@@ -164,6 +176,31 @@ const NewMessageRoute = NewMessageRouteImport.update({
   id: '/new/$message',
   path: '/new/$message',
   getParentRoute: () => rootRouteImport,
+} as any)
+const OneIndexRoute = OneIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => OneRouteRoute,
+} as any)
+const OneActivityRoute = OneActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => OneRouteRoute,
+} as any)
+const OneAppsRoute = OneAppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
+  getParentRoute: () => OneRouteRoute,
+} as any)
+const OneSchedulesRoute = OneSchedulesRouteImport.update({
+  id: '/schedules',
+  path: '/schedules',
+  getParentRoute: () => OneRouteRoute,
+} as any)
+const OneSettingsRoute = OneSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => OneRouteRoute,
 } as any)
 const Char123LocaleChar125IndexRoute =
   Char123LocaleChar125IndexRouteImport.update({
@@ -388,6 +425,11 @@ const ApiCronUsageAndMeterRoute = ApiCronUsageAndMeterRouteImport.update({
   path: '/api/cron/usage-and-meter',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOneSplatRoute = ApiOneSplatRouteImport.update({
+  id: '/api/one/$',
+  path: '/api/one/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRunSplatRoute = ApiRunSplatRouteImport.update({
   id: '/api/run/$',
   path: '/api/run/$',
@@ -544,6 +586,7 @@ const AppSettingsTeamCheckoutSessionIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthRouteRouteWithChildren
+  '/one': typeof OneRouteRouteWithChildren
   '/{-$locale}': typeof Char123LocaleChar125RouteRouteWithChildren
   '/getting-started': typeof GettingStartedRoute
   '/icon-192x192': typeof Icon192x192Route
@@ -556,6 +599,10 @@ export interface FileRoutesByFullPath {
   '/api/device-auth': typeof ApiDeviceAuthRoute
   '/api/upload-attachment': typeof ApiUploadAttachmentRoute
   '/new/$message': typeof NewMessageRoute
+  '/one/activity': typeof OneActivityRoute
+  '/one/apps': typeof OneAppsRoute
+  '/one/schedules': typeof OneSchedulesRoute
+  '/one/settings': typeof OneSettingsRoute
   '/{-$locale}/changelog': typeof Char123LocaleChar125ChangelogRoute
   '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
   '/{-$locale}/desktop': typeof Char123LocaleChar125DesktopRoute
@@ -563,6 +610,7 @@ export interface FileRoutesByFullPath {
   '/{-$locale}/flixa': typeof Char123LocaleChar125FlixaRoute
   '/{-$locale}/flixa-app': typeof Char123LocaleChar125FlixaAppRoute
   '/{-$locale}/home': typeof Char123LocaleChar125HomeRoute
+  '/one/': typeof OneIndexRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/account/$path': typeof AppAccountPathRoute
   '/chat/$id': typeof AppChatIdRoute
@@ -593,6 +641,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/storage-cleanup': typeof ApiCronStorageCleanupRoute
   '/api/cron/subscription-ending-reminder': typeof ApiCronSubscriptionEndingReminderRoute
   '/api/cron/usage-and-meter': typeof ApiCronUsageAndMeterRoute
+  '/api/one/$': typeof ApiOneSplatRoute
   '/api/run/$': typeof ApiRunSplatRoute
   '/api/status/models': typeof ApiStatusModelsRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
@@ -640,6 +689,10 @@ export interface FileRoutesByTo {
   '/api/device-auth': typeof ApiDeviceAuthRoute
   '/api/upload-attachment': typeof ApiUploadAttachmentRoute
   '/new/$message': typeof NewMessageRoute
+  '/one/activity': typeof OneActivityRoute
+  '/one/apps': typeof OneAppsRoute
+  '/one/schedules': typeof OneSchedulesRoute
+  '/one/settings': typeof OneSettingsRoute
   '/{-$locale}/changelog': typeof Char123LocaleChar125ChangelogRoute
   '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
   '/{-$locale}/desktop': typeof Char123LocaleChar125DesktopRoute
@@ -647,6 +700,7 @@ export interface FileRoutesByTo {
   '/{-$locale}/flixa': typeof Char123LocaleChar125FlixaRoute
   '/{-$locale}/flixa-app': typeof Char123LocaleChar125FlixaAppRoute
   '/{-$locale}/home': typeof Char123LocaleChar125HomeRoute
+  '/one': typeof OneIndexRoute
   '/{-$locale}': typeof Char123LocaleChar125IndexRoute
   '/account/$path': typeof AppAccountPathRoute
   '/chat/$id': typeof AppChatIdRoute
@@ -677,6 +731,7 @@ export interface FileRoutesByTo {
   '/api/cron/storage-cleanup': typeof ApiCronStorageCleanupRoute
   '/api/cron/subscription-ending-reminder': typeof ApiCronSubscriptionEndingReminderRoute
   '/api/cron/usage-and-meter': typeof ApiCronUsageAndMeterRoute
+  '/api/one/$': typeof ApiOneSplatRoute
   '/api/run/$': typeof ApiRunSplatRoute
   '/api/status/models': typeof ApiStatusModelsRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
@@ -715,6 +770,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteRouteWithChildren
   '/_auth': typeof AuthRouteRouteWithChildren
+  '/one': typeof OneRouteRouteWithChildren
   '/{-$locale}': typeof Char123LocaleChar125RouteRouteWithChildren
   '/getting-started': typeof GettingStartedRoute
   '/icon-192x192': typeof Icon192x192Route
@@ -727,6 +783,10 @@ export interface FileRoutesById {
   '/api/device-auth': typeof ApiDeviceAuthRoute
   '/api/upload-attachment': typeof ApiUploadAttachmentRoute
   '/new/$message': typeof NewMessageRoute
+  '/one/activity': typeof OneActivityRoute
+  '/one/apps': typeof OneAppsRoute
+  '/one/schedules': typeof OneSchedulesRoute
+  '/one/settings': typeof OneSettingsRoute
   '/{-$locale}/changelog': typeof Char123LocaleChar125ChangelogRoute
   '/{-$locale}/contact': typeof Char123LocaleChar125ContactRoute
   '/{-$locale}/desktop': typeof Char123LocaleChar125DesktopRoute
@@ -734,6 +794,7 @@ export interface FileRoutesById {
   '/{-$locale}/flixa': typeof Char123LocaleChar125FlixaRoute
   '/{-$locale}/flixa-app': typeof Char123LocaleChar125FlixaAppRoute
   '/{-$locale}/home': typeof Char123LocaleChar125HomeRoute
+  '/one/': typeof OneIndexRoute
   '/{-$locale}/': typeof Char123LocaleChar125IndexRoute
   '/_app/account/$path': typeof AppAccountPathRoute
   '/_app/chat/$id': typeof AppChatIdRoute
@@ -764,6 +825,7 @@ export interface FileRoutesById {
   '/api/cron/storage-cleanup': typeof ApiCronStorageCleanupRoute
   '/api/cron/subscription-ending-reminder': typeof ApiCronSubscriptionEndingReminderRoute
   '/api/cron/usage-and-meter': typeof ApiCronUsageAndMeterRoute
+  '/api/one/$': typeof ApiOneSplatRoute
   '/api/run/$': typeof ApiRunSplatRoute
   '/api/status/models': typeof ApiStatusModelsRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
@@ -803,6 +865,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/one'
     | '/{-$locale}'
     | '/getting-started'
     | '/icon-192x192'
@@ -815,6 +878,10 @@ export interface FileRouteTypes {
     | '/api/device-auth'
     | '/api/upload-attachment'
     | '/new/$message'
+    | '/one/activity'
+    | '/one/apps'
+    | '/one/schedules'
+    | '/one/settings'
     | '/{-$locale}/changelog'
     | '/{-$locale}/contact'
     | '/{-$locale}/desktop'
@@ -822,6 +889,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/flixa'
     | '/{-$locale}/flixa-app'
     | '/{-$locale}/home'
+    | '/one/'
     | '/{-$locale}/'
     | '/account/$path'
     | '/chat/$id'
@@ -852,6 +920,7 @@ export interface FileRouteTypes {
     | '/api/cron/storage-cleanup'
     | '/api/cron/subscription-ending-reminder'
     | '/api/cron/usage-and-meter'
+    | '/api/one/$'
     | '/api/run/$'
     | '/api/status/models'
     | '/api/stripe/webhook'
@@ -899,6 +968,10 @@ export interface FileRouteTypes {
     | '/api/device-auth'
     | '/api/upload-attachment'
     | '/new/$message'
+    | '/one/activity'
+    | '/one/apps'
+    | '/one/schedules'
+    | '/one/settings'
     | '/{-$locale}/changelog'
     | '/{-$locale}/contact'
     | '/{-$locale}/desktop'
@@ -906,6 +979,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/flixa'
     | '/{-$locale}/flixa-app'
     | '/{-$locale}/home'
+    | '/one'
     | '/{-$locale}'
     | '/account/$path'
     | '/chat/$id'
@@ -936,6 +1010,7 @@ export interface FileRouteTypes {
     | '/api/cron/storage-cleanup'
     | '/api/cron/subscription-ending-reminder'
     | '/api/cron/usage-and-meter'
+    | '/api/one/$'
     | '/api/run/$'
     | '/api/status/models'
     | '/api/stripe/webhook'
@@ -973,6 +1048,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/_auth'
+    | '/one'
     | '/{-$locale}'
     | '/getting-started'
     | '/icon-192x192'
@@ -985,6 +1061,10 @@ export interface FileRouteTypes {
     | '/api/device-auth'
     | '/api/upload-attachment'
     | '/new/$message'
+    | '/one/activity'
+    | '/one/apps'
+    | '/one/schedules'
+    | '/one/settings'
     | '/{-$locale}/changelog'
     | '/{-$locale}/contact'
     | '/{-$locale}/desktop'
@@ -992,6 +1072,7 @@ export interface FileRouteTypes {
     | '/{-$locale}/flixa'
     | '/{-$locale}/flixa-app'
     | '/{-$locale}/home'
+    | '/one/'
     | '/{-$locale}/'
     | '/_app/account/$path'
     | '/_app/chat/$id'
@@ -1022,6 +1103,7 @@ export interface FileRouteTypes {
     | '/api/cron/storage-cleanup'
     | '/api/cron/subscription-ending-reminder'
     | '/api/cron/usage-and-meter'
+    | '/api/one/$'
     | '/api/run/$'
     | '/api/status/models'
     | '/api/stripe/webhook'
@@ -1061,6 +1143,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
+  OneRouteRoute: typeof OneRouteRouteWithChildren
   Char123LocaleChar125RouteRoute: typeof Char123LocaleChar125RouteRouteWithChildren
   GettingStartedRoute: typeof GettingStartedRoute
   Icon192x192Route: typeof Icon192x192Route
@@ -1082,6 +1165,7 @@ export interface RootRouteChildren {
   ApiCronStorageCleanupRoute: typeof ApiCronStorageCleanupRoute
   ApiCronSubscriptionEndingReminderRoute: typeof ApiCronSubscriptionEndingReminderRoute
   ApiCronUsageAndMeterRoute: typeof ApiCronUsageAndMeterRoute
+  ApiOneSplatRoute: typeof ApiOneSplatRoute
   ApiRunSplatRoute: typeof ApiRunSplatRoute
   ApiStatusModelsRoute: typeof ApiStatusModelsRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
@@ -1136,6 +1220,13 @@ declare module '@tanstack/react-router' {
       path: '/manifest.webmanifest'
       fullPath: '/manifest.webmanifest'
       preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/one': {
+      id: '/one'
+      path: '/one'
+      fullPath: '/one'
+      preLoaderRoute: typeof OneRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -1193,6 +1284,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/new/$message'
       preLoaderRoute: typeof NewMessageRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/one/': {
+      id: '/one/'
+      path: '/'
+      fullPath: '/one/'
+      preLoaderRoute: typeof OneIndexRouteImport
+      parentRoute: typeof OneRouteRoute
+    }
+    '/one/activity': {
+      id: '/one/activity'
+      path: '/activity'
+      fullPath: '/one/activity'
+      preLoaderRoute: typeof OneActivityRouteImport
+      parentRoute: typeof OneRouteRoute
+    }
+    '/one/apps': {
+      id: '/one/apps'
+      path: '/apps'
+      fullPath: '/one/apps'
+      preLoaderRoute: typeof OneAppsRouteImport
+      parentRoute: typeof OneRouteRoute
+    }
+    '/one/schedules': {
+      id: '/one/schedules'
+      path: '/schedules'
+      fullPath: '/one/schedules'
+      preLoaderRoute: typeof OneSchedulesRouteImport
+      parentRoute: typeof OneRouteRoute
+    }
+    '/one/settings': {
+      id: '/one/settings'
+      path: '/settings'
+      fullPath: '/one/settings'
+      preLoaderRoute: typeof OneSettingsRouteImport
+      parentRoute: typeof OneRouteRoute
     }
     '/{-$locale}/': {
       id: '/{-$locale}/'
@@ -1493,6 +1619,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/usage-and-meter'
       fullPath: '/api/cron/usage-and-meter'
       preLoaderRoute: typeof ApiCronUsageAndMeterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/one/$': {
+      id: '/api/one/$'
+      path: '/api/one/$'
+      fullPath: '/api/one/$'
+      preLoaderRoute: typeof ApiOneSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/run/$': {
@@ -1820,6 +1953,26 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
   AuthRouteRouteChildren,
 )
 
+interface OneRouteRouteChildren {
+  OneActivityRoute: typeof OneActivityRoute
+  OneAppsRoute: typeof OneAppsRoute
+  OneSchedulesRoute: typeof OneSchedulesRoute
+  OneSettingsRoute: typeof OneSettingsRoute
+  OneIndexRoute: typeof OneIndexRoute
+}
+
+const OneRouteRouteChildren: OneRouteRouteChildren = {
+  OneActivityRoute: OneActivityRoute,
+  OneAppsRoute: OneAppsRoute,
+  OneSchedulesRoute: OneSchedulesRoute,
+  OneSettingsRoute: OneSettingsRoute,
+  OneIndexRoute: OneIndexRoute,
+}
+
+const OneRouteRouteWithChildren = OneRouteRoute._addFileChildren(
+  OneRouteRouteChildren,
+)
+
 interface Char123LocaleChar125RouteRouteChildren {
   Char123LocaleChar125ChangelogRoute: typeof Char123LocaleChar125ChangelogRoute
   Char123LocaleChar125ContactRoute: typeof Char123LocaleChar125ContactRoute
@@ -1859,6 +2012,7 @@ const Char123LocaleChar125RouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   AuthRouteRoute: AuthRouteRouteWithChildren,
+  OneRouteRoute: OneRouteRouteWithChildren,
   Char123LocaleChar125RouteRoute: Char123LocaleChar125RouteRouteWithChildren,
   GettingStartedRoute: GettingStartedRoute,
   Icon192x192Route: Icon192x192Route,
@@ -1881,6 +2035,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronSubscriptionEndingReminderRoute:
     ApiCronSubscriptionEndingReminderRoute,
   ApiCronUsageAndMeterRoute: ApiCronUsageAndMeterRoute,
+  ApiOneSplatRoute: ApiOneSplatRoute,
   ApiRunSplatRoute: ApiRunSplatRoute,
   ApiStatusModelsRoute: ApiStatusModelsRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,

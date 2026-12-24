@@ -28,7 +28,7 @@ export const productUsage = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    product: text("product", { enum: ["chat", "flixa", "run"] }).notNull(),
+    product: text("product", { enum: ["chat", "flixa", "run", "one"] }).notNull(),
     metric: text("metric").notNull(),
     unit: text("unit").notNull(),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),

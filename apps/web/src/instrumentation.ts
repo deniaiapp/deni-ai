@@ -30,5 +30,12 @@ export async function register() {
     } catch (error) {
       console.error("[run] in-process worker failed to start", error);
     }
+    // Deni One's scheduler: schedules run even before anyone opens One after a deploy.
+    try {
+      const { startOneAtBoot } = await import("@/lib/one/runtime.server");
+      startOneAtBoot();
+    } catch (error) {
+      console.error("[one] scheduler failed to start", error);
+    }
   }
 }

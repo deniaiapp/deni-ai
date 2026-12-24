@@ -130,6 +130,7 @@ export interface AuthAppHooks {
   accountDeletionSeatHooks: AccountDeletionHooks;
   accountDeletionAttachmentHooks: AccountDeletionHooks;
   accountDeletionRunHooks?: AccountDeletionHooks;
+  accountDeletionOneHooks?: AccountDeletionHooks;
 }
 
 export type CreateAuthDeps = {
@@ -885,11 +886,13 @@ export function createAuth(deps: CreateAuthDeps) {
             // After the billing step, which can still block the deletion.
             await hooks.accountDeletionAttachmentHooks.before(user);
             await hooks.accountDeletionRunHooks?.before(user);
+            await hooks.accountDeletionOneHooks?.before(user);
           },
           after: async (user) => {
             // Never throws, so it runs whatever the seat updates do.
             await hooks.accountDeletionAttachmentHooks.after(user);
             await hooks.accountDeletionRunHooks?.after(user);
+            await hooks.accountDeletionOneHooks?.after(user);
             await hooks.accountDeletionSeatHooks.after(user);
           },
         },

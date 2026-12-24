@@ -5,10 +5,12 @@ import {
   type ChatDetail,
   type ChatListResponse,
   type ChatStatus,
-  type ClientErrorCode,
+  type ChatTranscript,
   type ClientModel,
+  type DeleteAllChatsResponse,
   type MessageWindow,
   type ModelsResponse,
+  type PlanSummary,
   chatListQuerySchema,
   compareVersions,
   createChatBodySchema,
@@ -19,12 +21,48 @@ import {
 } from "@deniai/client-contract";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { z } from "zod";
 import { env } from "@/env";
 import { guardMutationRequest } from "@/lib/mutation-request";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { readRequestJson, RequestBodyTooLargeError } from "@/lib/request-body";
-import { getRequestSession, type RequestSession } from "@/lib/request-session.server";
+import { getRequestSession } from "@/lib/request-session.server";
+import {
+  continueComparison,
+  createComparison,
+  deleteComparison,
+  getComparison,
+  listComparisons,
+  replaceComparison,
+} from "./comparisons";
+import {
+  caller,
+  clientError,
+  clientJson,
+  ClientRequestError,
+  type ClientRequestContext,
+  type Handler,
+  isoDate,
+  type Method,
+  NO_STORE,
+  readBody,
+  readQuery,
+  TRPC_STATUS,
+  trpcErrorMessage,
+} from "./context";
+import {
+  addMemoryItem,
+  clearMemoryItems,
+  deleteMemoryItem,
+  getMemory,
+  putMemoryProfile,
+} from "./memory";
+import {
+  createProject,
+  deleteProject,
+  getProject,
+  listProjects,
+  projectChats,
+  updateProject,
+} from "./projects";
 
 /**
  * The native client API (`/api/client/v1/*`) used by Deni AI Desktop,
@@ -37,105 +75,14 @@ import { getRequestSession, type RequestSession } from "@/lib/request-session.se
  * (`Authorization: Bearer`), or the browser session. Sending and stopping
  * messages and attachments stay on `/api/chat`, `/api/chat/stop` and
  * `/api/upload-attachment`, which accept the same token.
+ *
+ * `/api/client/v1/run/*` hands the request to the Run API (`../run/router.ts`),
+ * which keeps its own shapes; only {@link isNativeRunPath} paths are reachable, so
+ * connected apps and the Discord link stay with the browser session.
  */
-
-type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-
-type ClientRequestContext = {
-  request: Request;
-  session: RequestSession;
-  userId: string;
-  url: URL;
-};
-
-type Handler = (context: ClientRequestContext, params: string[]) => Promise<Response>;
 
 /** Per-user budget across every endpoint; the desktop client polls status once a second while generating. */
 const RATE_LIMIT = { windowMs: 60_000, maxRequests: 300 };
-const BODY_LIMIT_BYTES = 64 * 1024;
-
-const NO_STORE = { "Cache-Control": "private, no-store" };
-
-export function clientJson<T>(body: T, status = 200, headers: HeadersInit = {}) {
-  return Response.json(body, { status, headers: { ...NO_STORE, ...headers } });
-}
-
-export function clientError(
-  status: number,
-  code: ClientErrorCode,
-  message: string,
-  headers: HeadersInit = {},
-) {
-  return clientJson({ error: code, code, message }, status, headers);
-}
-
-class ClientRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: ClientErrorCode,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-async function readBody<S extends z.ZodType>(request: Request, schema: S): Promise<z.output<S>> {
-  let raw: unknown;
-  try {
-    raw = await readRequestJson(request, BODY_LIMIT_BYTES);
-  } catch (error) {
-    if (error instanceof RequestBodyTooLargeError) {
-      throw new ClientRequestError(413, "invalid_request", "Request body is too large");
-    }
-    throw new ClientRequestError(400, "invalid_request", "Invalid JSON body");
-  }
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    throw new ClientRequestError(400, "invalid_request", parsed.error.issues[0]?.message ?? "");
-  }
-  return parsed.data;
-}
-
-function readQuery<S extends z.ZodType>(url: URL, schema: S): z.output<S> {
-  const parsed = schema.safeParse(Object.fromEntries(url.searchParams));
-  if (!parsed.success) {
-    throw new ClientRequestError(400, "invalid_request", parsed.error.issues[0]?.message ?? "");
-  }
-  return parsed.data;
-}
-
-const TRPC_STATUS: Partial<Record<TRPCError["code"], [number, ClientErrorCode]>> = {
-  BAD_REQUEST: [400, "invalid_request"],
-  UNAUTHORIZED: [401, "unauthorized"],
-  FORBIDDEN: [403, "forbidden"],
-  NOT_FOUND: [404, "not_found"],
-  TOO_MANY_REQUESTS: [429, "rate_limited"],
-};
-
-/** tRPC puts a failed input's zod issues, serialized, in `message`; return the first issue's text. */
-function trpcErrorMessage(error: TRPCError): string {
-  const issues = (error.cause as { issues?: { message?: unknown }[] } | undefined)?.issues;
-  const first = Array.isArray(issues) ? issues[0]?.message : undefined;
-  return typeof first === "string" ? first : error.message;
-}
-
-async function caller(context: ClientRequestContext) {
-  const [{ appRouter }, { db }, { requestCountry }] = await Promise.all([
-    import("@/server/api/root"),
-    import("@/db/drizzle"),
-    import("@/lib/plan-currency"),
-  ]);
-  return appRouter.createCaller({
-    db,
-    session: context.session,
-    country: requestCountry(context.request.headers),
-  });
-}
-
-function isoDate(value: Date | string | null | undefined): string {
-  return new Date(value ?? 0).toISOString();
-}
-
 function toChatDetail(page: {
   id: string;
   title: string | null;
@@ -170,16 +117,36 @@ export function isClientUpdateRequired(
   return compareVersions(identity.version, minVersion) < 0;
 }
 
+async function planSummary(userId: string): Promise<PlanSummary> {
+  const { getUsageSummary } = await import("@/lib/usage");
+  const usage = await getUsageSummary({ userId, isAnonymous: false });
+  return {
+    tier: usage.tier,
+    hasVerifiedPaymentMethod: usage.hasVerifiedPaymentMethod,
+    maxMode: usage.maxModeEnabled,
+    maxModeAvailable:
+      usage.maxModeEligible && !usage.maxModeEnabled && (usage.maxModeCredits ?? 0) > 0,
+    signupLimited: usage.signupLimited,
+    pool: usage.pool
+      ? {
+          limit: usage.pool.limit,
+          used: usage.pool.used,
+          periodEnd: isoDate(usage.pool.periodEnd),
+        }
+      : null,
+  };
+}
+
+async function getUsage({ userId }: ClientRequestContext) {
+  return clientJson(await planSummary(userId));
+}
+
 async function bootstrap({ session, userId, request }: ClientRequestContext) {
-  const [{ getUsageSummary }, { getPlatformCapabilities }, api] = await Promise.all([
-    import("@/lib/usage"),
+  const [{ getPlatformCapabilities }, api] = await Promise.all([
     import("@/lib/platform-capabilities.server"),
     caller({ session, userId, request, url: new URL(request.url) }),
   ]);
-  const [usage, preferences] = await Promise.all([
-    getUsageSummary({ userId, isAnonymous: false }),
-    api.preferences.get(),
-  ]);
+  const [plan, preferences] = await Promise.all([planSummary(userId), api.preferences.get()]);
   const { features } = getPlatformCapabilities();
   const origin = new URL(env.NEXT_PUBLIC_BETTER_AUTH_URL).origin;
   const body: BootstrapResponse = {
@@ -189,21 +156,13 @@ async function bootstrap({ session, userId, request }: ClientRequestContext) {
       email: session.user.email,
       image: session.user.image ?? null,
     },
-    plan: {
-      tier: usage.tier,
-      hasVerifiedPaymentMethod: usage.hasVerifiedPaymentMethod,
-      pool: usage.pool
-        ? {
-            limit: usage.pool.limit,
-            used: usage.pool.used,
-            periodEnd: isoDate(usage.pool.periodEnd),
-          }
-        : null,
-    },
+    plan,
     features: {
       webSearch: features.webSearch,
       memory: features.memory,
       billing: features.billing,
+      run: features.run,
+      runReadOnly: env.RUN_READ_ONLY,
     },
     preferences: { preferredModel: preferences.preferredModel },
     client: {
@@ -233,19 +192,36 @@ async function listModels({ userId }: ClientRequestContext) {
   const models: ClientModel[] = ai
     .getModelsForPlanTier(usage.tier, usage.hasVerifiedPaymentMethod)
     .filter((model) => isModelProviderAvailable(capabilities, model.provider ?? model.author))
-    .map((model) => ({
-      id: model.value,
-      name: model.name,
-      author: model.author,
-      description: model.description ?? null,
-      featured: Boolean(model.featured),
-      efforts: model.efforts ? [...model.efforts] : [],
-      contextWindow: model.contextWindow ?? null,
-      usageTier: model.usageTier ?? 1,
-      supportsProMode: Boolean(model.supportsProMode) && proModeAllowed,
-      supportsFastMode: Boolean(model.supportsFastMode),
-      retiresOn: model.deprecation?.date ?? null,
-    }));
+    .map((model) => {
+      const promotion = ai.getUsagePromotion(model.value);
+      return {
+        id: model.value,
+        name: model.name,
+        author: model.author,
+        description: model.description ?? null,
+        featured: Boolean(model.featured),
+        efforts: model.efforts ? [...model.efforts] : [],
+        contextWindow: model.contextWindow ?? null,
+        usageTier: model.usageTier ?? 1,
+        supportsProMode: Boolean(model.supportsProMode) && proModeAllowed,
+        supportsFastMode: Boolean(model.supportsFastMode),
+        retiresOn: model.deprecation?.date ?? null,
+        deprecation: model.deprecation
+          ? {
+              date: model.deprecation.date,
+              kind: model.deprecation.kind,
+              tentative: Boolean(model.deprecation.tentative),
+            }
+          : null,
+        promotion: promotion
+          ? {
+              percentOff: Math.round((1 - promotion.factor) * 100),
+              endsAt: isoDate(promotion.endsAt),
+            }
+          : null,
+        legacy: model.default === false,
+      };
+    });
   const preferred = models.find((model) => model.id === ai.defaultModel.value) ?? models[0];
   const body: ModelsResponse = {
     defaultModel: preferred?.id ?? ai.defaultModel.value,
@@ -320,6 +296,17 @@ async function deleteChat(context: ClientRequestContext, [id]: string[]) {
   return new Response(null, { status: 204, headers: NO_STORE });
 }
 
+async function deleteAllChats(context: ClientRequestContext) {
+  const body: DeleteAllChatsResponse = await (await caller(context)).chat.deleteAllChats();
+  return clientJson(body);
+}
+
+async function chatTranscript(context: ClientRequestContext, [id]: string[]) {
+  const messages = await (await caller(context)).chat.getChatTranscript({ id: id! });
+  const body: ChatTranscript = { messages: messages as unknown as ChatTranscript["messages"] };
+  return clientJson(body);
+}
+
 async function olderMessages(context: ClientRequestContext, [id]: string[]) {
   const { before, limit } = readQuery(context.url, olderMessagesQuerySchema);
   const window = await (
@@ -356,13 +343,52 @@ async function setPreferredModel(context: ClientRequestContext) {
 /** Path patterns; `:id` matches one segment. Order matters only for readability. */
 const ROUTES: { pattern: string[]; handlers: Partial<Record<Method, Handler>> }[] = [
   { pattern: ["bootstrap"], handlers: { GET: bootstrap } },
+  { pattern: ["usage"], handlers: { GET: getUsage } },
   { pattern: ["models"], handlers: { GET: listModels } },
-  { pattern: ["chats"], handlers: { GET: listChats, POST: createChat } },
+  { pattern: ["chats"], handlers: { GET: listChats, POST: createChat, DELETE: deleteAllChats } },
   { pattern: ["chats", ":id"], handlers: { GET: getChat, PATCH: updateChat, DELETE: deleteChat } },
   { pattern: ["chats", ":id", "messages"], handlers: { GET: olderMessages } },
   { pattern: ["chats", ":id", "status"], handlers: { GET: chatStatus } },
+  { pattern: ["chats", ":id", "transcript"], handlers: { GET: chatTranscript } },
   { pattern: ["preferences", "model"], handlers: { PUT: setPreferredModel } },
+  { pattern: ["projects"], handlers: { GET: listProjects, POST: createProject } },
+  {
+    pattern: ["projects", ":id"],
+    handlers: { GET: getProject, PATCH: updateProject, DELETE: deleteProject },
+  },
+  { pattern: ["projects", ":id", "chats"], handlers: { GET: projectChats } },
+  { pattern: ["memory"], handlers: { GET: getMemory } },
+  { pattern: ["memory", "profile"], handlers: { PUT: putMemoryProfile } },
+  { pattern: ["memory", "items"], handlers: { POST: addMemoryItem, DELETE: clearMemoryItems } },
+  { pattern: ["memory", "items", ":id"], handlers: { DELETE: deleteMemoryItem } },
+  { pattern: ["comparisons"], handlers: { GET: listComparisons, POST: createComparison } },
+  { pattern: ["comparisons", "continue"], handlers: { POST: continueComparison } },
+  {
+    pattern: ["comparisons", ":id"],
+    handlers: { GET: getComparison, PUT: replaceComparison, DELETE: deleteComparison },
+  },
 ];
+
+/** Resources of the Run API a native client may use. */
+const NATIVE_RUN_RESOURCES = new Set([
+  "status",
+  "state",
+  "teammates",
+  "threads",
+  "chat",
+  "group-chat",
+  "attachments",
+  "jobs",
+  "notifications",
+  "artifacts",
+  "skills",
+  "routines",
+  "computer",
+]);
+
+export function isNativeRunPath(segments: string[]) {
+  return segments[0] === "run" && NATIVE_RUN_RESOURCES.has(segments[1] ?? "");
+}
 
 export function matchClientRoute(segments: string[]) {
   for (const route of ROUTES) {
@@ -389,11 +415,13 @@ export function matchClientRoute(segments: string[]) {
 
 export async function handleClientApi(request: Request, splat: string): Promise<Response> {
   const url = new URL(request.url);
-  const route = matchClientRoute(splat.split("/").filter(Boolean));
-  if (!route) return clientError(404, "not_found", "Unknown endpoint");
+  const segments = splat.split("/").filter(Boolean);
+  const isRun = isNativeRunPath(segments);
+  const route = isRun ? null : matchClientRoute(segments);
+  if (!route && !isRun) return clientError(404, "not_found", "Unknown endpoint");
   const method = request.method.toUpperCase() as Method;
-  const handler = route.handlers[method];
-  if (!handler) {
+  const handler = route?.handlers[method];
+  if (route && !handler) {
     return clientError(405, "method_not_allowed", "Method not allowed", {
       Allow: Object.keys(route.handlers).join(", "),
     });
@@ -410,7 +438,8 @@ export async function handleClientApi(request: Request, splat: string): Promise<
     const rejected = guardMutationRequest(request);
     if (rejected) return rejected;
   }
-  if (method !== "GET" && method !== "DELETE") {
+  // The Run API reads its own bodies (one of them multipart).
+  if (!isRun && method !== "GET" && method !== "DELETE") {
     const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
     if (type !== "application/json") {
       return clientError(415, "invalid_request", "Send application/json");
@@ -427,6 +456,11 @@ export async function handleClientApi(request: Request, splat: string): Promise<
     return clientError(429, "rate_limited", "Too many requests", {
       "Retry-After": String(limit.retryAfter),
     });
+  }
+
+  if (!route || !handler) {
+    const { handleRunApi } = await import("@/server/http/run/router");
+    return handleRunApi(request, segments.slice(1).join("/"), { userId });
   }
 
   try {

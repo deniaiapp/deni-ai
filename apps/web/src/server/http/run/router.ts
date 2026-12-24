@@ -894,8 +894,15 @@ function allowedWhileReadOnly(path: string[], method: Method) {
   return method === "GET" || (method === "POST" && path.join("/") === "computer/files");
 }
 
-/** Entry point of `/api/run/<splat>`. */
-export async function handleRunApi(request: Request, splat: string): Promise<Response> {
+/**
+ * Entry point of `/api/run/<splat>`, and of `/api/client/v1/run/<splat>`, which passes the
+ * user it authenticated from an access token.
+ */
+export async function handleRunApi(
+  request: Request,
+  splat: string,
+  options: { userId?: string } = {},
+): Promise<Response> {
   if (!env.RUN_ENABLED) return runError(404, "run_disabled");
   let path: string[];
   try {
@@ -915,7 +922,10 @@ export async function handleRunApi(request: Request, splat: string): Promise<Res
   if (env.RUN_READ_ONLY && !allowedWhileReadOnly(path, method)) {
     return runError(403, "run_read_only");
   }
-  const context = await authenticateRun(request, { mutation: method !== "GET" });
+  const context = await authenticateRun(request, {
+    mutation: method !== "GET",
+    userId: options.userId,
+  });
   if (context instanceof Response) return context;
   try {
     return await handler(context, found.params);
