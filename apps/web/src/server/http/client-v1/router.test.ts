@@ -9,10 +9,27 @@ const callerApi = vi.hoisted(() => ({
     deleteChat: vi.fn(),
     updateChat: vi.fn(),
     setChatModel: vi.fn(),
+    deleteAllChats: vi.fn(),
+    getChatTranscript: vi.fn(),
+    saveComparisonSession: vi.fn(),
+    saveComparison: vi.fn(),
+    deleteComparison: vi.fn(),
   },
+  projects: {
+    get: vi.fn(),
+    update: vi.fn(),
+    share: vi.fn(),
+    unshare: vi.fn(),
+    archive: vi.fn(),
+    restore: vi.fn(),
+  },
+  memory: { get: vi.fn(), addItem: vi.fn() },
   preferences: { get: vi.fn(), setPreferredModel: vi.fn() },
 }));
+const handleRunApi = vi.hoisted(() => vi.fn(async () => Response.json({ ok: true })));
 
+vi.mock("@/server/http/run/router", () => ({ handleRunApi }));
+vi.mock("@/lib/memory", () => ({ MEMORY_ITEM_LIMIT: 100 }));
 vi.mock("@/lib/request-session.server", () => ({ getRequestSession }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit }));
 vi.mock("@/server/api/root", () => ({ appRouter: { createCaller: () => callerApi } }));
@@ -25,7 +42,8 @@ vi.mock("@/env", () => ({
   },
 }));
 
-const { handleClientApi, isClientUpdateRequired, matchClientRoute } = await import("./router");
+const { handleClientApi, isClientUpdateRequired, isNativeRunPath, matchClientRoute } =
+  await import("./router");
 
 const oauthSession = {
   credential: "oauth",
@@ -185,6 +203,170 @@ describe("handleClientApi", () => {
     const response = await call("chats/%ZZ");
     expect(response.status).toBe(404);
     expect(callerApi.chat.getChatPage).not.toHaveBeenCalled();
+  });
+});
+
+function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+}
+
+const project = {
+  id: "p1",
+  userId: "user_1",
+  name: "Launch",
+  description: null,
+  instructions: "Be brief",
+  color: "amber",
+  defaultModel: null,
+  organizationId: null,
+  organizationName: null,
+  canManage: true,
+  canShare: true,
+  archivedAt: null,
+  createdAt: new Date("2026-11-01T00:00:00Z"),
+  updatedAt: new Date("2026-11-12T00:00:00Z"),
+};
+
+describe("projects", () => {
+  beforeEach(() => {
+    callerApi.projects.get.mockResolvedValue({ project });
+  });
+
+  it("keeps the fields a partial update leaves out", async () => {
+    const response = await call("projects/p1", json("PATCH", { name: "Renamed" }));
+    expect(response.status).toBe(200);
+    expect(callerApi.projects.update).toHaveBeenCalledWith({
+      id: "p1",
+      name: "Renamed",
+      description: null,
+      instructions: "Be brief",
+      color: "amber",
+      defaultModel: null,
+    });
+    expect(callerApi.projects.unshare).not.toHaveBeenCalled();
+    const body = await response.json();
+    expect(body).toMatchObject({
+      id: "p1",
+      archivedAt: null,
+      updatedAt: "2026-11-12T00:00:00.000Z",
+    });
+    // The owner's account id is not part of the contract.
+    expect(body).not.toHaveProperty("userId");
+  });
+
+  it("archives and stops sharing without rewriting the fields", async () => {
+    await call("projects/p1", json("PATCH", { archived: true, organizationId: null }));
+    expect(callerApi.projects.update).not.toHaveBeenCalled();
+    expect(callerApi.projects.archive).toHaveBeenCalledWith({ id: "p1" });
+    expect(callerApi.projects.unshare).toHaveBeenCalledWith({ id: "p1" });
+  });
+
+  it("answers 404 for a project the account cannot open", async () => {
+    callerApi.projects.get.mockResolvedValue(null);
+    expect((await call("projects/p1")).status).toBe(404);
+  });
+});
+
+describe("memory", () => {
+  it("answers with the whole state after adding an item", async () => {
+    callerApi.memory.get.mockResolvedValue({
+      profile: {
+        userId: "user_1",
+        instructions: "",
+        tone: "balanced",
+        friendliness: "friendly",
+        warmth: "warm",
+        emojiStyle: "light",
+        autoMemory: true,
+      },
+      items: [{ id: "m1", userId: "user_1", content: "Likes tea", source: "manual" }],
+    });
+    const response = await call("memory/items", json("POST", { content: " Likes tea " }));
+    expect(callerApi.memory.addItem).toHaveBeenCalledWith({ content: "Likes tea" });
+    expect(await response.json()).toEqual({
+      profile: {
+        instructions: "",
+        tone: "balanced",
+        friendliness: "friendly",
+        warmth: "warm",
+        emojiStyle: "light",
+        autoMemory: true,
+      },
+      items: [{ id: "m1", content: "Likes tea", source: "manual" }],
+      itemLimit: 100,
+    });
+  });
+});
+
+describe("comparisons", () => {
+  it("creates with 201 and replaces with 200", async () => {
+    callerApi.chat.saveComparisonSession.mockResolvedValue("c1");
+    const messages = [
+      { id: "1", role: "user", parts: [] },
+      { id: "2", role: "assistant", parts: [] },
+    ];
+    const body = {
+      leftModel: "a",
+      rightModel: "b",
+      leftSettings: {},
+      rightSettings: { webSearch: true },
+      leftMessages: messages,
+      rightMessages: messages,
+    };
+    expect((await call("comparisons", json("POST", body))).status).toBe(201);
+    const replaced = await call("comparisons/c1", json("PUT", body));
+    expect(replaced.status).toBe(200);
+    expect(await replaced.json()).toEqual({ id: "c1" });
+    expect(callerApi.chat.saveComparisonSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: "c1",
+        rightSettings: expect.objectContaining({ webSearch: true }),
+      }),
+    );
+  });
+
+  it("routes continue apart from comparison ids", async () => {
+    callerApi.chat.saveComparison.mockResolvedValue("chat1");
+    const messages = [{ id: "1" }, { id: "2" }];
+    const response = await call("comparisons/continue", json("POST", { messages }));
+    expect(response.status).toBe(201);
+    expect(callerApi.chat.saveComparison).toHaveBeenCalledWith({ messages });
+  });
+});
+
+describe("Run", () => {
+  it("passes the authenticated user on, multipart uploads included", async () => {
+    const form = new FormData();
+    form.set("file", new File(["x"], "a.txt"));
+    const response = await call("run/attachments", { method: "POST", body: form });
+    expect(response.status).toBe(200);
+    expect(handleRunApi).toHaveBeenCalledWith(expect.any(Request), "attachments", {
+      userId: "user_1",
+    });
+  });
+
+  it("keeps connected apps and the Discord link out of reach", async () => {
+    expect(isNativeRunPath(["run", "threads", "t1"])).toBe(true);
+    for (const path of ["run/mcp", "run/discord", "run", "run/mcp/oauth/callback"]) {
+      expect((await call(path)).status).toBe(404);
+    }
+    expect(handleRunApi).not.toHaveBeenCalled();
+  });
+
+  it("needs a credential like every other endpoint", async () => {
+    getRequestSession.mockResolvedValue(null);
+    expect((await call("run/state")).status).toBe(401);
+    expect(handleRunApi).not.toHaveBeenCalled();
+  });
+
+  it("checks cookie-authenticated mutations for a same-origin request", async () => {
+    getRequestSession.mockResolvedValue({ ...oauthSession, credential: "cookie" });
+    const response = await call("run/threads/t1", {
+      method: "DELETE",
+      headers: { origin: "https://evil.example" },
+    });
+    expect(response.status).toBe(403);
+    expect(handleRunApi).not.toHaveBeenCalled();
   });
 });
 

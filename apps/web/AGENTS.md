@@ -140,7 +140,9 @@ tables of `@deniai/db`, read and written only through `@deniai/run`.
 - Off switch: `RUN_ENABLED=false` hides the sidebar's mode switch (`authState.runEnabled`),
   redirects `/run/*` to `/chat` in the `/_app` guard and answers `/api/run/*` with
   404 `run_disabled`, and the in-process scheduler does not start. The data stays; stop
-  `services/run-worker` separately if one runs.
+  `services/run-worker` separately if one runs. `RUN_READ_ONLY=true` keeps Run open for
+  reading only: writes get 403 `run_read_only` (workspace zip downloads still work), the
+  scheduler does not start, and native clients learn it from `features.runReadOnly`.
 - Models and usage: Run uses the chat model catalog and plan access rules, and calls the
   models the way chat does, through the Deni AI API (`@deniai/ai/models`,
   `@deniai/ai/provider`); the composer renders the chat
@@ -151,8 +153,6 @@ tables of `@deniai/db`, read and written only through `@deniai/run`.
   and computer $0.15/h by default are recorded after the fact;
   teammates per plan come from `@deniai/run/billing/plans`.
 - Migration from the standalone Deni Run: `docs/run-migration.md` at the repository root.
-
-## Version
 
 ## Deni One
 
@@ -195,6 +195,8 @@ live outside the `/_app` layout, so there is no chat sidebar.
   `/api/one/*` answers 404 `one_disabled` and the scheduler does not start.
   `authState.oneEnabled` and `features.one` carry it to the client.
 
+## Version
+
 - `src/lib/version.ts` holds the version, the codename and the release date.
 - v8's service worker uses its own cache names (`deni-ai-v8-*`) and deletes
   other caches on activation, so browsers that ran v7 do not keep serving its
@@ -221,8 +223,13 @@ HTTP, without a WebView.
 - REST layer: `/api/client/v1/*` (`src/routes/api/client/v1/$.ts` →
   `src/server/http/client-v1/router.ts`) adapts the tRPC routers through
   `createCaller`; shapes are `@deniai/client-contract` (change them there first
-  and regenerate its JSON Schema). `DESKTOP_MIN_CLIENT_VERSION` retires old
-  clients with 426 `client_update_required`.
+  and regenerate its JSON Schema). It covers chats, projects, personalization,
+  model comparisons and usage; `/api/client/v1/run/*` passes to the Run API
+  (`src/server/http/run/router.ts`) for the resources in `NATIVE_RUN_RESOURCES`,
+  never connected apps or the Discord link. The consent page names what the
+  `chat` scope grants: update it when the scope reaches something new.
+  `DESKTOP_MIN_CLIENT_VERSION` retires old clients with 426
+  `client_update_required`.
 
 ## Verification
 

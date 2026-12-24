@@ -32,68 +32,7 @@
           ]
         },
         "plan": {
-          "type": "object",
-          "properties": {
-            "tier": {
-              "type": "string",
-              "enum": [
-                "free",
-                "go",
-                "plus",
-                "pro"
-              ]
-            },
-            "hasVerifiedPaymentMethod": {
-              "type": "boolean"
-            },
-            "pool": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "limit": {
-                      "type": "number"
-                    },
-                    "used": {
-                      "type": "object",
-                      "properties": {
-                        "chat": {
-                          "type": "number"
-                        },
-                        "flixa": {
-                          "type": "number"
-                        },
-                        "run": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "chat",
-                        "flixa",
-                        "run"
-                      ]
-                    },
-                    "periodEnd": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "limit",
-                    "used",
-                    "periodEnd"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "tier",
-            "hasVerifiedPaymentMethod",
-            "pool"
-          ]
+          "$ref": "PlanSummary"
         },
         "features": {
           "type": "object",
@@ -106,12 +45,20 @@
             },
             "billing": {
               "type": "boolean"
+            },
+            "run": {
+              "type": "boolean"
+            },
+            "runReadOnly": {
+              "type": "boolean"
             }
           },
           "required": [
             "webSearch",
             "memory",
-            "billing"
+            "billing",
+            "run",
+            "runReadOnly"
           ]
         },
         "preferences": {
@@ -247,6 +194,64 @@
                   "string",
                   "null"
                 ]
+              },
+              "deprecation": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "retirement",
+                          "shutdown"
+                        ]
+                      },
+                      "tentative": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "kind",
+                      "tentative"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "promotion": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "percentOff": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99
+                      },
+                      "endsAt": {
+                        "type": "string",
+                        "description": "ISO 8601 timestamp: the first moment it no longer applies"
+                      }
+                    },
+                    "required": [
+                      "percentOff",
+                      "endsAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "legacy": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -260,7 +265,10 @@
               "usageTier",
               "supportsProMode",
               "supportsFastMode",
-              "retiresOn"
+              "retiresOn",
+              "deprecation",
+              "promotion",
+              "legacy"
             ]
           }
         }
@@ -585,6 +593,979 @@
       },
       "required": [
         "model"
+      ]
+    },
+    "PlanSummary": {
+      "type": "object",
+      "properties": {
+        "tier": {
+          "type": "string",
+          "enum": [
+            "free",
+            "go",
+            "plus",
+            "pro"
+          ]
+        },
+        "hasVerifiedPaymentMethod": {
+          "type": "boolean"
+        },
+        "maxMode": {
+          "type": "boolean"
+        },
+        "maxModeAvailable": {
+          "type": "boolean"
+        },
+        "signupLimited": {
+          "type": "boolean"
+        },
+        "pool": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "limit": {
+                  "type": "number"
+                },
+                "used": {
+                  "type": "object",
+                  "properties": {
+                    "chat": {
+                      "type": "number"
+                    },
+                    "flixa": {
+                      "type": "number"
+                    },
+                    "run": {
+                      "type": "number"
+                    },
+                    "one": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "chat",
+                    "flixa",
+                    "run",
+                    "one"
+                  ]
+                },
+                "periodEnd": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "limit",
+                "used",
+                "periodEnd"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "tier",
+        "hasVerifiedPaymentMethod",
+        "maxMode",
+        "maxModeAvailable",
+        "signupLimited",
+        "pool"
+      ]
+    },
+    "ChatTranscript": {
+      "type": "object",
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant"
+                ]
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "metadata": {}
+            },
+            "required": [
+              "id",
+              "role",
+              "parts"
+            ]
+          }
+        }
+      },
+      "required": [
+        "messages"
+      ]
+    },
+    "DeleteAllChatsResponse": {
+      "type": "object",
+      "properties": {
+        "deletedCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "deletedCount"
+      ]
+    },
+    "Project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "defaultModel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "organizationId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "organizationName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "canManage": {
+          "type": "boolean"
+        },
+        "canShare": {
+          "type": "boolean"
+        },
+        "archivedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "ISO 8601 timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "instructions",
+        "color",
+        "defaultModel",
+        "organizationId",
+        "organizationName",
+        "canManage",
+        "canShare",
+        "archivedAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectListResponse": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "Project"
+          }
+        },
+        "teams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "canShareProjects": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "canShareProjects"
+            ]
+          }
+        }
+      },
+      "required": [
+        "projects",
+        "teams"
+      ]
+    },
+    "ProjectChatsResponse": {
+      "type": "object",
+      "properties": {
+        "chats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": "string",
+                "description": "ISO 8601 timestamp"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "updatedAt"
+            ]
+          }
+        }
+      },
+      "required": [
+        "chats"
+      ]
+    },
+    "CreateProjectBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 240
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "defaultModel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "organizationId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "instructions",
+        "color",
+        "defaultModel"
+      ]
+    },
+    "UpdateProjectBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 240
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "defaultModel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "organizationId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "MemoryResponse": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "MemoryProfile"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "content",
+              "source"
+            ]
+          }
+        },
+        "itemLimit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "profile",
+        "items",
+        "itemLimit"
+      ]
+    },
+    "MemoryProfile": {
+      "type": "object",
+      "properties": {
+        "instructions": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "tone": {
+          "type": "string",
+          "enum": [
+            "concise",
+            "balanced",
+            "detailed"
+          ]
+        },
+        "friendliness": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "friendly",
+            "very-friendly"
+          ]
+        },
+        "warmth": {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "warm",
+            "very-warm"
+          ]
+        },
+        "emojiStyle": {
+          "type": "string",
+          "enum": [
+            "none",
+            "light",
+            "expressive"
+          ]
+        },
+        "autoMemory": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "instructions",
+        "tone",
+        "friendliness",
+        "warmth",
+        "emojiStyle",
+        "autoMemory"
+      ]
+    },
+    "AddMemoryItemBody": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        }
+      },
+      "required": [
+        "content"
+      ]
+    },
+    "ComparisonListResponse": {
+      "type": "object",
+      "properties": {
+        "comparisons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "leftName": {
+                "type": "string"
+              },
+              "rightName": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string",
+                "description": "ISO 8601 timestamp"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "leftName",
+              "rightName",
+              "updatedAt"
+            ]
+          }
+        }
+      },
+      "required": [
+        "comparisons"
+      ]
+    },
+    "ComparisonDetail": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "leftName": {
+          "type": "string"
+        },
+        "rightName": {
+          "type": "string"
+        },
+        "leftModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "rightModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "leftSettings": {
+          "type": "object",
+          "properties": {
+            "reasoningEffort": {
+              "default": "high",
+              "type": "string",
+              "enum": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            },
+            "webSearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "deepResearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "proMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "fastMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "enabledTools": {
+              "default": [
+                "search",
+                "browse"
+              ],
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "search",
+                  "browse"
+                ]
+              }
+            }
+          },
+          "required": [
+            "reasoningEffort",
+            "webSearch",
+            "deepResearch",
+            "proMode",
+            "fastMode",
+            "enabledTools"
+          ]
+        },
+        "rightSettings": {
+          "type": "object",
+          "properties": {
+            "reasoningEffort": {
+              "default": "high",
+              "type": "string",
+              "enum": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            },
+            "webSearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "deepResearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "proMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "fastMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "enabledTools": {
+              "default": [
+                "search",
+                "browse"
+              ],
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "search",
+                  "browse"
+                ]
+              }
+            }
+          },
+          "required": [
+            "reasoningEffort",
+            "webSearch",
+            "deepResearch",
+            "proMode",
+            "fastMode",
+            "enabledTools"
+          ]
+        },
+        "leftMessages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant"
+                ]
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "metadata": {}
+            },
+            "required": [
+              "id",
+              "role",
+              "parts"
+            ]
+          }
+        },
+        "rightMessages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "user",
+                  "assistant"
+                ]
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
+              "metadata": {}
+            },
+            "required": [
+              "id",
+              "role",
+              "parts"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "leftName",
+        "rightName",
+        "leftModel",
+        "rightModel",
+        "leftSettings",
+        "rightSettings",
+        "leftMessages",
+        "rightMessages"
+      ]
+    },
+    "SaveComparisonBody": {
+      "type": "object",
+      "properties": {
+        "leftModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "rightModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "leftSettings": {
+          "type": "object",
+          "properties": {
+            "reasoningEffort": {
+              "default": "high",
+              "type": "string",
+              "enum": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            },
+            "webSearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "deepResearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "proMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "fastMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "enabledTools": {
+              "default": [
+                "search",
+                "browse"
+              ],
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "search",
+                  "browse"
+                ]
+              }
+            }
+          },
+          "required": [
+            "reasoningEffort",
+            "webSearch",
+            "deepResearch",
+            "proMode",
+            "fastMode",
+            "enabledTools"
+          ]
+        },
+        "rightSettings": {
+          "type": "object",
+          "properties": {
+            "reasoningEffort": {
+              "default": "high",
+              "type": "string",
+              "enum": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            },
+            "webSearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "deepResearch": {
+              "default": false,
+              "type": "boolean"
+            },
+            "proMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "fastMode": {
+              "default": false,
+              "type": "boolean"
+            },
+            "enabledTools": {
+              "default": [
+                "search",
+                "browse"
+              ],
+              "maxItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "search",
+                  "browse"
+                ]
+              }
+            }
+          },
+          "required": [
+            "reasoningEffort",
+            "webSearch",
+            "deepResearch",
+            "proMode",
+            "fastMode",
+            "enabledTools"
+          ]
+        },
+        "leftMessages": {
+          "minItems": 2,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "rightMessages": {
+          "minItems": 2,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        }
+      },
+      "required": [
+        "leftModel",
+        "rightModel",
+        "leftSettings",
+        "rightSettings",
+        "leftMessages",
+        "rightMessages"
+      ]
+    },
+    "ContinueComparisonBody": {
+      "type": "object",
+      "properties": {
+        "messages": {
+          "minItems": 2,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        }
+      },
+      "required": [
+        "messages"
+      ]
+    },
+    "CreatedId": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ]
     },
     "ClientError": {

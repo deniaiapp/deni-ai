@@ -61,6 +61,8 @@ function OAuthConsentContent() {
         return t("Read your email address");
       case "offline_access":
         return t("Stay signed in");
+      case "chat":
+        return t("Use your chats, projects, personalization and Run, and spend your usage");
       default:
         return scope;
     }

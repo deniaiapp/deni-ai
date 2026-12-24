@@ -154,6 +154,9 @@ test("RUN_READ_ONLY=true refuses writes with 403 run_read_only and keeps reads",
   expect(mocks.handleChat).not.toHaveBeenCalled();
   const read = await request("computer");
   expect(read.status).toBe(200);
+  // A zip of workspace files is a POST that only reads; the empty body is what is wrong here.
+  const zip = await request("computer/files", { method: "POST", body: "{}" });
+  expect(zip.status).not.toBe(403);
 });
 
 test("unauthenticated requests get 401", async () => {

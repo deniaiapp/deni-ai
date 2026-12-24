@@ -79,6 +79,14 @@ export const createChatBodySchema = z.object({
 });
 export type CreateChatBody = z.infer<typeof createChatBodySchema>;
 
+/** `GET /api/client/v1/chats/:id/transcript`: every message, oldest first (for export). */
+export const chatTranscriptSchema = z.object({ messages: z.array(chatMessageSchema) });
+export type ChatTranscript = z.infer<typeof chatTranscriptSchema>;
+
+/** `DELETE /api/client/v1/chats`: deletes every chat and saved comparison of the account. */
+export const deleteAllChatsResponseSchema = z.object({ deletedCount: z.number().int() });
+export type DeleteAllChatsResponse = z.infer<typeof deleteAllChatsResponseSchema>;
+
 /** `GET /api/client/v1/chats/:id/messages?before=&limit=` */
 export const olderMessagesQuerySchema = z.object({
   before: z.coerce.number().int().min(0),

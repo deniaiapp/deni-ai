@@ -6,21 +6,32 @@ Zod schemas, TypeScript types and a JSON Schema of the native client API
 these types; the Rust client generates its types from
 `schema/client-api-v1.json` (`typify`).
 
-| Export                                                                                                      | What it is                                                                                  |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `CLIENT_API_BASE_PATH`, `CLIENT_HEADER`, `parseClientHeader()`, `formatClientHeader()`, `compareVersions()` | Client identification: every request sends `x-deni-client: desktop/<semver> (<os>; <arch>)` |
-| `CLIENT_ERROR_CODES`, `clientErrorSchema`                                                                   | The error body of every non-2xx response: `{ error, code, message }`                        |
-| `bootstrapResponseSchema`                                                                                   | `GET /bootstrap`                                                                            |
-| `modelsResponseSchema`                                                                                      | `GET /models`                                                                               |
-| `chatListQuerySchema`, `chatListResponseSchema`                                                             | `GET /chats?limit=&cursor=`                                                                 |
-| `createChatBodySchema`, `chatDetailSchema`                                                                  | `POST /chats`, `GET /chats/:id`, `PATCH /chats/:id` (returns the chat)                      |
-| `olderMessagesQuerySchema`, `messageWindowSchema`                                                           | `GET /chats/:id/messages?before=&limit=`                                                    |
-| `chatStatusSchema`                                                                                          | `GET /chats/:id/status`                                                                     |
-| `updateChatBodySchema`                                                                                      | `PATCH /chats/:id`                                                                          |
-| `preferredModelBodySchema`                                                                                  | `PUT /preferences/model`                                                                    |
-| `clientApiJsonSchema()`, `CLIENT_API_SCHEMAS`                                                               | The JSON Schema document written to `schema/client-api-v1.json`                             |
+| Export                                                                                                                                  | What it is                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLIENT_API_BASE_PATH`, `CLIENT_HEADER`, `parseClientHeader()`, `formatClientHeader()`, `compareVersions()`                             | Client identification: every request sends `x-deni-client: desktop/<semver> (<os>; <arch>)`                                                         |
+| `CLIENT_ERROR_CODES`, `clientErrorSchema`                                                                                               | The error body of every non-2xx response: `{ error, code, message }`                                                                                |
+| `bootstrapResponseSchema`                                                                                                               | `GET /bootstrap`                                                                                                                                    |
+| `planSchema`                                                                                                                            | `GET /usage`, and `plan` of the bootstrap                                                                                                           |
+| `modelsResponseSchema`                                                                                                                  | `GET /models`                                                                                                                                       |
+| `chatListQuerySchema`, `chatListResponseSchema`                                                                                         | `GET /chats?limit=&cursor=`                                                                                                                         |
+| `createChatBodySchema`, `chatDetailSchema`                                                                                              | `POST /chats`, `GET /chats/:id`, `PATCH /chats/:id` (returns the chat)                                                                              |
+| `deleteAllChatsResponseSchema`                                                                                                          | `DELETE /chats` (every chat and saved comparison)                                                                                                   |
+| `olderMessagesQuerySchema`, `messageWindowSchema`                                                                                       | `GET /chats/:id/messages?before=&limit=`                                                                                                            |
+| `chatTranscriptSchema`                                                                                                                  | `GET /chats/:id/transcript` (every message, for export)                                                                                             |
+| `chatStatusSchema`                                                                                                                      | `GET /chats/:id/status`                                                                                                                             |
+| `updateChatBodySchema`                                                                                                                  | `PATCH /chats/:id`                                                                                                                                  |
+| `preferredModelBodySchema`                                                                                                              | `PUT /preferences/model`                                                                                                                            |
+| `projectListResponseSchema`, `projectSchema`, `createProjectBodySchema`, `updateProjectBodySchema`, `projectChatsResponseSchema`        | `GET`/`POST /projects`, `GET`/`PATCH`/`DELETE /projects/:id` (archive, restore and team sharing are fields of the PATCH), `GET /projects/:id/chats` |
+| `memoryResponseSchema`, `memoryProfileSchema`, `addMemoryItemBodySchema`                                                                | `GET /memory`, `PUT /memory/profile`, `POST`/`DELETE /memory/items`, `DELETE /memory/items/:id`; each answers with the state after it               |
+| `comparisonListResponseSchema`, `comparisonDetailSchema`, `saveComparisonBodySchema`, `continueComparisonBodySchema`, `createdIdSchema` | `GET`/`POST /comparisons`, `GET`/`PUT`/`DELETE /comparisons/:id`, `POST /comparisons/continue` (keep one side as a chat)                            |
+| `clientApiJsonSchema()`, `CLIENT_API_SCHEMAS`                                                                                           | The JSON Schema document written to `schema/client-api-v1.json`                                                                                     |
 
-`DELETE /chats/:id` answers 204. Sending (`POST /api/chat`, the AI SDK UI
+`/run/*` is the web app's Run API (`apps/web/src/server/http/run/router.ts`) with
+the same paths, shapes and `{ error }` codes as `/api/run/*`; its types are not in
+this package. Connected apps (`mcp`) and the Discord link are left out: clients
+open `/run/settings` in the browser for them.
+
+`DELETE` of one chat, project or comparison answers 204. Sending (`POST /api/chat`, the AI SDK UI
 message stream), stopping (`POST /api/chat/stop`) and attachments
 (`POST /api/upload-attachment`, `GET /api/attachments/:id`) are the web app's
 existing endpoints; they accept the same credential.
