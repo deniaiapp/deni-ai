@@ -141,6 +141,12 @@ function encryptionKey(env: Env): Buffer {
   return createHash("sha256").update(`deni-one:v1:${secret}`).digest();
 }
 
+function withoutTrailingSlashes(url: string) {
+  let end = url.length;
+  while (url[end - 1] === "/") end -= 1;
+  return url.slice(0, end);
+}
+
 /** Read One's configuration from environment variables (`process.env` of the host). */
 export function loadOneConfig(env: Env): OneConfig {
   const concurrency = positiveNumber(env, "ONE_SCHEDULER_CONCURRENCY", 4);
@@ -153,11 +159,11 @@ export function loadOneConfig(env: Env): OneConfig {
     e2bApiKey: value(env, "E2B_API_KEY"),
     computerUsdPerHour: positiveNumber(env, "ONE_COMPUTER_USD_PER_HOUR", 0.15),
     schedulerConcurrency: Math.min(Math.max(Math.floor(concurrency), 1), 16),
-    appUrl: (
+    appUrl: withoutTrailingSlashes(
       value(env, "BETTER_AUTH_URL") ??
-      value(env, "NEXT_PUBLIC_BETTER_AUTH_URL") ??
-      "http://localhost:3000"
-    ).replace(/\/+$/, ""),
+        value(env, "NEXT_PUBLIC_BETTER_AUTH_URL") ??
+        "http://localhost:3000",
+    ),
   };
 }
 
