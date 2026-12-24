@@ -18,7 +18,9 @@
     "db:migrate": "node --env-file=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs migrate",
     "db:migrate:canary": "node --env-file=../../apps/web/.env.canary ./node_modules/drizzle-kit/bin.cjs migrate",
     "db:migrate:dev": "node --env-file=../../apps/web/.env.local ./node_modules/drizzle-kit/bin.cjs migrate",
-    "db:push": "node --env-file-if-exists=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs push"
+    "db:push": "node --env-file-if-exists=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs push",
+    "db:studio": "node --env-file=../../apps/web/.env.local ./node_modules/drizzle-kit/bin.cjs studio",
+    "db:studio:prod": "node --env-file=../../apps/web/.env ./node_modules/drizzle-kit/bin.cjs studio"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -18,6 +18,8 @@
     "db:migrate:canary": "pnpm --filter @deniai/db db:migrate:canary",
     "db:migrate:dev": "pnpm --filter @deniai/db db:migrate:dev",
     "db:push": "pnpm --filter @deniai/db db:push",
+    "db:studio": "pnpm --filter @deniai/db db:studio",
+    "db:studio:prod": "pnpm --filter @deniai/db db:studio:prod",
     "tools:codename": "tsx --env-file-if-exists=.env.local ./tools/codename-generator.ts",
     "tools:update-types": "tsx ./tools/update-types.ts",
     "tools:stripe-portal": "tsx --env-file-if-exists=.env.local ./tools/stripe-portal-setup.ts",
