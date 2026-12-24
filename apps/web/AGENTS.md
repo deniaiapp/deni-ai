@@ -154,6 +154,47 @@ tables of `@deniai/db`, read and written only through `@deniai/run`.
 
 ## Version
 
+## Deni One
+
+Deni One (`/one/*`) is a separate product inside this app: one always-on personal agent
+per account with a single continuing conversation, a memory, schedules it runs on its own,
+connected apps (MCP) and a cloud computer. It shares no code or data with Run mode
+(`@deniai/run`, `run_*`, `src/components/run`): never import those from One. Its routes
+live outside the `/_app` layout, so there is no chat sidebar.
+
+- Runtime: the `@deniai/one` package (read its README) on the `one_*` tables of
+  `@deniai/db`. The account is the key: no teammates, threads or workspaces.
+  `@deniai/one/contract` holds the client-safe types and the HTTP API table; change the
+  API there first.
+- Pages: `src/routes/one/**` (`route.tsx` is the layout and repeats the `/_app` guards:
+  signed in, two-factor rule, `ONE_ENABLED`); shell and pages: `src/components/one/**`
+  (`OneShell`, conversation, activity, schedules, apps, settings). `one-api.ts` is the
+  only place that calls `/api/one/*`.
+- API: one catch-all server route, `src/routes/api/one/$.ts`, lazily loads
+  `src/server/http/one/router.ts`: it checks the switch, the mutation origin, the web
+  session (guests are refused) and per-user rate limits, then calls `@deniai/one/*`;
+  an `OneError` becomes `{ error: <code>, message }` with its status. Streaming chat is
+  `handleChat` from `@deniai/one/chat` (AI SDK `useChat`). Tools that send, pay, delete or
+  run commands wait for an approval card in a watched turn and are refused in a
+  background run. App sign-ins return through `/api/one/connections/oauth/callback`
+  (the redirect URL registered with providers), which redirects to `/one/apps`.
+- Wiring: `src/lib/one/runtime.server.ts` calls `configureOne()` once with this app's
+  `db`, the usage engine (`oneUsageBinding`) and `loadOneConfig(process.env)`, and
+  starts One's scheduler in this process (at boot in production through
+  `src/instrumentation.ts`, otherwise on the first One request;
+  `ONE_SCHEDULER_ENABLED=false` leaves it to another deployment). Tasks are claimed with
+  `FOR UPDATE SKIP LOCKED`, so several web instances may run it. Account deletion calls
+  `deleteAccountData` (`src/lib/one/account-deletion.server.ts`) to kill the sandbox.
+- Providers are optional and read from env (`.env.example`): the Deni AI API (models),
+  Exa (web search), E2B (computer). `GET /api/one/state` reports them as `capabilities`
+  and the UI shows a disabled state instead of failing.
+- Usage: One spends the shared pool as product `one` of the engine: model calls are
+  reserved and settled like a chat request, sandbox time is recorded after the fact
+  (`recordOneCost`, $0.15/h by default). The billing bar shows it as its own segment.
+- Switch: `ONE_ENABLED=true` (default off). Off, `/one/*` redirects to `/chat`,
+  `/api/one/*` answers 404 `one_disabled` and the scheduler does not start.
+  `authState.oneEnabled` and `features.one` carry it to the client.
+
 - `src/lib/version.ts` holds the version, the codename and the release date.
 - v8's service worker uses its own cache names (`deni-ai-v8-*`) and deletes
   other caches on activation, so browsers that ran v7 do not keep serving its

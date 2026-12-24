@@ -8,6 +8,7 @@ export type PlatformCapabilities = {
     memory: boolean;
     billing: boolean;
     run: boolean;
+    one: boolean;
   };
   auth: {
     socialProviders: SocialProviderId[];
@@ -31,6 +32,7 @@ export const DEFAULT_PLATFORM_CAPABILITIES: PlatformCapabilities = {
     memory: true,
     billing: true,
     run: true,
+    one: false,
   },
   auth: {
     socialProviders: ["google", "github"],

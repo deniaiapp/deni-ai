@@ -7,7 +7,7 @@ import {
 
 const capabilities: PlatformCapabilities = {
   models: { openai: true, anthropic: false, google: true, xai: false, deni: true },
-  features: { webSearch: false, memory: true, billing: true, run: false },
+  features: { webSearch: false, memory: true, billing: true, run: false, one: false },
   auth: { socialProviders: ["github"], captcha: false, email: true },
 };
 

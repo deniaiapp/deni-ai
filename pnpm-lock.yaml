@@ -335,6 +335,9 @@ importers:
       '@deniai/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@deniai/one':
+        specifier: workspace:*
+        version: link:../../packages/one
       '@deniai/run':
         specifier: workspace:*
         version: link:../../packages/run
@@ -743,6 +746,46 @@ importers:
       vite:
         specifier: ^8.4.5
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/one:
+    dependencies:
+      '@deniai/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@deniai/billing':
+        specifier: workspace:*
+        version: link:../billing
+      '@deniai/db':
+        specifier: workspace:*
+        version: link:../db
+      ai:
+        specifier: ^7.1.18
+        version: 7.1.18(zod@4.6.7)
+      e2b:
+        specifier: ^2.68.0
+        version: 2.68.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.6.4
+        version: 0.6.4
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      drizzle-kit:
+        specifier: ^0.31.11
+        version: 0.31.11
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.4)(@opentelemetry/api@1.10.0)(@upstash/redis@1.41.1)(kysely@0.29.10)(postgres@4.3.0)
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))

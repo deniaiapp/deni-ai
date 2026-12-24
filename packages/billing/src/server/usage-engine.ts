@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
 import {
   billing,
   member,
@@ -62,7 +62,7 @@ export type { SubscriptionTier };
  */
 export type UsageUnit = "units";
 /** The product a reservation's settled amount is recorded for in `product_usage`. */
-export type UsageReservationProduct = "chat" | "flixa" | "run";
+export type UsageReservationProduct = "chat" | "flixa" | "run" | "one";
 type UsageRecord = typeof usageQuota.$inferSelect;
 type UsageDatabase = UsageQueryDatabase;
 
@@ -70,6 +70,11 @@ type UsageDatabase = UsageQueryDatabase;
 export type RunCostMetric = "model" | "browser" | "computer";
 
 export const RUN_COST_METRICS: readonly RunCostMetric[] = ["model", "browser", "computer"];
+
+/** Deni One's ledger metrics (`product_usage.metric` for product `one`, micro-dollars). */
+export type OneCostMetric = "computer";
+
+export const ONE_COST_METRICS: readonly OneCostMetric[] = ["computer"];
 
 /** The shared pool in USD, as Deni Run checks it before and while it works. */
 export type RunBudget = {
@@ -84,7 +89,7 @@ export type RunBudget = {
   usedUsd: number;
   remainingUsd: number;
   periodEnd: Date;
-  poolUsd: { chat: number; flixa: number; run: number };
+  poolUsd: { chat: number; flixa: number; run: number; one: number };
 };
 
 /** An unsettled reservation silent this long is recovered by the usage and meter job. */
@@ -165,8 +170,8 @@ export type UsageSnapshot = {
 /** The shared monthly pool, in usage units (@deniai/billing); null for guests. */
 export type UsagePoolSnapshot = {
   limit: number;
-  /** Use by product: Deni AI chat, Flixa, and Deni Run. */
-  used: { chat: number; flixa: number; run: number };
+  /** Use by product: Deni AI chat, Flixa, Deni Run, and Deni One. */
+  used: { chat: number; flixa: number; run: number; one: number };
   periodEnd: Date;
 };
 
@@ -490,40 +495,43 @@ export function createUsageEngine(deps: UsageEngineDeps) {
   }
 
   /**
-   * The per-product ledger of the usage period keyed `periodStart`: Deni AI chat, Flixa
-   * and Deni Run's model calls in usage units (their split of the quota rows, `runQuota`
-   * for Run) and Deni Run's browser and computer time converted from micro-dollars (`run`;
-   * model calls from before Run reserved through the quota rows are in there too).
+   * The per-product ledger of the usage period keyed `periodStart`: the model calls of
+   * Deni AI chat, Flixa, Deni Run and Deni One in usage units (their split of the quota
+   * rows; `runQuota` and `oneQuota` for Run and One) and the time-based spend of Run
+   * (browser and computer; model calls from before Run reserved through the quota rows
+   * are in there too) and One (computer), converted from micro-dollars (`run`, `one`).
    */
   async function periodLedger(userId: string, periodStart: Date, database: UsageDatabase) {
     const rows = await database
       .select({ product: productUsage.product, unit: productUsage.unit, used: productUsage.used })
       .from(productUsage)
       .where(and(eq(productUsage.userId, userId), eq(productUsage.periodStart, periodStart)));
-    const ledger = { chat: 0, flixa: 0, run: 0, runQuota: 0 };
+    const ledger = { chat: 0, flixa: 0, run: 0, runQuota: 0, one: 0, oneQuota: 0 };
     for (const row of rows) {
-      if (row.product === "run" && row.unit === "usd_micros")
-        ledger.run += Number(row.used) * USAGE_UNITS_PER_USD_MICRO;
+      if ((row.product === "run" || row.product === "one") && row.unit === "usd_micros")
+        ledger[row.product] += Number(row.used) * USAGE_UNITS_PER_USD_MICRO;
       else if (row.product === "run" && row.unit === "units") ledger.runQuota += Number(row.used);
+      else if (row.product === "one" && row.unit === "units") ledger.oneQuota += Number(row.used);
       else if ((row.product === "chat" || row.product === "flixa") && row.unit === "units")
         ledger[row.product] += Number(row.used);
     }
     ledger.run = Math.round(ledger.run);
+    ledger.one = Math.round(ledger.one);
     return ledger;
   }
 
   /**
-   * Deni Run's spend outside the quota rows in the usage period keyed `periodStart` (the
-   * micro-dollar ledger: browser and computer time), in usage units.
+   * Spend outside the quota rows in the usage period keyed `periodStart` (the micro-dollar
+   * ledger: Deni Run's browser and computer time, Deni One's computer time), in usage units.
    */
-  async function runUsageUnits(userId: string, periodStart: Date, database: UsageDatabase) {
+  async function timeUsageUnits(userId: string, periodStart: Date, database: UsageDatabase) {
     const [row] = await database
       .select({ total: sql<number | null>`coalesce(sum(${productUsage.used}), 0)` })
       .from(productUsage)
       .where(
         and(
           eq(productUsage.userId, userId),
-          eq(productUsage.product, "run"),
+          inArray(productUsage.product, ["run", "one"]),
           eq(productUsage.unit, "usd_micros"),
           eq(productUsage.periodStart, periodStart),
         ),
@@ -799,8 +807,8 @@ export function createUsageEngine(deps: UsageEngineDeps) {
   }
 
   /**
-   * Chat, Flixa, and Deni Run share one pool per plan. A category's limit is what
-   * the pool has left after the other category and Deni Run, so a request is refused
+   * Chat, Flixa, Deni Run, and Deni One share one pool per plan. A category's limit is what
+   * the pool has left after the other category and Run's and One's time, so a request is refused
    * once the pool as a whole is spent. Guests keep their own allowance.
    */
   async function calculateUsageState({
@@ -808,7 +816,7 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     category,
     now,
     records: providedRecords,
-    runUnits: providedRunUnits,
+    timeUnits: providedTimeUnits,
     isAnonymous = false,
     database = db,
     tierInfo: providedTierInfo,
@@ -818,7 +826,8 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     now: Date;
     /** All of the user's quota rows, when the caller already has them. */
     records?: UsageRecord[];
-    runUnits?: number;
+    /** Run's and One's micro-dollar spend in usage units, when the caller already has it. */
+    timeUnits?: number;
     isAnonymous?: boolean;
     database?: UsageDatabase;
     tierInfo?: TierInfo;
@@ -835,10 +844,10 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     if (isAnonymous) {
       limit = GUEST_USAGE_LIMITS[category];
     } else {
-      const runUnits = providedRunUnits ?? (await runUsageUnits(userId, period.start, database));
+      const timeUnits = providedTimeUnits ?? (await timeUsageUnits(userId, period.start, database));
       const others = records
         .filter((row) => row.category !== category)
-        .reduce((sum, row) => sum + liveUsed(row, now, unit, period.end), runUnits);
+        .reduce((sum, row) => sum + liveUsed(row, now, unit, period.end), timeUnits);
       limit = Math.max(poolUnitsFor(tierInfo) - others, 0);
     }
 
@@ -1211,7 +1220,7 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     ]);
     const period = usagePeriodFor(tierInfo, nowDate);
     const ledger = isAnonymous
-      ? { chat: 0, flixa: 0, run: 0, runQuota: 0 }
+      ? { chat: 0, flixa: 0, run: 0, runQuota: 0, one: 0, oneQuota: 0 }
       : await periodLedger(userId, period.start, db);
 
     const state = await calculateUsageState({
@@ -1219,34 +1228,37 @@ export function createUsageEngine(deps: UsageEngineDeps) {
       category: SHARED_USAGE_CATEGORY,
       now: nowDate,
       records,
-      runUnits: ledger.run,
+      timeUnits: ledger.run + ledger.one,
       isAnonymous,
       tierInfo,
     });
 
-    // Chat, Flixa and Run's model calls share the quota rows (rows from before the change
+    // The model calls of chat, Flixa, Run and One share the quota rows (rows from before the change
     // may still hold "premium" usage this month); the ledger says how much of it each
     // product spent.
     const quotaUsed = records.reduce(
       (sum, row) => sum + liveUsed(row, nowDate, "units", period.end),
       0,
     );
-    const ledgerUnits = ledger.chat + ledger.flixa + ledger.runQuota;
+    const ledgerUnits = ledger.chat + ledger.flixa + ledger.runQuota + ledger.oneQuota;
     const flixaUsed = ledgerUnits > 0 ? Math.round((quotaUsed * ledger.flixa) / ledgerUnits) : 0;
     const runQuotaUsed =
       ledgerUnits > 0 ? Math.round((quotaUsed * ledger.runQuota) / ledgerUnits) : 0;
+    const oneQuotaUsed =
+      ledgerUnits > 0 ? Math.round((quotaUsed * ledger.oneQuota) / ledgerUnits) : 0;
     const pool = isAnonymous
       ? null
       : {
           limit: poolUnitsFor(tierInfo),
           used: {
-            chat: Math.max(quotaUsed - flixaUsed - runQuotaUsed, 0),
+            chat: Math.max(quotaUsed - flixaUsed - runQuotaUsed - oneQuotaUsed, 0),
             flixa: flixaUsed,
             run: ledger.run + runQuotaUsed,
+            one: ledger.one + oneQuotaUsed,
           },
           periodEnd: period.end,
         };
-    const poolUsed = pool ? pool.used.chat + pool.used.flixa + pool.used.run : 0;
+    const poolUsed = pool ? pool.used.chat + pool.used.flixa + pool.used.run + pool.used.one : 0;
     const maxModeCredits =
       isAnonymous || isBillingDisabled || !tierInfo.maxModeEligible || !tierInfo.creditOwner
         ? null
@@ -1308,15 +1320,15 @@ export function createUsageEngine(deps: UsageEngineDeps) {
   }
 
   /**
-   * The shared pool as Deni Run sees it, in USD: Deni AI chat, Flixa and Deni Run all
-   * spend it. Run checks it before starting work and stops once `remainingUsd` is 0.
+   * The shared pool as Deni Run sees it, in USD: Deni AI chat, Flixa, Deni Run and Deni
+   * One all spend it. Run checks it before starting work and stops once `remainingUsd` is 0.
    */
   async function getRunBudget(userId: string, now = clock()): Promise<RunBudget> {
     const summary = await getUsageSummary({ userId, now });
     const pool = summary.pool;
     const limitUnits = pool?.limit ?? 0;
-    const used = pool?.used ?? { chat: 0, flixa: 0, run: 0 };
-    const usedUnits = used.chat + used.flixa + used.run;
+    const used = pool?.used ?? { chat: 0, flixa: 0, run: 0, one: 0 };
+    const usedUnits = used.chat + used.flixa + used.run + used.one;
     return {
       tier: summary.tier,
       ...(summary.tier === "pro" && getPlanTier(summary.planId) === "max"
@@ -1332,6 +1344,7 @@ export function createUsageEngine(deps: UsageEngineDeps) {
         chat: usageUnitsToUsd(used.chat),
         flixa: usageUnitsToUsd(used.flixa),
         run: usageUnitsToUsd(used.run),
+        one: usageUnitsToUsd(used.one),
       },
     };
   }
@@ -1343,14 +1356,39 @@ export function createUsageEngine(deps: UsageEngineDeps) {
    * usage lock so it serializes with chat and Flixa reservations. Run is charged after
    * the fact, so the pool may overrun by one step; the next budget check refuses work.
    */
-  async function recordRunCost({
+  function recordRunCost(input: {
+    userId: string;
+    metric: RunCostMetric;
+    costUsd: number;
+    at?: Date;
+  }): Promise<void> {
+    return recordTimeCost({ ...input, product: "run" });
+  }
+
+  /**
+   * Record Deni One's incurred cost outside the quota rows (computer time at its hourly
+   * rate; One's model calls are reserved and settled like chat's, with product `one`) in
+   * the product ledger, the way {@link recordRunCost} does for Run.
+   */
+  function recordOneCost(input: {
+    userId: string;
+    metric: OneCostMetric;
+    costUsd: number;
+    at?: Date;
+  }): Promise<void> {
+    return recordTimeCost({ ...input, product: "one" });
+  }
+
+  async function recordTimeCost({
     userId,
+    product,
     metric,
     costUsd,
     at = clock(),
   }: {
     userId: string;
-    metric: RunCostMetric;
+    product: "run" | "one";
+    metric: string;
     costUsd: number;
     at?: Date;
   }): Promise<void> {
@@ -1359,10 +1397,10 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     const amount = Math.round(costUsd * 1_000_000);
     if (amount === 0) return;
     await withUsageLock(userId, async (database) => {
-      // Run spends the pool of the period the cost was incurred in.
+      // The cost spends the pool of the period it was incurred in.
       const period = usagePeriodFor(await loadBillingTierInfo(userId, at, database), at);
       await recordProductUsage(
-        { userId, product: "run", metric, unit: "usd_micros", amount, periodStart: period.start },
+        { userId, product, metric, unit: "usd_micros", amount, periodStart: period.start },
         database as ProductUsageDatabase,
       );
     });
@@ -1408,6 +1446,7 @@ export function createUsageEngine(deps: UsageEngineDeps) {
     getUsageSummary,
     getRunBudget,
     recordRunCost,
+    recordOneCost,
     getUsagePeriod,
     getSubscriptionTier,
     hasEducationGo,

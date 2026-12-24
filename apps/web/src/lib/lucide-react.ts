@@ -5,6 +5,7 @@
  */
 export type { LucideIcon, LucideProps } from "./lucide-react-types";
 
+export { default as Activity } from "lucide-react/dist/esm/icons/activity.mjs";
 export { default as AlertCircleIcon } from "lucide-react/dist/esm/icons/circle-alert.mjs";
 export { default as AlertOctagon } from "lucide-react/dist/esm/icons/octagon-alert.mjs";
 export { default as AlertTriangle } from "lucide-react/dist/esm/icons/triangle-alert.mjs";
@@ -205,6 +206,7 @@ export { default as SquareIcon } from "lucide-react/dist/esm/icons/square.mjs";
 export { default as Star } from "lucide-react/dist/esm/icons/star.mjs";
 export { default as StarIcon } from "lucide-react/dist/esm/icons/star.mjs";
 export { default as Sun } from "lucide-react/dist/esm/icons/sun.mjs";
+export { default as Sunrise } from "lucide-react/dist/esm/icons/sunrise.mjs";
 export { default as TableIcon } from "lucide-react/dist/esm/icons/table.mjs";
 export { default as Tag } from "lucide-react/dist/esm/icons/tag.mjs";
 export { default as Target } from "lucide-react/dist/esm/icons/target.mjs";

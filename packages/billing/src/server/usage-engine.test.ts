@@ -146,6 +146,61 @@ describe("reserve and settle", () => {
     ).resolves.toMatchObject({ remaining: 0 });
   });
 
+  test("a Deni One reservation records its settlement in One's ledger and the summary", async () => {
+    await spend("user", 300);
+    const reservationId = id();
+    await engine.consumeUsage({
+      userId: "user",
+      category: "basic",
+      product: "one",
+      reservationId,
+      amount: 500,
+    });
+    await engine.settleUsage({ userId: "user", reservationId, amount: 100 });
+
+    expect(await readProductUsage(testDb.pglite, "user")).toEqual([
+      { product: "chat", metric: "basic", unit: "units", used: 300 },
+      { product: "one", metric: "basic", unit: "units", used: 100 },
+    ]);
+    const summary = await engine.getUsageSummary({ userId: "user" });
+    expect(summary.pool?.used).toEqual({ chat: 300, flixa: 0, run: 0, one: 100 });
+    expect(summary.usage[0]).toMatchObject({ used: 400, remaining: FREE_POOL - 400 });
+  });
+
+  test("Deni One's computer time spends the pool and leaves Deni Run's share alone", async () => {
+    await seedRunSpend(testDb.pglite, "user", 1_000_000);
+    // $0.50 of computer time = 1M units, recorded in two parts.
+    await engine.recordOneCost({ userId: "user", metric: "computer", costUsd: 0.2 });
+    await engine.recordOneCost({ userId: "user", metric: "computer", costUsd: 0.3 });
+    await engine.recordOneCost({ userId: "user", metric: "computer", costUsd: 0 });
+
+    expect(await readProductUsage(testDb.pglite, "user")).toContainEqual({
+      product: "one",
+      metric: "computer",
+      unit: "usd_micros",
+      used: 500_000,
+    });
+    const summary = await engine.getUsageSummary({ userId: "user" });
+    expect(summary.pool?.used).toEqual({ chat: 0, flixa: 0, run: 2_000_000, one: 1_000_000 });
+    const budget = await engine.getRunBudget("user");
+    expect(budget.poolUsd).toEqual({ chat: 0, flixa: 0, run: 1, one: 0.5 });
+    expect(budget.usedUsd).toBe(1.5);
+
+    // A chat request sees what both products left of the pool.
+    const left = FREE_POOL - 3_000_000;
+    await expect(
+      engine.consumeUsage({
+        userId: "user",
+        category: "basic",
+        reservationId: id(),
+        amount: left + 1,
+      }),
+    ).rejects.toThrow("Usage limit reached");
+    await expect(
+      engine.recordOneCost({ userId: "user", metric: "computer", costUsd: -1 }),
+    ).rejects.toThrow("nonnegative");
+  });
+
   test("an account being deleted cannot reserve", async () => {
     await seedBilling(testDb.pglite, {
       id: "personal",

@@ -108,7 +108,7 @@ test("the pool is split by product from this month's ledger", async () => {
   ];
   const summary = await getUsageSummary({ userId: "user", now: new Date("2026-06-10") });
   // 246 quota units split 1:3 between chat and Flixa.
-  expect(summary.pool?.used).toEqual({ chat: 61, flixa: 185, run: 3_000_000 });
+  expect(summary.pool?.used).toEqual({ chat: 61, flixa: 185, run: 3_000_000, one: 0 });
   expect(summary.usage[0]).toMatchObject({ used: 3_000_246, remaining: 400_000_000 - 3_000_246 });
   state.ledger = [];
 });

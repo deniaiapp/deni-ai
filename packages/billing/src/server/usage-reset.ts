@@ -1,4 +1,4 @@
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { productUsage, usageQuota } from "@deniai/db";
 
 import type { UsageWindow } from "../usage-period";
@@ -8,8 +8,9 @@ export type UsageResetDatabase = Pick<UsageEngineDatabase, "select" | "update">;
 
 /**
  * Whether clearing the user's usage would change anything: live shared-pool usage
- * (chat and Flixa in `usage_quota`) or Deni Run spend in the current usage period
- * (its `product_usage` ledger, which the pool counts alongside the quota). `period`
+ * (the model calls of every product in `usage_quota`) or Deni Run or Deni One time in the
+ * current usage period (their `product_usage` ledger, which the pool counts alongside the
+ * quota). `period`
  * is the user's current usage period (the engine's `getUsagePeriod`).
  */
 export async function hasResettableUsage(
@@ -18,7 +19,7 @@ export async function hasResettableUsage(
   period: UsageWindow,
   database: Pick<UsageEngineDatabase, "select">,
 ) {
-  const [quotaRows, runRows] = await Promise.all([
+  const [quotaRows, timeRows] = await Promise.all([
     database
       .select({ userId: usageQuota.userId })
       .from(usageQuota)
@@ -38,7 +39,7 @@ export async function hasResettableUsage(
       .where(
         and(
           eq(productUsage.userId, userId),
-          eq(productUsage.product, "run"),
+          inArray(productUsage.product, ["run", "one"]),
           eq(productUsage.unit, "usd_micros"),
           eq(productUsage.periodStart, period.start),
           gt(productUsage.used, 0),
@@ -46,12 +47,12 @@ export async function hasResettableUsage(
       )
       .limit(1),
   ]);
-  return quotaRows.length > 0 || runRows.length > 0;
+  return quotaRows.length > 0 || timeRows.length > 0;
 }
 
 /**
  * Clears the user's own usage of the shared pool: the quota rows and the product
- * ledger of the current usage period (the Deni Run budget and the chat/Flixa split of
+ * ledger of the current usage period (Deni Run's and Deni One's time and each product's split of
  * the quota). Charges already incurred (Max Mode credits, invoices) and teammates'
  * usage stay as they are. Run it in the caller's transaction, with the user locked.
  */

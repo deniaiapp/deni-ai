@@ -13,11 +13,12 @@ with, and the usage engine that writes `usage_quota`.
 
 `createUsageEngine(deps)` returns `consumeUsage` (reserve; `dryRun` rolls it
 back), `settleUsage`, `recordObservedUsage` (heartbeat / recovery lease),
-`recoverUsageReservations`, `getUsageSummary`,
+`recoverUsageReservations`, `getUsageSummary`, `getRunBudget` / `recordRunCost` (Deni
+Run), `recordOneCost` (Deni One's computer time), `getUsagePeriod`,
 `getSubscriptionTier`, `hasEducationGo`, `isFreeAdViewer` and `canCompareModels`.
 It covers the shared monthly pool, guests, team usage policy, Max Mode credits,
-reservation recovery and the per-product ledger (`product_usage`, product `chat`
-or `run` from the reservation).
+reservation recovery and the per-product ledger (`product_usage`, product `chat`,
+`flixa`, `run` or `one` from the reservation).
 
 The package never imports an app. `deps` carries what differs per host:
 

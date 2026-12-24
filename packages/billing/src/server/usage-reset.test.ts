@@ -59,6 +59,17 @@ test("Deni Run spend alone is resettable, and a reset clears it from the pool", 
   expect(await hasResettableUsage("user", new Date(), await period(), testDb.db)).toBe(false);
 });
 
+test("Deni One computer time alone is resettable, and a reset clears it from the pool", async () => {
+  await engine.recordOneCost({ userId: "user", metric: "computer", costUsd: 1.5 });
+  expect(await hasResettableUsage("user", new Date(), await period(), testDb.db)).toBe(true);
+  expect((await engine.getUsageSummary({ userId: "user" })).pool?.used.one).toBeGreaterThan(0);
+
+  await resetUserUsage("user", new Date(), await period(), testDb.db);
+
+  expect((await engine.getUsageSummary({ userId: "user" })).pool?.used.one).toBe(0);
+  expect(await hasResettableUsage("user", new Date(), await period(), testDb.db)).toBe(false);
+});
+
 test("a reset clears chat usage and Deni Run spend together", async () => {
   await spendChat(40);
   await seedRunSpend(testDb.pglite, "user", 1_000_000);
@@ -69,5 +80,5 @@ test("a reset clears chat usage and Deni Run spend together", async () => {
   expect((await readQuota(testDb.pglite, "user")).every((row) => row.used === 0)).toBe(true);
   const budget = await engine.getRunBudget("user");
   expect(budget.usedUsd).toBe(0);
-  expect(budget.poolUsd).toEqual({ chat: 0, flixa: 0, run: 0 });
+  expect(budget.poolUsd).toEqual({ chat: 0, flixa: 0, run: 0, one: 0 });
 });

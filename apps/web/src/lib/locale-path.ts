@@ -9,6 +9,7 @@ const APP_PATH_PREFIXES = [
   "/settings",
   "/projects",
   "/run",
+  "/one",
   "/compare",
   "/new",
   "/flixa/authorize",

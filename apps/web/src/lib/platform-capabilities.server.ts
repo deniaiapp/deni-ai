@@ -41,6 +41,7 @@ export function getPlatformCapabilities(): PlatformCapabilities {
       memory: hasDeniApi,
       billing: hasStripeSecret && hasStripePublishableKey && !billingExplicitlyDisabled,
       run: env.RUN_ENABLED !== false,
+      one: env.ONE_ENABLED === true,
     },
     auth: {
       socialProviders,

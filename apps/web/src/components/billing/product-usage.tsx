@@ -6,19 +6,20 @@ import { cn } from "@/lib/utils";
 /** Mirrors `UsagePoolSnapshot` from src/lib/usage.ts as serialized by tRPC. */
 export type UsagePoolView = {
   limit: number;
-  used: { chat: number; flixa: number; run: number };
+  used: { chat: number; flixa: number; run: number; one: number };
   periodEnd: Date | string;
 };
 
-type Segment = "chat" | "flixa" | "run";
+type Segment = "chat" | "flixa" | "run" | "one";
 
-const SEGMENTS: Segment[] = ["chat", "flixa", "run"];
+const SEGMENTS: Segment[] = ["chat", "flixa", "run", "one"];
 
 /** One color per part of the pool, shared by the bar and its legend. */
 const SEGMENT_COLORS: Record<Segment, string> = {
   chat: "bg-usage-chat",
   flixa: "bg-usage-flixa",
   run: "bg-usage-run",
+  one: "bg-usage-one",
 };
 
 function percentOf(value: number, limit: number) {
@@ -43,6 +44,7 @@ function useSegmentLabels(): Record<Segment, string> {
     chat: t("Deni AI Chat"),
     flixa: t("Flixa"),
     run: t("Deni Run"),
+    one: t("Deni One"),
   };
 }
 

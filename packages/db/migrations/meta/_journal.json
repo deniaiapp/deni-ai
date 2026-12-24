@@ -624,6 +624,13 @@
       "when": 1796818735186,
       "tag": "0088_device_auth_client",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797423427237,
+      "tag": "0089_deni_one",
+      "breakpoints": true
     }
   ]
 }

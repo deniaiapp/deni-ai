@@ -21,6 +21,7 @@ const SECURE_SESSION_COOKIE = `__Secure-${SESSION_COOKIE}`;
 const AUTH_REQUIRED_PREFIXES = [
   "/chat",
   "/run",
+  "/one",
   "/settings",
   "/projects",
   "/compare",

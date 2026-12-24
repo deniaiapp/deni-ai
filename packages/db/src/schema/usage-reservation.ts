@@ -14,7 +14,7 @@ export const usageReservation = pgTable(
      * Deni AI chat, Flixa (no longer written: the Flixa backend keeps its own
      * receipts) or the model calls of Deni Run.
      */
-    product: text("product", { enum: ["chat", "flixa", "run"] })
+    product: text("product", { enum: ["chat", "flixa", "run", "one"] })
       .notNull()
       .default("chat"),
     unit: text("unit", { enum: ["units"] }).notNull(),

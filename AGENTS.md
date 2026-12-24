@@ -21,6 +21,7 @@ the workspace layout and the rules that span apps.
 | `packages/ai`                       | `@deniai/ai`                        | Chat model catalog and plan access rules, the Deni AI API client and how each model is called on it, usage amounts, reasoning helpers, pure chat tools (questionnaire)                                                            |
 | `packages/auth`                     | `@deniai/auth`                      | Better Auth server factory `createAuth(deps)`, React client, auth route paths, API key generation and hashing                                                    |
 | `packages/run`                      | `@deniai/run`                       | Deni Run (Run mode, `/run/*`): teammates, threads, agent runtime, Postgres job queue, E2B/Steel providers, MCP, routines, D1 migration. See its README                               |
+| `packages/one`                      | `@deniai/one`                       | Deni One (`/one/*`): one personal agent per account, its conversation, memory, schedules and task queue, connected apps (MCP + OAuth), E2B computer. See its README                  |
 
 `docs/design-system.md` is the design brief of the web app (tokens, type, layout, theme presets).
 
@@ -42,6 +43,12 @@ mode in the web app under `/run/*` with its own `run_*` tables, charges the shar
 pool through the same engine (`getRunBudget` / `recordRunCost`), and its standalone
 D1 data moves over with `pnpm --filter @deniai/run migrate:d1` (runbook:
 `docs/run-migration.md`).
+
+Deni One (`/one/*` in the web app, behind `ONE_ENABLED`) is a separate product: one
+always-on personal agent per account. Its runtime is `@deniai/one` on the `one_*` tables,
+served by `/api/one/*` and its own shell outside the chat layout; it shares nothing with
+`@deniai/run` and charges the shared pool as product `one`. See "Deni One" in
+`apps/web/AGENTS.md`.
 
 ## Workspace rules
 

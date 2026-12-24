@@ -162,6 +162,23 @@ export const env = createEnv({
      */
     RUN_READ_ONLY: z.stringbool().default(false),
     /**
+     * Deni One (`/one/*`, `/api/one/*`, `@deniai/one`): the always-on personal agent. Off
+     * by default; while off, its pages redirect to `/chat` and its API answers 404
+     * `one_disabled`.
+     */
+    ONE_ENABLED: z.stringbool().default(false),
+    /**
+     * Whether this web process runs One's scheduler (due schedules, background tasks).
+     * `false` leaves that to another deployment on the same database.
+     */
+    ONE_SCHEDULER_ENABLED: z.stringbool().default(true),
+    /** 32 bytes, base64: encrypts connected apps' tokens. Unset: derived from BETTER_AUTH_SECRET. */
+    ONE_ENCRYPTION_KEY: z.string().min(1).optional(),
+    /** Sandbox time charged to the shared pool, USD per hour (default 0.15). */
+    ONE_COMPUTER_USD_PER_HOUR: z.string().min(1).optional(),
+    /** Background tasks one process runs at a time (default 4, max 16). */
+    ONE_SCHEDULER_CONCURRENCY: z.string().min(1).optional(),
+    /**
      * Oldest Deni AI Desktop version the native client API (`/api/client/v1`)
      * accepts, as a semantic version. Older clients get 426
      * `client_update_required` (bootstrap still answers, with

@@ -1,0 +1,38 @@
+{
+  "name": "@deniai/one",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Deni One: the always-on personal agent of an account (conversation, memory, schedules, background tasks, computer, connected apps)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check",
+    "test": "vitest run --fsModuleCachePath node_modules/.vitest-cache"
+  },
+  "dependencies": {
+    "@deniai/ai": "workspace:*",
+    "@deniai/billing": "workspace:*",
+    "@deniai/db": "workspace:*",
+    "ai": "^7.1.18",
+    "e2b": "^2.68.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^26.6.12",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "drizzle-orm": "^0.45.4"
+  }
+}
